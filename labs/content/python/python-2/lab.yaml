@@ -1,0 +1,78 @@
+id: python-2
+title:
+  en: 'Python 2: loops and functions'
+  he: 'Python 2: לולאות ופונקציות'
+description:
+  en: Repeat work with for and while loops, write your own functions that return a result, build FizzBuzz, and meet the classic off-by-one trap of range, whose stop value is not included.
+  he: חוזרים על פעולות עם לולאות for ו-while, כותבים פונקציות משלנו שמחזירות תוצאה, בונים FizzBuzz, ופוגשים את מלכודת ה-off-by-one הקלאסית של range, שבה ערך העצירה לא נכלל.
+image: term
+time_limit_min: 45
+internet: false
+allow_domains: []
+sudo: false
+status: published
+module: 2
+lesson: 16
+tasks:
+- id: 01-sum-loop
+  kind: hands-on
+  checklist:
+  - en: The file ~/sum.txt exists
+    he: הקובץ ‎~/sum.txt‎ קיים
+  - en: It holds the sum of all whole numbers from 1 to 100
+    he: הוא מכיל את הסכום של כל המספרים השלמים מ-‎1‎ עד ‎100‎
+- id: 02-utils
+  kind: hands-on
+  checklist:
+  - en: The file ~/utils.py exists and Python can import it
+    he: הקובץ ‎~/utils.py‎ קיים ו-Python מצליח לייבא אותו
+  - en: is_even returns True for even numbers and False for odd ones, 0 and negative numbers too
+    he: ‎is_even‎ מחזירה ‎True‎ למספרים זוגיים ו-‎False‎ לאי-זוגיים, גם ל-‎0‎ ולמספרים שליליים
+  - en: factorial returns n! as a number, and factorial(0) is 1
+    he: ‎factorial‎ מחזירה את ‎n!‎ כמספר, ו-‎factorial(0)‎ הוא ‎1‎
+  - en: count_vowels returns how many vowels the text holds, upper and lower case
+    he: ‎count_vowels‎ מחזירה כמה תנועות יש בטקסט, באותיות גדולות וקטנות
+- id: 03-while-divisible
+  kind: hands-on
+  checklist:
+  - en: The script ~/divisible.py exists
+    he: הסקריפט ‎~/divisible.py‎ קיים
+  - en: It prints the smallest positive number that both given numbers divide
+    he: הוא מדפיס את המספר החיובי הקטן ביותר ששני המספרים שניתנו מחלקים
+  - en: It finishes with exit code 0
+    he: הוא מסתיים בקוד יציאה ‎0‎
+- id: 04-fizzbuzz
+  kind: hands-on
+  checklist:
+  - en: The file ~/fizz.txt exists and has exactly 30 lines
+    he: הקובץ ‎~/fizz.txt‎ קיים ויש בו בדיוק ‎30‎ שורות
+  - en: The Fizz, Buzz and plain number lines are right
+    he: שורות ה-‎Fizz‎, ה-‎Buzz‎ והמספרים הרגילים נכונות
+  - en: The multiples of both 3 and 5 are FizzBuzz
+    he: המכפלות של ‎3‎ וגם של ‎5‎ הן ‎FizzBuzz‎
+- id: 05-range-quiz
+  kind: quiz
+  question:
+    en: Which numbers does range(1, 5) give?
+    he: אילו מספרים ‎range(1, 5)‎ נותן?
+  options:
+  - en: 0, 1, 2, 3, 4
+    he: ‎0, 1, 2, 3, 4‎
+  - en: 1, 2, 3, 4, 5
+    he: ‎1, 2, 3, 4, 5‎
+  - en: 1, 2, 3, 4
+    he: ‎1, 2, 3, 4‎
+  - en: 1, 2, 3
+    he: ‎1, 2, 3‎
+  correct: 2
+- id: 06-countdown-trap
+  kind: hands-on
+  checklist:
+  - en: The script ~/countdown.py exists
+    he: הסקריפט ‎~/countdown.py‎ קיים
+  - en: It prints the numbers from N down to 1, one per line
+    he: הוא מדפיס את המספרים מ-‎N‎ עד ‎1‎, אחד בכל שורה
+  - en: The last line is Liftoff!
+    he: השורה האחרונה היא ‎Liftoff!‎
+  - en: It finishes with exit code 0
+    he: הוא מסתיים בקוד יציאה ‎0‎
