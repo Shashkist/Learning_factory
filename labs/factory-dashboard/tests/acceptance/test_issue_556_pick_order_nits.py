@@ -11,13 +11,11 @@ Contract pinned here:
   - an issue without a `priority:` label prints `-` as its priority and sorts after p3.
   - issue_lock.claimed(repos, run=...) returns the claim rows (dicts with `repo` and `number`);
     it agrees with `issue_lock status --json` for the same fake claim state.
-  - SKILL.md names the per-repository exam path and ship evidence.
 """
 from __future__ import annotations
 
 import importlib.util
 import json
-import re
 import sys
 from pathlib import Path
 from types import SimpleNamespace
@@ -26,7 +24,6 @@ import pytest
 
 ROOT = Path(__file__).resolve().parents[4]
 SCRIPTS = ROOT / "scripts"
-SKILL = ROOT / ".claude" / "skills" / "factory" / "SKILL.md"
 
 HERE = "Shashkist/Learning_factory"
 OTHER = "Shashkist/factory"
@@ -224,44 +221,4 @@ def test_pick_leaves_out_issues_claimed_in_the_fake_claim_state(capsys):
     assert [r[0] for r in rows] == [f"{HERE}#6"]
 
 
-# ---------------------------------------------------------------- 6. skill text
-
-def skill():
-    return SKILL.read_text(encoding="utf-8")
-
-
-def section(text, number):
-    m = re.search(rf"^## {number} .*?(?=^## \d|\Z)", text, re.S | re.M)
-    assert m, f"SKILL.md must have section {number}"
-    return m.group(0)
-
-
-def test_skill_names_the_other_repository_exam_path():
-    text = skill()
-    assert "labs/**/tests/acceptance/" in text
-    bare = re.compile(r"(?<!labs/\*\*/)tests/acceptance/(?!\*)")
-    lines = [ln for ln in text.splitlines()
-             if bare.search(ln) and re.search(r"\bother\b|another", ln, re.I)]
-    assert lines, "name the other repository's own `tests/acceptance/` next to the labs/** path"
-    exam = section(text, 5)
-    assert "labs/**/tests/acceptance/" in exam and re.search(r"this repository", exam, re.I)
-
-
-def test_skill_names_this_repository_for_labs_deploy_and_smoke_and_main_ci_for_the_other():
-    text = skill()
-    ship = section(text, 6)
-    smoke = next((p for p in ship.split("\n\n") if "labs.shashkist.com" in p), "")
-    assert re.search(r"this repository", smoke, re.I), "the smoke check is for this repository"
-    close = section(text, 7)
-    assert re.search(r"this repository", close, re.I), "Deploy evidence is for this repository"
-    assert "Deploy:" in close
-    assert re.search(r"main[ -]ci", close, re.I), "the other repository closes with its main CI run"
-
-
-def test_skill_no_longer_says_issues_in_different_repositories_are_always_independent():
-    text = skill()
-    assert not re.search(r"different repositories are always independent", text, re.I)
-    par = next((ln for ln in text.splitlines() if "different repositories" in ln.lower()), "")
-    assert par, "keep a sentence about issues in different repositories"
-    assert re.search(r"never overlap", par, re.I)
-    assert "Depends on" in par, "a cross-repository `Depends on` still orders them"
+# Cases that read the local factory skill retired by D208 a1 (#738): the skill now comes from the factory plugin.  # noqa: E501
