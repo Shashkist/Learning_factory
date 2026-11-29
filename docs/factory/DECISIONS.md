@@ -2187,3 +2187,5 @@ in force · factory · 2026-11-29 · revertible
 **Why.** The only order in which every PR and main stay green, and the loosening lasts two merges.
 **Alternatives.** One PR with exam and CI together (exam integrity refuses it, D204); an exam-first PR merged red (never merge red CI).
 **Revert.** Step (3) ends the transition; to go back to 4 shards, revert (2) and pin N = 4.
+
+**D215 amendment 1 (2026-11-29, pass lf-k4t9, #770 review round 2).** The exam fix ab7bf45 switches three alternatives to `list(os.scandir(...))`, not one: organize (:1464), rename (:1541) and cleanup (:1823). All three change the folder they iterate, so the same gVisor reasoning applies; each is still a correct script that must pass, and no near-miss or check case changed. Round 2 (the last) was CHANGES at c7368c2 (a `fx["dry"]` key collision that crashes task 06 when a script hangs, the dry run told apart by its folder name, item 4 of tasks 04/05 too loose): the manager has ONE implementer commit fix those three, and a fresh reviewer verifies it before the merge (as D212, D213).
