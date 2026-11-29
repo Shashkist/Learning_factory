@@ -1,0 +1,80 @@
+id: python-7
+title:
+  en: 'Python 7: classes, objects, inheritance and encapsulation'
+  he: 'Python 7: classes, אובייקטים, ירושה ו-encapsulation'
+description:
+  en: Build your own types with classes. Write a bank account whose balance cannot be changed from outside, let Dog and Cat inherit from Animal and override speak, give an object a readable text with __str__, count objects with a class attribute, choose between composition and inheritance, and fall into the classic trap of a list that every object shares.
+  he: בונים טיפוסים משלנו עם classes. כותבים חשבון בנק שאי אפשר לשנות את היתרה שלו מבחוץ, נותנים ל-Dog ול-Cat לרשת מ-Animal ולדרוס את speak, נותנים לאובייקט טקסט קריא עם __str__, סופרים אובייקטים עם class attribute, בוחרים בין composition לירושה, ופוגשים את המלכודת הקלאסית של רשימה שכל האובייקטים חולקים.
+image: term
+time_limit_min: 45
+internet: false
+allow_domains: []
+sudo: false
+status: published
+module: 2
+lesson: 21
+tasks:
+- id: 01-bank-account
+  kind: hands-on
+  checklist:
+  - en: The file ~/bank.py exists, Python can import it, and it has a class BankAccount
+    he: הקובץ ‎~/bank.py‎ קיים, Python מצליח לייבא אותו, ויש בו class בשם ‎BankAccount‎
+  - en: deposit, withdraw and balance give the right numbers on valid calls
+    he: ‎deposit‎, ‎withdraw‎ ו-‎balance‎ נותנים את המספרים הנכונים בקריאות תקינות
+  - en: An overdraft and an amount of zero or less raise ValueError and change nothing
+    he: משיכת יתר וסכום של אפס או פחות זורקים ‎ValueError‎ ולא משנים כלום
+  - en: balance is read-only, so assigning to it raises AttributeError
+    he: ‎balance‎ הוא לקריאה בלבד, ולכן השמה אליו זורקת ‎AttributeError‎
+- id: 02-animals
+  kind: hands-on
+  checklist:
+  - en: The file ~/animals.py exists and defines Animal, Dog and Cat
+    he: הקובץ ‎~/animals.py‎ קיים ומגדיר את ‎Animal‎, ‎Dog‎ ו-‎Cat‎
+  - en: Dog and Cat are subclasses of Animal
+    he: ‎Dog‎ ו-‎Cat‎ הם subclasses של ‎Animal‎
+  - en: Dog and Cat override speak and return the right text
+    he: ‎Dog‎ ו-‎Cat‎ דורסים את ‎speak‎ ומחזירים את הטקסט הנכון
+  - en: Animal speaks "..." and every class keeps the name in .name
+    he: ‎Animal‎ אומר ‎"..."‎ וכל class שומר את השם ב-‎.name‎
+- id: 03-ticket-str
+  kind: hands-on
+  checklist:
+  - en: The file ~/ticket.py exists, Python can import it, and it has a class Ticket
+    he: הקובץ ‎~/ticket.py‎ קיים, Python מצליח לייבא אותו, ויש בו class בשם ‎Ticket‎
+  - en: str(ticket) gives #number title [status]
+    he: ‎str(ticket)‎ נותן ‎#number title [status]‎
+  - en: The status is "open" by default, and number, title and status are kept
+    he: ברירת המחדל של ה-status היא ‎"open"‎, והערכים ‎number‎, ‎title‎ ו-‎status‎ נשמרים
+- id: 04-instance-counter
+  kind: hands-on
+  checklist:
+  - en: The file ~/counter.py exists and Visitor.count is 0 before any visitor is made
+    he: הקובץ ‎~/counter.py‎ קיים ו-‎Visitor.count‎ הוא ‎0‎ לפני שנוצר מבקר כלשהו
+  - en: Visitor.count goes up by one for every visitor created
+    he: ‎Visitor.count‎ עולה באחד על כל מבקר שנוצר
+  - en: count lives in the class and is not stored in each visitor
+    he: ‎count‎ חי ב-class ולא נשמר בכל מבקר בנפרד
+- id: 05-composition-quiz
+  kind: quiz
+  question:
+    en: A Car has an Engine. How should the Car code be built?
+    he: ל-Car יש Engine. איך נכון לבנות את הקוד של Car?
+  options:
+  - en: 'Inheritance: write class Car(Engine), so a Car is an Engine'
+    he: 'ירושה: לכתוב ‎class Car(Engine)‎, כך ש-Car הוא Engine'
+  - en: 'Composition: the Car keeps an Engine object in an attribute, self.engine = Engine()'
+    he: 'קומפוזיציה (composition): ה-Car שומר אובייקט Engine ב-attribute, ‎self.engine = Engine()‎'
+  - en: 'Reverse inheritance: write class Engine(Car), so that the Engine knows the Car'
+    he: 'ירושה הפוכה: לכתוב ‎class Engine(Car)‎, כך שה-Engine מכיר את ה-Car'
+  - en: Copy every method of Engine into the Car class by hand
+    he: להעתיק ידנית כל מתודה של Engine לתוך ה-class של Car
+  correct: 1
+- id: 06-team-trap
+  kind: hands-on
+  checklist:
+  - en: The file ~/team.py exists, Python can import it, and it has a class Team
+    he: הקובץ ‎~/team.py‎ קיים, Python מצליח לייבא אותו, ויש בו class בשם ‎Team‎
+  - en: Every Team has its own members list, and adding to one team never changes another
+    he: לכל ‎Team‎ יש רשימת ‎members‎ משלו, והוספה לקבוצה אחת אף פעם לא משנה קבוצה אחרת
+  - en: add appends each name in order, repeated names included, and members is a list
+    he: ‎add‎ מוסיף כל שם לפי הסדר, גם שמות שחוזרים, ו-‎members‎ הוא רשימה
