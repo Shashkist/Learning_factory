@@ -883,8 +883,8 @@ def test_01_equally_correct_alternatives_pass(machine):
     )
     _alternative(
         machine, "01-inventory-port",
-        "printf '  %s  \\n' \"$(sudo ss -H -ltnp | grep '\"inventory\"' | awk '{print $4}' | sed 's/.*://')\" > ~/port.txt",
-        "sudo ss, spaces around the value",
+        "printf '  %s  \\n' \"$(ss -H -ltnp | grep '\"inventory\"' | awk '{print $4}' | sed 's/.*://')\" > ~/port.txt",
+        "spaces around the value",
     )
 
 
