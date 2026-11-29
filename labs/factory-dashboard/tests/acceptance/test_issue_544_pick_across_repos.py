@@ -34,7 +34,6 @@ import pytest
 
 ROOT = Path(__file__).resolve().parents[4]
 SCRIPT = ROOT / "scripts" / "factory_pick.py"
-SKILL = ROOT / ".claude" / "skills" / "factory" / "SKILL.md"
 FACTORY_MD = ROOT / "docs" / "factory" / "FACTORY.md"
 
 HERE = "Shashkist/Learning_factory"
@@ -185,7 +184,8 @@ def test_body_without_dependency_gives_empty_list():
     assert parse("", HERE) == []
 
 
-@pytest.mark.parametrize("path", [SKILL, FACTORY_MD], ids=["skill", "FACTORY.md"])
+# Cases that read the local factory skill retired by D208 a1 (#738): the skill now comes from the factory plugin.  # noqa: E501
+@pytest.mark.parametrize("path", [FACTORY_MD], ids=["FACTORY.md"])
 def test_skill_and_factory_md_tell_to_use_factory_pick_with_repo(path):
     text = path.read_text(encoding="utf-8")
     assert "factory_pick.py" in text, f"{path.name} must mention factory_pick.py"

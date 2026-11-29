@@ -37,7 +37,6 @@ import pytest
 
 ROOT = Path(__file__).resolve().parents[4]
 SCRIPT = ROOT / "scripts" / "worktree_prune.py"
-SKILL = ROOT / ".claude" / "skills" / "factory" / "SKILL.md"
 
 FAKE_GH = """\
 import json, os, sys
@@ -356,12 +355,7 @@ def test_dry_run_changes_nothing_but_says_what_it_would_do(w):
         assert "REMOVED" in w.line(out, folder), out
 
 
-def test_skill_names_the_script_in_orient_and_close():
-    text = SKILL.read_text(encoding="utf-8")
-    orient = text.split("## 0", 1)[1].split("\n## 1", 1)[0]
-    close = text.split("## 7", 1)[1].split("\n## 8", 1)[0]
-    assert "worktree_prune" in orient
-    assert "worktree_prune" in close
+# Cases that read the local factory skill retired by D208 a1 (#738): the skill now comes from the factory plugin.  # noqa: E501
 
 
 # ---- review round 1 (PR #581): safety rules that must hold ------------------------------------
