@@ -2149,3 +2149,12 @@ Decides: #754 round 3
 **Why.** Same shape as D203 and D212: small, mechanical fixes of measured findings; a new PR would re-review unchanged code.
 **Alternatives.** Merge at c68ade2 and move both should-fixes to #757 (ships cut hints the reviewer measured); a new PR from round 1.
 **Revert.** Revert the fix commit (returns to c68ade2).
+
+## D214 · #760: the docker shard legs get a 60-minute job limit and a 52-minute exam budget
+in force · factory · 2026-11-29 · revertible
+
+**Context.** Main CI went red on d137dc4 (#756) and 0ee4ecb (#755): docker shards 1, 2 and 3 stopped at the 26-minute budget (`timeout -s INT ... 26m`) with every case so far passing (392, 356, 351 passed, exit 137). python-5 (114 cases) and python-8 (196 cases) landed together on top of python-4 (199 cases); 7e55d7c (python-4 alone) was green at about 20 minutes. Deploy skipped both commits. #687, #688 and #690 add about 500 more docker cases.
+**Decision.** In `ci.yml`, job `docker` `timeout-minutes` 33 -> 60 and the exam step's budget 26m -> 52m. No exam changes: #243 and #167 allow 20..69, #727 wants budget + 5 <= limit and exactly 4 shards. A follow-up issue moves to more shards (the #727 exam pins 4, so that needs an exam-only PR first, D204) and keeps PR CI near 30 minutes.
+**Why.** The smallest change that turns main green with every older exam as strict as it is; more shards needs an exam change and its own PR.
+**Alternatives.** 8 shards now (exam-first, two PRs, main stays red meanwhile); a faster exam runtime (runc for content-only checks, weakens what the exams prove); skipping docker cases of content labs on PRs that do not touch them (a larger change to `ci_paths`).
+**Revert.** Restore 33 and 26m (the shards then stop again on the course labs).
