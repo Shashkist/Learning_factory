@@ -4,11 +4,11 @@
 rc=0
 pass() { printf 'PASS %s\n' "$1"; }
 fail() { printf 'FAIL %s %s\n' "$1" "$2"; rc=1; }
-# the value of an answer file: set only when the file holds exactly one non-empty line with one word
+# the value of an answer file (a regular file, at most 64 KiB): set only when the file holds exactly one non-empty line with one word
 answer() {
-  su student -s /bin/sh -c "cat /home/student/$1" </dev/null 2>/dev/null | awk 'NF { n++; w = NF; v = $1 } END { if (n == 1 && w == 1) print v }'
+  su student -s /bin/sh -c "test -f /home/student/$1 && head -c 65536 /home/student/$1" </dev/null 2>/dev/null | awk 'NF { n++; w = NF; v = $1 } END { if (n == 1 && w == 1) print v }'
 }
-has() { su student -s /bin/sh -c "[ -s /home/student/$1 ]" </dev/null 2>/dev/null; }
+has() { su student -s /bin/sh -c "test -f /home/student/$1 && test -s /home/student/$1" </dev/null 2>/dev/null; }
 
 val=$(answer nc-8081.txt)
 if timeout 5 nc -z -w 2 127.0.0.1 8081 </dev/null >/dev/null 2>&1; then now=open; else now=closed; fi

@@ -32,9 +32,12 @@ for n in inventory inventory-db; do ln -sf /usr/bin/python3 "$lib/$n" || exit 1;
 # Everything in the home folder and every process is student's (root has no CAP_KILL here).
 su student -s /bin/sh -c '
   rm -f /home/student/port.txt
-  for n in inventory inventory-db; do pkill -x "$n"; done
   i=0
-  while [ "$i" -lt 25 ] && { pgrep -x inventory || pgrep -x inventory-db; } >/dev/null 2>&1; do
+  while [ "$i" -lt 25 ]; do
+    pkill -x inventory; pkill -x inventory-db
+    pids=$(ss -H -ltnp | grep inventory | grep -o "pid=[0-9]*" | cut -d= -f2)
+    [ -n "$pids" ] && kill -9 $pids 2>/dev/null
+    if ! pgrep -x inventory >/dev/null 2>&1 && ! pgrep -x inventory-db >/dev/null 2>&1       && [ -z "$(ss -H -ltnp | grep inventory)" ]; then break; fi
     sleep 0.2; i=$((i + 1))
   done
   exit 0
@@ -48,6 +51,8 @@ free_port() {
 }
 inv=$(free_port 0)
 db=$(free_port "$inv")
+(umask 077; printf '%s' "$inv" > "$lib/inventory.port") || exit 1
+chmod 600 "$lib/inventory.port"
 
 su student -s /bin/sh -c "
   cd /tmp || exit 1

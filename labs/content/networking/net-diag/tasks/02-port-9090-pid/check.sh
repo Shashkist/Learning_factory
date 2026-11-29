@@ -11,11 +11,11 @@ socks() {
     if (match($0, /\(\("[^"]*",pid=[0-9]+/)) { s = substr($0, RSTART + 3, RLENGTH - 3); split(s, b, "\",pid="); name = b[1]; pid = b[2] }
     print a[n], name, pid }'
 }
-# the value of an answer file: set only when the file holds exactly one non-empty line with one word
+# the value of an answer file (a regular file, at most 64 KiB): set only when the file holds exactly one non-empty line with one word
 answer() {
-  su student -s /bin/sh -c "cat /home/student/$1" </dev/null 2>/dev/null | awk 'NF { n++; w = NF; v = $1 } END { if (n == 1 && w == 1) print v }'
+  su student -s /bin/sh -c "test -f /home/student/$1 && head -c 65536 /home/student/$1" </dev/null 2>/dev/null | awk 'NF { n++; w = NF; v = $1 } END { if (n == 1 && w == 1) print v }'
 }
-has() { su student -s /bin/sh -c "[ -s /home/student/$1 ]" </dev/null 2>/dev/null; }
+has() { su student -s /bin/sh -c "test -f /home/student/$1 && test -s /home/student/$1" </dev/null 2>/dev/null; }
 
 pid=$(socks | awk '$1 == 9090 && $3 != "-" { print $3; exit }')
 val=$(answer pid.txt)
