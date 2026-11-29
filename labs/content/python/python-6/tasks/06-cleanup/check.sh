@@ -208,8 +208,9 @@ def conv(tree):
     return out
 
 
-def workdir(k):
-    w = "%s/w%s" % (BASE, k)
+def workdir():
+    """A random neutral folder name: the script cannot tell a dry run from a real one by its path."""
+    w = "%s/%s" % (BASE, os.urandom(6).hex())
     os.mkdir(w)
     os.chmod(w, 0o777)
     return w
@@ -262,9 +263,6 @@ def ready():
 
 def judge_common(fxs):
     for fx in fxs:
-        if fx.get("skipped"):
-            bad(2, "the check ran out of time before it could try ~/%s on every test folder: it is too slow, "
-                   "a run should take well under a second" % NAME)
         for r in fx.get("runs", []):
             if r["broken"]:
                 bad(2, "the check could not look at the result of ~/%s, run the check again" % NAME)
@@ -277,10 +275,13 @@ def judge_common(fxs):
             elif r["rc"] != 0:
                 bad(2, "~/%s stopped with an error (a non-zero exit code): run it yourself with python3 "
                        "and read the error message" % NAME)
+        if fx.get("skipped"):
+            bad(2, "the check ran out of time before it could try ~/%s on every test folder: it is too slow, "
+                   "a run should take well under a second" % NAME)
 
 
 def judge_missing(fxs):
-    if any(fx.get("skipped") or any(r["tree"] is None for r in fx.get("runs", [])) for fx in fxs):
+    if any(fx.get("skipped") or any(r["tree"] is None or r["to"] for r in fx.get("runs", [])) for fx in fxs):
         for i in range(3, N + 1):
             bad(i, "this could not be checked on every test folder because ~/%s timed out, took too long "
                    "or could not be inspected (see item 2)" % NAME)
@@ -337,8 +338,7 @@ def main():
         cleanup(works)
 
 
-def make(k):
-    days = rng.choice((3, 30)) if k == 0 else rng.choice((7, 3, 30))
+def fixture(days):
     now = time.time()
     ages = {"old": [days * DAY + 1800, days * DAY * 2, days * DAY + 5 * DAY],
             "new": [days * DAY - 1800, 0, days * DAY // 2]}
@@ -354,8 +354,14 @@ def make(k):
     empty = word()
     dirs = {empty: now - 9 * days * DAY, sub: now - 9 * days * DAY, deep: now - 9 * days * DAY}
     spec = {"dirs": [empty], "files": files, "dirtimes": dirs}
+    return {"spec": spec, "kinds": kinds, "dirs": list(dirs)}
+
+
+def make(k):
+    """The dry run and the real run get different fixtures (different names), so no script can learn from one."""
+    days = rng.choice((3, 30)) if k == 0 else rng.choice((7, 3, 30))
     order = ["--dry-run", "--days", str(days)] if k % 2 == 0 else ["--days", str(days), "--dry-run"]
-    return {"spec": spec, "days": days, "kinds": kinds, "dirs": list(dirs), "dry": order}
+    return {"days": days, "order": order, "fix": {"dry": fixture(days), "real": fixture(days)}}
 
 
 def execute(fx, k, works):
@@ -367,12 +373,12 @@ def execute(fx, k, works):
         if not ready():
             fx["skipped"] = True
             return
-        w = workdir("%d%s" % (k, job))
+        w = workdir()
         works.append(w)
-        if not build(fx["spec"], w):
+        if not build(fx["fix"][job]["spec"], w):
             r = blank()
         elif job == "dry":
-            r = go(w, fx["dry"] + [w])
+            r = go(w, fx["order"] + [w])
         else:
             r = go(w, ["--days", str(fx["days"]), w])
         fx[job] = r
@@ -384,30 +390,32 @@ def same(v, info):
 
 
 def judge(fx):
-    days, kinds = fx["days"], fx["kinds"]
+    days = fx["days"]
     dry = fx.get("dry")
     if dry is not None and dry["raw"] is not None:
-        for rel, info in sorted(kinds.items()):
+        dk, dd = fx["fix"]["dry"]["kinds"], fx["fix"]["dry"]["dirs"]
+        for rel, info in sorted(dk.items()):
             if not same(dry["raw"].get(rel), info):
                 bad(3, "with --dry-run nothing may be deleted or changed, but %s is gone or changed" % rel)
                 break
-        extra = [x for x in sorted(dry["raw"]) if x not in kinds and x not in fx["dirs"]]
+        extra = [x for x in sorted(dry["raw"]) if x not in dk and x not in dd]
         if extra:
             bad(3, "with --dry-run nothing may change, but an unexpected entry appeared (%s)" % safe(extra[0]))
     real = fx.get("real")
-    if real is None or real["raw"] is None:
+    if real is None or real["raw"] is None or real["to"]:
         return
     got = real["raw"]
+    kinds, dirs = fx["fix"]["real"]["kinds"], fx["fix"]["real"]["dirs"]
     for rel, info in sorted(kinds.items()):
         if info[0] == "old" and rel in got:
             bad(4, "%s is more than %d days old (a file only a little older goes too, and so does a file with no "
                    "extension, at any level), it has to be deleted" % (rel, days))
         if info[0] == "new" and not same(got.get(rel), info):
             bad(5, "%s is not older than %d days, it has to stay, untouched" % (rel, days))
-    for d in fx["dirs"]:
+    for d in dirs:
         if d not in got or got[d][0] != "d":
             bad(5, "the folder %s is gone: the script never removes a folder, not even an empty or old one" % d)
-    extra = [x for x in sorted(got) if x not in kinds and x not in fx["dirs"]]
+    extra = [x for x in sorted(got) if x not in kinds and x not in dirs]
     if extra:
         bad(5, "an unexpected entry appeared (%s)" % safe(extra[0]))
 

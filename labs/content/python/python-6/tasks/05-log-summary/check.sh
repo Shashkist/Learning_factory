@@ -388,9 +388,10 @@ def judge(fx):
                "the third field of the line), every line shows ERROR=, WARN= and INFO= in that order, zero "
                "included, and a day with no counted line is not printed; it printed: %s" % safe(r["out"][0]))
     days = [g[0] for g in got]
-    if days != sorted(days):
-        bad(4, "one line per day, the oldest day first (the file is in any order), and no day without a counted "
-               "line; it printed: %s" % safe(r["out"][0]))
+    want_days = [w[0] for w in want]
+    if days != sorted(days) or len(set(days)) != len(days) or not set(days) <= set(want_days):
+        bad(4, "one line per day (a day is never repeated), the oldest day first (the file is in any order), and "
+               "no day without a counted line; it printed: %s" % safe(r["out"][0]))
 
 
 main()

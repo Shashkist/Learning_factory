@@ -384,9 +384,9 @@ def judge(fx):
                "are not listed), each as the size in bytes then the path relative to the folder; it printed: %s"
                % safe(r["out"][0]))
     sizes = [g[0] for g in got]
-    if sizes != sorted(sizes, reverse=True):
-        bad(4, "one file per line, biggest first, as the size, a space, and the path relative to the folder; it "
-               "printed: %s" % safe(r["out"][0]))
+    if not fmt or sizes != sorted(sizes, reverse=True):
+        bad(4, "one file per line (not a list on one line), each as the size, a space, and the path relative to "
+               "the folder, biggest first; it printed: %s" % safe(r["out"][0]))
 
 
 main()
