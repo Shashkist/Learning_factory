@@ -67,7 +67,7 @@ runm() {
   if [ "$dead" = 1 ]; then printf 'X %s T 0 \n' "$k"; return; fi
   if [ $(( $(date +%s) - t0 )) -ge 7 ]; then printf 'X %s B 0 \n' "$k"; return; fi
   rm -f "$d/o" "$d/rc" "$d/student-output.tmp"
-  { printf '%s\n' "$4" | timeout -k 1 3 python3 -s -B -c "$DRV" "$2" "$3" 2>/dev/null; timeout -k 1 1 sh -c 'echo "$1" >"$2"' sh "$?" "$d/rc"; } | timeout -k 1 5 sh -c 'exec stdbuf -o0 head -c 16384 >"$1"' sh "$d/o"
+  { printf '%s\n' "$4" | timeout -k 1 3 sh -c 'ulimit -v 98304 2>/dev/null; exec python3 -s -B "$@"' sh -c "$DRV" "$2" "$3" 2>/dev/null; timeout -k 1 1 sh -c 'echo "$1" >"$2"' sh "$?" "$d/rc"; } | timeout -k 1 5 sh -c 'exec stdbuf -o0 head -c 16384 >"$1"' sh "$d/o"
   if [ ! -f "$d/o" ] || [ ! -f "$d/rc" ]; then rm -f "$d/o" "$d/rc"; printf 'X %s 1 0 \n' "$k"; return; fi
   rc=$(timeout -k 1 1 head -c 8 "$d/rc" 2>/dev/null)
   case $rc in 124|137) dead=1; rc=T;; esac
