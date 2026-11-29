@@ -1,0 +1,95 @@
+id: python-3
+title:
+  en: 'Python 3: lists, dictionaries, sets and tuples'
+  he: 'Python 3: רשימות, מילונים, קבוצות ו-tuples'
+description:
+  en: Work with the core Python collections. Count words with a dict, remove duplicates and keep the order, find common names with sets, sort tuples, merge two dicts, see why a tuple cannot change, and fall into the classic trap of a list that is shared between calls.
+  he: עובדים עם מבני הנתונים המרכזיים של Python. סופרים מילים עם dict, מסירים כפילויות ושומרים על הסדר, מוצאים שמות משותפים עם set, ממיינים tuples, ממזגים שני dicts, רואים למה tuple לא משתנה, ופוגשים את המלכודת הקלאסית של רשימה שמשותפת בין קריאות.
+image: term
+time_limit_min: 45
+internet: false
+allow_domains: []
+sudo: false
+status: published
+module: 2
+lesson: 17
+tasks:
+- id: 01-word-count
+  kind: hands-on
+  checklist:
+  - en: The script ~/wordcount.py exists
+    he: הסקריפט ‎~/wordcount.py‎ קיים
+  - en: It prints the most common word of a file
+    he: הוא מדפיס את המילה הנפוצה ביותר בקובץ
+  - en: It counts the whole file, with blank lines and a file of one word
+    he: הוא סופר את כל הקובץ, גם עם שורות ריקות וגם בקובץ של מילה אחת
+  - en: It finishes with exit code 0
+    he: הוא מסתיים בקוד יציאה ‎0‎
+- id: 02-dedupe
+  kind: hands-on
+  checklist:
+  - en: The script ~/dedupe.py exists
+    he: הסקריפט ‎~/dedupe.py‎ קיים
+  - en: It prints the arguments without duplicates, in the original order
+    he: הוא מדפיס את הארגומנטים בלי כפילויות, בסדר המקורי
+  - en: It handles a single word and a word that repeats again and again
+    he: הוא מטפל במילה אחת ובמילה שחוזרת שוב ושוב
+  - en: It finishes with exit code 0
+    he: הוא מסתיים בקוד יציאה ‎0‎
+- id: 03-common-names
+  kind: hands-on
+  checklist:
+  - en: The script ~/common.py exists
+    he: הסקריפט ‎~/common.py‎ קיים
+  - en: It prints the names that are in both files, sorted, one per line
+    he: הוא מדפיס את השמות שנמצאים בשני הקבצים, ממוינים, שם בכל שורה
+  - en: It prints a repeated name once, ignores blank lines, tells upper and lower case apart, and prints nothing when no name is shared
+    he: הוא מדפיס שם שחוזר פעם אחת, מתעלם משורות ריקות, מבדיל בין אותיות גדולות לקטנות, ולא מדפיס כלום כשאין שם משותף
+  - en: It finishes with exit code 0
+    he: הוא מסתיים בקוד יציאה ‎0‎
+- id: 04-sort-scores
+  kind: hands-on
+  checklist:
+  - en: The script ~/scores.py exists
+    he: הסקריפט ‎~/scores.py‎ קיים
+  - en: It prints name score lines, the highest score first
+    he: הוא מדפיס שורות של שם וציון, הציון הגבוה ביותר ראשון
+  - en: It sorts scores as numbers, handles negative scores and a single pair
+    he: הוא ממיין ציונים כמספרים, ומטפל בציונים שליליים ובזוג בודד
+  - en: It finishes with exit code 0
+    he: הוא מסתיים בקוד יציאה ‎0‎
+- id: 05-merge-dicts
+  kind: hands-on
+  checklist:
+  - en: The script ~/merge.py exists
+    he: הסקריפט ‎~/merge.py‎ קיים
+  - en: It prints the merged dict as k=v,k=v, and the second dict wins on a shared key
+    he: הוא מדפיס את ה-dict הממוזג כ-‎k=v,k=v‎, וה-dict השני מנצח במפתח משותף
+  - en: 'It keeps the order of a dict merge: the keys of the first dict, then the new keys of the second'
+    he: 'הוא שומר על הסדר של מיזוג dicts: המפתחות של הראשון, ואז המפתחות החדשים של השני'
+  - en: It finishes with exit code 0
+    he: הוא מסתיים בקוד יציאה ‎0‎
+- id: 06-tuple-quiz
+  kind: quiz
+  question:
+    en: 'In Python you run t = (1, 2, 3) and then t[0] = 9. What happens?'
+    he: 'ב-Python מריצים ‎t = (1, 2, 3)‎ ואחר כך ‎t[0] = 9‎. מה קורה?'
+  options:
+  - en: t becomes (9, 2, 3)
+    he: ‎t‎ הופך ל-‎(9, 2, 3)‎
+  - en: Nothing happens, the assignment is ignored and t stays (1, 2, 3)
+    he: שום דבר לא קורה, ההשמה מתעלמת ו-‎t‎ נשאר ‎(1, 2, 3)‎
+  - en: It raises a TypeError, because a tuple cannot be changed
+    he: הוא זורק ‎TypeError‎, כי אי אפשר לשנות tuple
+  - en: t becomes (1, 2, 3, 9)
+    he: ‎t‎ הופך ל-‎(1, 2, 3, 9)‎
+  correct: 2
+- id: 07-default-trap
+  kind: hands-on
+  checklist:
+  - en: The file ~/basket.py exists and defines add_item
+    he: הקובץ ‎~/basket.py‎ קיים ומגדיר את ‎add_item‎
+  - en: add_item returns a list with the items that were given, followed by the new item
+    he: ‎add_item‎ מחזירה רשימה עם הפריטים שנתנו לה, ואחריהם הפריט החדש
+  - en: Two calls do not share one list, add_item("b") after add_item("a") gives ["b"]
+    he: שתי קריאות לא חולקות רשימה אחת, ‎add_item("b")‎ אחרי ‎add_item("a")‎ נותנת ‎["b"]‎
