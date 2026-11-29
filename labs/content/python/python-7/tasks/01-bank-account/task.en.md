@@ -18,6 +18,6 @@ acct.withdraw(30)
 print(acct.balance)
 ```
 
-Run it from your home folder with `python3 -i bank.py`, or put the lines in a test file and import `bank`.
+Run it from your home folder with `python3 -i bank.py`, or put the lines in a test file that starts with `from bank import BankAccount`.
 
 Hint: keep the number in an attribute that starts with an underscore, for example `self._balance`, and give the class a `balance` method marked with `@property`.

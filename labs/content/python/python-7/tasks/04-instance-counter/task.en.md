@@ -6,7 +6,7 @@ Write a Python file `~/counter.py` with a class `Visitor` that counts how many v
 2. `Visitor.count` is a number that belongs to the class itself. It is `0` before any visitor exists, and it goes up by one every time a `Visitor` is created.
 3. Every visitor sees the same number: `v.count` and `Visitor.count` always agree.
 
-Try it:
+Try it in `python3` (not in `counter.py`, which keeps only the class), after `from counter import Visitor`:
 
 ```python
 print(Visitor.count)

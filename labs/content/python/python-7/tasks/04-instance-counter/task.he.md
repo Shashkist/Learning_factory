@@ -6,7 +6,7 @@
 2. `Visitor.count` הוא מספר ששייך ל-class עצמו. הוא `0` לפני שנוצר מבקר כלשהו, והוא עולה באחד בכל פעם שנוצר `Visitor`.
 3. כל המבקרים רואים את אותו מספר: `v.count` ו-`Visitor.count` תמיד שווים.
 
-נסו:
+נסו ב-`python3` (לא ב-`counter.py`, שנשאר עם ה-class בלבד), אחרי `from counter import Visitor`:
 
 ```python
 print(Visitor.count)

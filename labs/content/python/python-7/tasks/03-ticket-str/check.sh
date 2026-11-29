@@ -7,9 +7,9 @@
 # and its stderr thrown away. The harness holds no expected value and no verdict. Everything it needs (repr, type,
 # isinstance, the write call, its own inputs) is bound inside one function before the student's file is imported,
 # and it reports, for every step, only the type name and the repr of what came back (or E and the exception
-# name) as short lines of safe characters on a descriptor with a random number. Its stdout is cut at 64 KB
-# (head -c) and only counted, the reader is bounded too, and every process the run left behind (it carries
-# a marker in its environment) is killed, so a background process holding the pipe cannot stall the check.
+# name) as short lines of safe characters on a descriptor with a hard-to-guess (not secret) number. Its stdout is cut at 64 KB
+# (head -c) and only counted, the reader is bounded too, and every process the run left behind that still carries its marker (it is in
+# its environment; one that dropped it is not caught) is killed, so a background process holding the pipe cannot stall the check.
 # After 9 s no new run starts (the manager stops a check at 20 s). Root, outside su, holds the hidden inputs
 # (new at every run), the expected values, and compares them.
 seed=$(od -An -N4 -tu4 /dev/urandom | tr -d ' \n')
@@ -185,7 +185,7 @@ run() {
   rm -f "$d/rc"
   a=$(printf '%s\n' "$LF_ARGS" | sed -n "s/^$k //p" | head -n 1)
   # the exit code is written by the inner sh, so a real timeout (no file) is told from sys.exit(124)
-  LF_KEY=$k LF_ARG=$a LF_TG=$tag timeout -k 1 3 sh -c 'LF_RUN=$LF_TG python3 -I -B "$0" </dev/null 2>/dev/null 3>"$1"; echo $? >"$2"; sh "$3" "$LF_TG"' "$d/h.py" "$d/r" "$d/rc" "$d/reap.sh" </dev/null | timeout -k 1 4 stdbuf -o0 head -c 65536 >"$d/o"
+  LF_KEY=$k LF_ARG=$a LF_TG=$tag timeout -k 1 3 sh -c 'ulimit -v 98304 2>/dev/null; LF_RUN=$LF_TG python3 -I -B "$0" </dev/null 2>/dev/null 3>"$1"; echo $? >"$2"; sh "$3" "$LF_TG"' "$d/h.py" "$d/r" "$d/rc" "$d/reap.sh" </dev/null | timeout -k 1 4 stdbuf -o0 head -c 65536 >"$d/o"
   sh "$d/reap.sh" "$tag" </dev/null
   rc=$(cat "$d/rc" 2>/dev/null)
   [ -n "$rc" ] || rc=TO

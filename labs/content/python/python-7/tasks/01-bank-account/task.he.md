@@ -18,6 +18,6 @@ acct.withdraw(30)
 print(acct.balance)
 ```
 
-הריצו מתיקיית הבית עם `python3 -i bank.py`, או כתבו את השורות בקובץ בדיקה ועשו לו `import bank`.
+הריצו מתיקיית הבית עם `python3 -i bank.py`, או כתבו את השורות בקובץ בדיקה שמתחיל ב-`from bank import BankAccount`.
 
 רמז: שמרו את המספר ב-attribute שמתחיל בקו תחתון, למשל `self._balance`, ותנו ל-class מתודה בשם `balance` עם `@property`.
