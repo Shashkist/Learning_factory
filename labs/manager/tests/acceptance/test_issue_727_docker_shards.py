@@ -138,9 +138,12 @@ def _step_env_text(step: dict) -> str:
 
 def _read_shards() -> int:
     """N, the denominator of LF_DOCKER_SHARD in the docker job; 0 when it cannot be read."""
-    text = _step_env_text(_pytest_step())
-    m = re.search(r"LF_DOCKER_SHARD\W+\$\{\{matrix\.shard\}\}/(\d+)\b", text)
-    return int(m.group(1)) if m else 0
+    step = _pytest_step()
+    run = "\n".join(ln for ln in (step.get("run") or "").splitlines()
+                    if not ln.strip().startswith("#"))  # a comment is not the setting
+    text = _flat([run, step.get("env") or {}, _jobs()["docker"].get("env") or {}])
+    found = set(re.findall(r"LF_DOCKER_SHARD\W+\$\{\{matrix\.shard\}\}/(\d+)\b", text))
+    return int(found.pop()) if len(found) == 1 else 0  # two different denominators: no N
 
 
 SHARDS = _read_shards()
@@ -444,10 +447,11 @@ def test_without_the_variable_the_plugin_changes_nothing(fake_root):
     assert len(_collected(every)) == sum(d + p for d, p in FAKE_FILES.values())
 
 
-def test_the_union_of_the_shards_is_every_docker_case_exactly_once(fake_root):
+@pytest.mark.parametrize("n", [2, 4, 8])
+def test_the_union_of_the_shards_is_every_docker_case_exactly_once(fake_root, n):
     seen: list[str] = []
-    for k in range(1, SHARDS + 1):
-        seen += _collect(fake_root, k)
+    for k in range(1, n + 1):
+        seen += _collect(fake_root, k, n)
     assert sorted(seen) == _expected_docker_ids()
 
 
@@ -457,10 +461,11 @@ def test_shards_hold_docker_marked_cases_only(fake_root):
         assert not any("test_p[" in i or "test_f.py" in i for i in ids), ids
 
 
-def test_whole_files_stay_together_and_no_file_is_in_two_shards(fake_root):
+@pytest.mark.parametrize("n", [2, 4, 8])
+def test_whole_files_stay_together_and_no_file_is_in_two_shards(fake_root, n):
     owner: dict[str, int] = {}
-    for k in range(1, SHARDS + 1):
-        ids = _collect(fake_root, k)
+    for k in range(1, n + 1):
+        ids = _collect(fake_root, k, n)
         for f in _files_of(ids):
             assert f not in owner, f"{f} is in shards {owner[f]} and {k}"
             owner[f] = k
@@ -648,34 +653,47 @@ def test_gate_fails_when_a_shard_report_is_missing_but_its_manifest_is_there(tmp
     _expect_fail(_gate(tree))
 
 
-def test_gate_fails_when_a_shard_ran_no_tests(tmp_path):
+EDGE = [1, SHARDS]  # the first and the last shard are both judged
+
+
+def _file_of(k: int) -> str:
+    return next(f for f, s in G_FILES.items() if s == k)
+
+
+@pytest.mark.parametrize("k", EDGE)
+def test_gate_fails_when_a_shard_ran_no_tests(tmp_path, k):
     reports = _good_reports()
-    reports[4] = []
+    reports[k] = []
     _expect_fail(_gate(_write_tree(tmp_path, G_FILES, reports)))
 
 
-def test_gate_fails_on_a_skipped_case(tmp_path):
+@pytest.mark.parametrize("k", EDGE)
+def test_gate_fails_on_a_skipped_case(tmp_path, k):
     reports = _good_reports()
-    reports[1][0] = _case("tests/acceptance/test_a.py", "test_x[0]", "skip")
+    reports[k][0] = _case(_file_of(k), "test_x[0]", "skip")
     _expect_fail(_gate(_write_tree(tmp_path, G_FILES, reports)), "skipped")
 
 
-def test_gate_fails_on_a_failed_case(tmp_path):
+@pytest.mark.parametrize("k", EDGE)
+def test_gate_fails_on_a_failed_case(tmp_path, k):
     reports = _good_reports()
-    reports[2][1] = _case("tests/acceptance/test_b.py", "test_x[1]", "fail")
+    reports[k][1] = _case(_file_of(k), "test_x[1]", "fail")
     _expect_fail(_gate(_write_tree(tmp_path, G_FILES, reports)), "failed")
 
 
-def test_gate_fails_on_an_errored_case(tmp_path):
+@pytest.mark.parametrize("k", EDGE)
+def test_gate_fails_on_an_errored_case(tmp_path, k):
     reports = _good_reports()
-    reports[3][0] = _case("tests/acceptance/test_c.py", "test_x[0]", "error")
+    reports[k][0] = _case(_file_of(k), "test_x[0]", "error")
     _expect_fail(_gate(_write_tree(tmp_path, G_FILES, reports)), "errored")
 
 
-def test_gate_fails_when_a_file_shows_up_in_two_shards(tmp_path):
+@pytest.mark.parametrize("k", EDGE)
+def test_gate_fails_when_a_file_shows_up_in_two_shards(tmp_path, k):
     reports = _good_reports()
-    reports[2].append(_case("tests/acceptance/test_a.py", "test_x[9]"))  # a is shard 1's file
-    _expect_fail(_gate(_write_tree(tmp_path, G_FILES, reports)), "test_a.py")
+    other = k % SHARDS + 1  # shard 1's file shows in shard 2, the last shard's in shard 1
+    reports[other].append(_case(_file_of(k), "test_x[9]"))
+    _expect_fail(_gate(_write_tree(tmp_path, G_FILES, reports)), _file_of(k))
 
 
 def test_gate_fails_when_a_manifest_file_is_in_no_report(tmp_path):
