@@ -1,0 +1,80 @@
+id: python-5
+title:
+  en: 'Python 5: files, CSV and JSON'
+  he: 'Python 5: קבצים, CSV ו-JSON'
+description:
+  en: Read and write real files from Python. Average a column of a CSV file, filter its rows, change a value in a JSON config and keep it readable, convert a CSV file to JSON, count the lines of a log that match, and learn what the file modes "w" and "a" do. The CSV data is not as tidy as it looks.
+  he: קוראים וכותבים קבצים אמיתיים מ-Python. מחשבים ממוצע של עמודה בקובץ CSV, מסננים את השורות שלו, משנים ערך בקובץ הגדרות JSON ומשאירים אותו קריא, ממירים קובץ CSV ל-JSON, סופרים שורות בלוג שמתאימות, ולומדים מה עושים המצבים "w" ו-"a" של קבצים. הנתונים ב-CSV לא מסודרים כמו שהם נראים.
+image: term
+time_limit_min: 45
+internet: false
+allow_domains: []
+sudo: false
+status: published
+module: 2
+lesson: 19
+tasks:
+- id: 01-average
+  kind: hands-on
+  checklist:
+  - en: The file ~/avg.txt exists and you can read it
+    he: הקובץ ‎~/avg.txt‎ קיים ואפשר לקרוא אותו
+  - en: It holds one plain number and nothing else
+    he: יש בו מספר אחד פשוט ושום דבר אחר
+  - en: The number is the average of the amount column of sales.csv
+    he: המספר הוא הממוצע של עמודת ‎amount‎ בקובץ ‎sales.csv‎
+- id: 02-big-rows
+  kind: hands-on
+  checklist:
+  - en: The file ~/big.csv exists and you can read it
+    he: הקובץ ‎~/big.csv‎ קיים ואפשר לקרוא אותו
+  - en: It starts with the header of sales.csv
+    he: הוא מתחיל בשורת הכותרת של ‎sales.csv‎
+  - en: It holds exactly the rows with an amount over 100, in the original order and with every cell unchanged
+    he: יש בו בדיוק את השורות עם ‎amount‎ מעל ‎100‎, בסדר המקורי ובלי לשנות אף תא
+- id: 03-config-json
+  kind: hands-on
+  checklist:
+  - en: The file ~/config.json exists and you can read it
+    he: הקובץ ‎~/config.json‎ קיים ואפשר לקרוא אותו
+  - en: It is valid JSON
+    he: הוא JSON תקין
+  - en: '"debug" is the JSON value false and every other key and value is unchanged'
+    he: ‎"debug"‎ הוא הערך ‎false‎ של JSON וכל שאר המפתחות והערכים לא השתנו
+  - en: The file is pretty printed, spread over several lines with indentation
+    he: הקובץ כתוב בצורה קריאה, על פני כמה שורות ועם הזחה
+- id: 04-users-json
+  kind: hands-on
+  checklist:
+  - en: The file ~/users.json exists and you can read it
+    he: הקובץ ‎~/users.json‎ קיים ואפשר לקרוא אותו
+  - en: It is valid JSON
+    he: הוא JSON תקין
+  - en: It is a list with one object for each row of users.csv, with the column names as keys
+    he: הוא רשימה עם אובייקט אחד לכל שורה ב-‎users.csv‎, ושמות העמודות הם המפתחות
+  - en: Every value is the value of its cell
+    he: כל ערך הוא הערך של התא שלו
+- id: 05-warn-count
+  kind: hands-on
+  checklist:
+  - en: The file ~/warn-count.txt exists and you can read it
+    he: הקובץ ‎~/warn-count.txt‎ קיים ואפשר לקרוא אותו
+  - en: It holds one whole number and nothing else
+    he: יש בו מספר שלם אחד ושום דבר אחר
+  - en: The number is how many lines of log.txt contain WARN
+    he: המספר הוא כמה שורות ב-‎log.txt‎ מכילות ‎WARN‎
+- id: 06-mode-quiz
+  kind: quiz
+  question:
+    en: 'What is the difference between open("data.txt", "w") and open("data.txt", "a") when the file already has content?'
+    he: 'מה ההבדל בין ‎open("data.txt", "w")‎ לבין ‎open("data.txt", "a")‎ כשבקובץ כבר יש תוכן?'
+  options:
+  - en: '"w" overwrites (truncates) the file and "a" appends to the end of it'
+    he: '‎"w"‎ דורס (מוחק את התוכן הקיים של) הקובץ ו-‎"a"‎ מוסיף לסוף שלו'
+  - en: '"w" appends to the end of the file and "a" overwrites (truncates) it'
+    he: '‎"w"‎ מוסיף לסוף הקובץ ו-‎"a"‎ דורס (מוחק את התוכן הקיים של) הקובץ'
+  - en: Both modes append, and "a" only adds a newline first
+    he: שני המצבים מוסיפים לסוף הקובץ, ו-‎"a"‎ רק מוסיף קודם שורה חדשה
+  - en: '"w" only reads the file and "a" is the mode for writing'
+    he: ‎"w"‎ רק קורא את הקובץ ו-‎"a"‎ הוא המצב לכתיבה
+  correct: 0
