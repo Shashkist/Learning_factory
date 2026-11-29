@@ -2129,3 +2129,13 @@ in force · factory · 2026-11-29 · revertible
 **Revert.** Revert the validator and exam commits (labs above lesson 12 in module 1 are then rejected again).
 
 **Amendment 1 (2026-11-29).** Review round 1 of #746 (CHANGES at a1c3b60) found that D211's "every published lab is inside both tables" missed the exam fixtures: `test_issue_129_catalog.py` (`cat-c`), `test_issue_163_class_table.py` (`cls-c`) and `test_issue_164_student_page.py` (`stu-med`, also used by #217 and #444) build published labs at module 2, lesson 13, which D191's table rejects (20 cases red in `manager-exam`). Decision: one more exam-only commit moves exactly those three fixtures to module 2, lesson 15 (inside both tables; the module-then-lesson order the cases sort by is kept), placed before the code commit, so the branch is re-sequenced again to `f/681-troubleshooting-lab-3`: 32e02cb, fbac04b, the fixture commit, then the code with round 1's fixes. These three fixture lines are the only further exam changes. (Same day: the exam-writer found a fourth copy, `cat-c` in `test_issue_147_catalog_passed.py`, also at (2, 13); it moves to (2, 15) in the same exam-only commit, so the loader does not silently drop it under D191's table.)
+
+## D212 · #749: round 3 decides the python-2 PR; a CI fix after round 2's APPROVE was verified by a fresh reviewer
+in force · factory · 2026-11-29 · revertible
+Decides: #749 round 3
+
+**Context.** Review round 2 was APPROVE at 4f4f925, then CI round 3 on 4f4f925 was red on `docker shard 2` (gVisor) only: `test_code_that_prints_one_enormous_line_is_cut_not_collected` for 02-utils, 03-while-divisible and 06-countdown-trap printed no item lines (a 200 MB string plus its encoded copy outgrew the exam container's 256 MB under gVisor and the check printed nothing). The pass that owned the PR went silent; pass lf-n5t2 took it over.
+**Decision.** One fix commit (dda4fbd: `ulimit -v 98304` around student python, a FAIL line per item when the reader printed nothing, and round-2 should-fix 1, the exit code from the rc file sanitized in root), verified by a fresh reviewer in a container (round 3 APPROVE at dda4fbd; full exam file 128 passed locally under runc) and by CI run 46274201557 (docker shard 2 under runsc green). Merge on that. Round-3 nits go to #752.
+**Why.** Same shape as D203: a small, mechanical fix of a CI failure after the last APPROVE; another implementer round would add nothing the fresh reviewer and the gVisor shard did not check.
+**Alternatives.** A new PR with the fix as round 1 (re-reviews unchanged code); revert 4f4f925's reader change (loses round 1's root-decides fixes).
+**Revert.** Revert dda4fbd (returns to 4f4f925 with the gVisor red).
