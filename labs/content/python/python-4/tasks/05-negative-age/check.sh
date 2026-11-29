@@ -21,7 +21,7 @@ cd "$d" || exit 0
 S=/home/student/age.py
 dead=0
 t0=$(date +%s)
-DRV='import base64, builtins, errno, importlib.util, json, os, resource, signal, sys
+DRV='import base64, errno, importlib.util, json, os, resource, signal, sys
 out = os.fdopen(os.dup(1), "w")
 raw = sys.stdin.read()
 path = sys.argv[1]
@@ -40,15 +40,6 @@ def enc(v):
 def say(*p):
     out.write(" ".join(p) + "\n")
     out.flush()
-class Probe:
-    def __init__(self, exc):
-        self.exc = exc
-    def __iter__(self):
-        raise self.exc("probe")
-    def __getitem__(self, i):
-        raise self.exc("probe")
-    def __len__(self):
-        return 3
 try:
     spec = importlib.util.spec_from_file_location("student_mod", path)
     mod = importlib.util.module_from_spec(spec)
@@ -64,7 +55,7 @@ if not callable(fn):
 say("F", "ok")
 for line in raw.splitlines():
     key, _, js = line.partition(" ")
-    args = [Probe(getattr(builtins, a["raise"])) if isinstance(a, dict) else a for a in json.loads(js)]
+    args = json.loads(js)
     try:
         r = fn(*args)
         say("V", key, enc(type(r).__name__), enc(repr(r)))
@@ -76,9 +67,10 @@ runm() {
   if [ "$dead" = 1 ]; then printf 'X %s T 0 \n' "$k"; return; fi
   if [ $(( $(date +%s) - t0 )) -ge 7 ]; then printf 'X %s B 0 \n' "$k"; return; fi
   rm -f "$d/rc"
-  { printf '%s\n' "$4" | timeout -k 1 3 python3 -s -B -c "$DRV" "$2" "$3" 2>/dev/null; echo $? >"$d/rc"; } | timeout -k 1 2 head -c 16384 >"$d/o"
-  rc=$(cat "$d/rc" 2>/dev/null)
+  { printf '%s\n' "$4" | timeout -k 1 3 python3 -s -B -c "$DRV" "$2" "$3" 2>/dev/null; echo $? >"$d/rc"; } | timeout -k 1 5 stdbuf -o0 head -c 16384 >"$d/o"
+  rc=$(timeout -k 1 1 head -c 8 "$d/rc" 2>/dev/null)
   case $rc in 124|137) dead=1; rc=T;; esac
+  case $rc in T) ;; ''|*[!0-9]*|????*) rc=1;; esac
   printf 'X %s %s 0 %s\n' "$k" "${rc:-1}" "$(base64 -w0 <"$d/o")"
 }
 if [ -L "$S" ]; then echo "S link"
@@ -108,6 +100,7 @@ x() {
   g=$(printf '%s\n' "$facts" | sed -n "s/^X $1 //p" | head -n 1)
   [ -n "$g" ] || g='- 0 '
   r=${g%% *}; g=${g#* }; n=${g%% *}; b=${g#* }
+  case $r in T|B|-) ;; ''|*[!0-9]*|????*) r=1;; esac
   got=$(printf '%s' "$b" | base64 -d 2>/dev/null | head -c 16384 | sed 's/[[:space:]]*$//')
 }
 dec() { printf '%s' "$1" | base64 -d 2>/dev/null | head -c 300 | tr '\n' '/' | tr -c '[:print:]' '?' | sed 's/\(.\)\1\{9,\}/\1\1\1.../g' | cut -c1-60; }

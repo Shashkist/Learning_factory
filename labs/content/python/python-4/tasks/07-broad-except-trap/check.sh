@@ -80,9 +80,10 @@ run() {
   if [ "$dead" = 1 ]; then printf 'X %s T 0 \n' "$k"; return; fi
   if [ $(( $(date +%s) - t0 )) -ge 7 ]; then printf 'X %s B 0 \n' "$k"; return; fi
   rm -f "$d/rc"
-  { { timeout -k 1 3 python3 -s -B "$@" </dev/null 2>&3; echo $? >"$d/rc"; } | timeout -k 1 2 head -c 16384 >"$d/o"; } 3>&1 | timeout -k 1 2 head -c 4096 >"$d/e"
-  rc=$(cat "$d/rc" 2>/dev/null)
+  { { timeout -k 1 3 python3 -s -B "$@" </dev/null 2>&3; echo $? >"$d/rc"; } | timeout -k 1 5 stdbuf -o0 head -c 16384 >"$d/o"; } 3>&1 | timeout -k 1 5 stdbuf -o0 head -c 4096 >"$d/e"
+  rc=$(timeout -k 1 1 head -c 8 "$d/rc" 2>/dev/null)
   case $rc in 124|137) dead=1; rc=T;; esac
+  case $rc in T) ;; ''|*[!0-9]*|????*) rc=1;; esac
   printf 'X %s %s %s %s\n' "$k" "${rc:-1}" "$(wc -c <"$d/e" | tr -d ' ')" "$(base64 -w0 <"$d/o")"
 }
 runm() {
@@ -90,9 +91,10 @@ runm() {
   if [ "$dead" = 1 ]; then printf 'X %s T 0 \n' "$k"; return; fi
   if [ $(( $(date +%s) - t0 )) -ge 7 ]; then printf 'X %s B 0 \n' "$k"; return; fi
   rm -f "$d/rc"
-  { printf '%s\n' "$4" | timeout -k 1 3 python3 -s -B -c "$DRV" "$2" "$3" 2>/dev/null; echo $? >"$d/rc"; } | timeout -k 1 2 head -c 16384 >"$d/o"
-  rc=$(cat "$d/rc" 2>/dev/null)
+  { printf '%s\n' "$4" | timeout -k 1 3 python3 -s -B -c "$DRV" "$2" "$3" 2>/dev/null; echo $? >"$d/rc"; } | timeout -k 1 5 stdbuf -o0 head -c 16384 >"$d/o"
+  rc=$(timeout -k 1 1 head -c 8 "$d/rc" 2>/dev/null)
   case $rc in 124|137) dead=1; rc=T;; esac
+  case $rc in T) ;; ''|*[!0-9]*|????*) rc=1;; esac
   printf 'X %s %s 0 %s\n' "$k" "${rc:-1}" "$(base64 -w0 <"$d/o")"
 }
 if [ -L "$S" ]; then echo "S link"
@@ -133,6 +135,7 @@ x() {
   g=$(printf '%s\n' "$facts" | sed -n "s/^X $1 //p" | head -n 1)
   [ -n "$g" ] || g='- 0 '
   r=${g%% *}; g=${g#* }; n=${g%% *}; b=${g#* }
+  case $r in T|B|-) ;; ''|*[!0-9]*|????*) r=1;; esac
   case $n in ''|*[!0-9]*) n=1;; esac
   got=$(printf '%s' "$b" | base64 -d 2>/dev/null | head -c 16384 | sed 's/[[:space:]]*$//')
 }
@@ -271,7 +274,7 @@ if [ "$usable" = 1 ]; then
     break
   done
   if [ -n "$bad" ]; then
-    fail 5 "$bad; an except clause that catches every error (except Exception: or a bare except:) swallows real mistakes, such as a misspelled name, and turns them into a quiet answer; catch only the error you expect, ZeroDivisionError, or test for the empty list with an if"
+    fail 5 "$bad; except Exception: or a bare except: swallows real mistakes, such as a misspelled name, and turns them into a quiet answer; catch only ZeroDivisionError, or test for the empty list with an if"
   else
     pass 5
   fi

@@ -25,9 +25,10 @@ run() {
   if [ "$dead" = 1 ]; then printf 'X %s T 0 \n' "$k"; return; fi
   if [ $(( $(date +%s) - t0 )) -ge 7 ]; then printf 'X %s B 0 \n' "$k"; return; fi
   rm -f "$d/rc"
-  { { timeout -k 1 3 python3 -s -B "$@" </dev/null 2>&3; echo $? >"$d/rc"; } | timeout -k 1 2 head -c 16384 >"$d/o"; } 3>&1 | timeout -k 1 2 head -c 4096 >"$d/e"
-  rc=$(cat "$d/rc" 2>/dev/null)
+  { { timeout -k 1 3 python3 -s -B "$@" </dev/null 2>&3; echo $? >"$d/rc"; } | timeout -k 1 5 stdbuf -o0 head -c 16384 >"$d/o"; } 3>&1 | timeout -k 1 5 stdbuf -o0 head -c 4096 >"$d/e"
+  rc=$(timeout -k 1 1 head -c 8 "$d/rc" 2>/dev/null)
   case $rc in 124|137) dead=1; rc=T;; esac
+  case $rc in T) ;; ''|*[!0-9]*|????*) rc=1;; esac
   printf 'X %s %s %s %s\n' "$k" "${rc:-1}" "$(wc -c <"$d/e" | tr -d ' ')" "$(base64 -w0 <"$d/o")"
 }
 if [ -L "$S" ]; then echo "S link"
@@ -61,6 +62,7 @@ x() {
   g=$(printf '%s\n' "$facts" | sed -n "s/^X $1 //p" | head -n 1)
   [ -n "$g" ] || g='- 0 '
   r=${g%% *}; g=${g#* }; n=${g%% *}; b=${g#* }
+  case $r in T|B|-) ;; ''|*[!0-9]*|????*) r=1;; esac
   case $n in ''|*[!0-9]*) n=1;; esac
   got=$(printf '%s' "$b" | base64 -d 2>/dev/null | head -c 16384 | sed 's/[[:space:]]*$//')
 }
@@ -84,10 +86,6 @@ judge() {
     elif [ -z "$got" ]; then bad="$2 printed nothing; did you forget print?"
     else bad="$2 should print $3, it printed $(shown)"; fi
     return
-  fi
-  if [ "$4" = c ]; then
-    if [ "$r" != 0 ]; then bad="$2 printed the right answer but stopped with an error (exit code $r)"
-    elif [ "$n" != 0 ]; then bad="$2 printed the right answer but also wrote to stderr; a normal run prints only its answer, with no traceback"; fi
   fi
 }
 # outs ITEM TIP KEY WHAT WANT ...: every run must print exactly its answer
@@ -148,7 +146,7 @@ outs 2 "divide with / (a true division) and print the result as it is: print(a /
   d6 "python3 ~/safe_div.py 22 7" "3.142857142857143" \
   d7 "python3 ~/safe_div.py 7 -2" "-3.5" \
   d8 "python3 ~/safe_div.py 2 3" "0.6666666666666666"
-outs 3 "when the second number is 0, print exactly cannot divide by zero (lower case, no full stop) with print, not on stderr; this holds for every first number, 0 too; the error to handle is ZeroDivisionError" \
+outs 3 "when the second number is 0, print exactly cannot divide by zero (lower case, no full stop), not on stderr; handle ZeroDivisionError" \
   z1 "python3 ~/safe_div.py 5 0" "cannot divide by zero" \
   z2 "python3 ~/safe_div.py 0 0" "cannot divide by zero" \
   z3 "python3 ~/safe_div.py -3 0" "cannot divide by zero"

@@ -30,9 +30,10 @@ run() {
   if [ "$dead" = 1 ]; then printf 'X %s T 0 \n' "$k"; return; fi
   if [ $(( $(date +%s) - t0 )) -ge 7 ]; then printf 'X %s B 0 \n' "$k"; return; fi
   rm -f "$d/rc"
-  { { timeout -k 1 3 "$@" </dev/null 2>&3; echo $? >"$d/rc"; } | timeout -k 1 2 head -c 16384 >"$d/o"; } 3>&1 | timeout -k 1 2 head -c 4096 >"$d/e"
-  rc=$(cat "$d/rc" 2>/dev/null)
+  { { timeout -k 1 3 "$@" </dev/null 2>&3; echo $? >"$d/rc"; } | timeout -k 1 5 stdbuf -o0 head -c 16384 >"$d/o"; } 3>&1 | timeout -k 1 5 stdbuf -o0 head -c 4096 >"$d/e"
+  rc=$(timeout -k 1 1 head -c 8 "$d/rc" 2>/dev/null)
   case $rc in 124|137) dead=1; rc=T;; esac
+  case $rc in T) ;; ''|*[!0-9]*|????*) rc=1;; esac
   printf 'X %s %s %s %s\n' "$k" "${rc:-1}" "$(wc -c <"$d/e" | tr -d ' ')" "$(base64 -w0 <"$d/o")"
 }
 state() {
@@ -115,6 +116,7 @@ else
   g=$(printf '%s\n' "$facts" | sed -n 's/^X pr //p' | head -n 1)
   [ -n "$g" ] || g='- 0 '
   r=${g%% *}; g=${g#* }; b=${g#* }
+  case $r in T|B|-) ;; ''|*[!0-9]*|????*) r=1;; esac
   got=$(printf '%s' "$b" | base64 -d 2>/dev/null | head -c 16384)
   pre=$(printf '%s\n' "$got" | sed -n 's/^P //p' | head -n 1 | norm)
   case $r in

@@ -12,6 +12,7 @@ tok=$(od -An -N16 -tx1 /dev/urandom | tr -d ' \n')
 su student -s /bin/sh -c '
 set -e
 cd /home/student
+chmod -R u+rwX proj 2>/dev/null || :
 rm -rf proj
 mkdir proj
 cat > proj/report.py <<"PY"

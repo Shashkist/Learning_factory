@@ -5,6 +5,7 @@
 su student -s /bin/sh -c '
 set -e
 cd /home/student
+chmod -R u+rwX stats.py __pycache__ 2>/dev/null || :
 rm -rf stats.py __pycache__
 cat > stats.py <<"STARTER"
 import sys

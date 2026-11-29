@@ -4,6 +4,7 @@
 su student -s /bin/sh -c '
 set -e
 cd /home/student
+chmod -R u+rwX read_config.py app.conf __pycache__ 2>/dev/null || :
 rm -rf read_config.py app.conf __pycache__
 cat > app.conf <<"CONF"
 app_name=demo-shop

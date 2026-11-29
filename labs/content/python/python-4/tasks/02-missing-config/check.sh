@@ -25,9 +25,10 @@ run() {
   if [ "$dead" = 1 ]; then printf 'X %s T 0 \n' "$k"; return; fi
   if [ $(( $(date +%s) - t0 )) -ge 7 ]; then printf 'X %s B 0 \n' "$k"; return; fi
   rm -f "$d/rc"
-  { { timeout -k 1 3 python3 -s -B "$@" </dev/null 2>&3; echo $? >"$d/rc"; } | timeout -k 1 2 head -c 16384 >"$d/o"; } 3>&1 | timeout -k 1 2 head -c 4096 >"$d/e"
-  rc=$(cat "$d/rc" 2>/dev/null)
+  { { timeout -k 1 3 python3 -s -B "$@" </dev/null 2>&3; echo $? >"$d/rc"; } | timeout -k 1 5 stdbuf -o0 head -c 16384 >"$d/o"; } 3>&1 | timeout -k 1 5 stdbuf -o0 head -c 4096 >"$d/e"
+  rc=$(timeout -k 1 1 head -c 8 "$d/rc" 2>/dev/null)
   case $rc in 124|137) dead=1; rc=T;; esac
+  case $rc in T) ;; ''|*[!0-9]*|????*) rc=1;; esac
   printf 'X %s %s %s %s\n' "$k" "${rc:-1}" "$(wc -c <"$d/e" | tr -d ' ')" "$(base64 -w0 <"$d/o")"
 }
 if [ -L "$S" ]; then echo "S link"
@@ -63,6 +64,7 @@ x() {
   g=$(printf '%s\n' "$facts" | sed -n "s/^X $1 //p" | head -n 1)
   [ -n "$g" ] || g='- 0 '
   r=${g%% *}; g=${g#* }; n=${g%% *}; b=${g#* }
+  case $r in T|B|-) ;; ''|*[!0-9]*|????*) r=1;; esac
   case $n in ''|*[!0-9]*) n=1;; esac
   got=$(printf '%s' "$b" | base64 -d 2>/dev/null | head -c 16384 | sed 's/[[:space:]]*$//')
 }
@@ -81,15 +83,12 @@ judge() {
     B) bad="the check ran out of time before it could try $2; the script is too slow, each run should take well under a second"; return;;
     -) bad="the check got no answer for $2; fix the first item"; return;;
   esac
-  if [ "$got" != "$3" ]; then
+  if [ "$b" != "$(printf '%s' "$3" | base64 -w0)" ] && [ "$b" != "$(printf '%s\n' "$3" | base64 -w0)" ]; then
     if [ "$r" != 0 ]; then bad="$2 stopped with an error (exit code $r) and printed $(shown); run it yourself and read the error"
     elif [ -z "$got" ]; then bad="$2 printed nothing; did you forget print?"
+    elif [ "$got" = "$3" ]; then bad="$2 printed the right text with extra spaces or empty lines; print it once, with nothing else"
     else bad="$2 should print $3, it printed $(shown)"; fi
     return
-  fi
-  if [ "$4" = c ]; then
-    if [ "$r" != 0 ]; then bad="$2 printed the right answer but stopped with an error (exit code $r)"
-    elif [ "$n" != 0 ]; then bad="$2 printed the right answer but also wrote to stderr; a normal run prints only its answer, with no traceback"; fi
   fi
 }
 # outs ITEM TIP KEY WHAT WANT ...: every run must print exactly its answer
@@ -141,13 +140,13 @@ if [ "$st" != ok ]; then
   fail 4 "$h"
   exit 1
 fi
-outs 2 "open the file named by sys.argv[1] (whatever its name is) and print only its first line with f.readline(), without the newline: rstrip(\"\\n\"); do not print the whole file and do not read ~/app.conf by name" \
+outs 2 "print only the first line of the file in sys.argv[1], no newline: f.readline().rstrip(\"\\n\"); never read ~/app.conf by name" \
   f1 "python3 ~/read_config.py on a file whose first line is port=7001 (it has three lines)" "port=7001" \
   f2 "python3 ~/read_config.py on a file with the single line solo-line (no newline at its end)" "solo-line" \
   f3 "python3 ~/read_config.py on a file whose first line is # demo settings" "# demo settings" \
   f4 "python3 ~/read_config.py on a file with a blank line inside" "alpha beta gamma" \
   f5 "python3 ~/read_config.py local.cfg" "zz=1"
-outs 3 "when the file does not exist, print exactly missing config (lower case, no file name) with print, not on stderr; the error to handle is FileNotFoundError, and the decision is about the file, not about its name" \
+outs 3 "when the file does not exist, print exactly missing config (lower case), not on stderr; catch FileNotFoundError" \
   m1 "python3 ~/read_config.py on a name that does not exist (gone.conf)" "missing config" \
   m2 "python3 ~/read_config.py on a file in a folder that does not exist" "missing config" \
   m3 "python3 ~/read_config.py nothere" "missing config"

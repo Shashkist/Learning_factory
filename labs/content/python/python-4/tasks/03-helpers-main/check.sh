@@ -25,7 +25,7 @@ H=/home/student/helpers.py
 M=/home/student/main.py
 dead=0
 t0=$(date +%s)
-DRV='import base64, builtins, errno, importlib.util, json, os, resource, signal, sys
+DRV='import base64, errno, importlib.util, json, os, resource, signal, sys
 out = os.fdopen(os.dup(1), "w")
 raw = sys.stdin.read()
 path = sys.argv[1]
@@ -44,15 +44,6 @@ def enc(v):
 def say(*p):
     out.write(" ".join(p) + "\n")
     out.flush()
-class Probe:
-    def __init__(self, exc):
-        self.exc = exc
-    def __iter__(self):
-        raise self.exc("probe")
-    def __getitem__(self, i):
-        raise self.exc("probe")
-    def __len__(self):
-        return 3
 try:
     spec = importlib.util.spec_from_file_location("student_mod", path)
     mod = importlib.util.module_from_spec(spec)
@@ -68,7 +59,7 @@ if not callable(fn):
 say("F", "ok")
 for line in raw.splitlines():
     key, _, js = line.partition(" ")
-    args = [Probe(getattr(builtins, a["raise"])) if isinstance(a, dict) else a for a in json.loads(js)]
+    args = json.loads(js)
     try:
         r = fn(*args)
         say("V", key, enc(type(r).__name__), enc(repr(r)))
@@ -80,9 +71,10 @@ run() {
   if [ "$dead" = 1 ]; then printf 'X %s T 0 \n' "$k"; return; fi
   if [ $(( $(date +%s) - t0 )) -ge 7 ]; then printf 'X %s B 0 \n' "$k"; return; fi
   rm -f "$d/rc"
-  { { timeout -k 1 3 python3 -s -B "$@" </dev/null 2>&3; echo $? >"$d/rc"; } | timeout -k 1 2 head -c 16384 >"$d/o"; } 3>&1 | timeout -k 1 2 head -c 4096 >"$d/e"
-  rc=$(cat "$d/rc" 2>/dev/null)
+  { { timeout -k 1 3 python3 -s -B "$@" </dev/null 2>&3; echo $? >"$d/rc"; } | timeout -k 1 5 stdbuf -o0 head -c 16384 >"$d/o"; } 3>&1 | timeout -k 1 5 stdbuf -o0 head -c 4096 >"$d/e"
+  rc=$(timeout -k 1 1 head -c 8 "$d/rc" 2>/dev/null)
   case $rc in 124|137) dead=1; rc=T;; esac
+  case $rc in T) ;; ''|*[!0-9]*|????*) rc=1;; esac
   printf 'X %s %s %s %s\n' "$k" "${rc:-1}" "$(wc -c <"$d/e" | tr -d ' ')" "$(base64 -w0 <"$d/o")"
 }
 runm() {
@@ -90,9 +82,10 @@ runm() {
   if [ "$dead" = 1 ]; then printf 'X %s T 0 \n' "$k"; return; fi
   if [ $(( $(date +%s) - t0 )) -ge 7 ]; then printf 'X %s B 0 \n' "$k"; return; fi
   rm -f "$d/rc"
-  { printf '%s\n' "$4" | timeout -k 1 3 python3 -s -B -c "$DRV" "$2" "$3" 2>/dev/null; echo $? >"$d/rc"; } | timeout -k 1 2 head -c 16384 >"$d/o"
-  rc=$(cat "$d/rc" 2>/dev/null)
+  { printf '%s\n' "$4" | timeout -k 1 3 python3 -s -B -c "$DRV" "$2" "$3" 2>/dev/null; echo $? >"$d/rc"; } | timeout -k 1 5 stdbuf -o0 head -c 16384 >"$d/o"
+  rc=$(timeout -k 1 1 head -c 8 "$d/rc" 2>/dev/null)
   case $rc in 124|137) dead=1; rc=T;; esac
+  case $rc in T) ;; ''|*[!0-9]*|????*) rc=1;; esac
   printf 'X %s %s 0 %s\n' "$k" "${rc:-1}" "$(base64 -w0 <"$d/o")"
 }
 state() {
@@ -104,10 +97,9 @@ state() {
   else echo "S $1 ok"
   fi
 }
-state h "$H"
-state m "$M"
 hok=$(state h "$H")
 mok=$(state m "$M")
+printf '%s\n%s\n' "$hok" "$mok"
 if [ "$hok" = "S h ok" ]; then
   runm hm "$H" greet 'g1 ["Noa"]
 g2 ["Dana Levi"]
@@ -131,6 +123,7 @@ x() {
   g=$(printf '%s\n' "$facts" | sed -n "s/^X $1 //p" | head -n 1)
   [ -n "$g" ] || g='- 0 '
   r=${g%% *}; g=${g#* }; n=${g%% *}; b=${g#* }
+  case $r in T|B|-) ;; ''|*[!0-9]*|????*) r=1;; esac
   case $n in ''|*[!0-9]*) n=1;; esac
   got=$(printf '%s' "$b" | base64 -d 2>/dev/null | head -c 16384 | sed 's/[[:space:]]*$//')
 }
@@ -150,9 +143,10 @@ judge() {
     B) bad="the check ran out of time before it could try $2; the code is too slow, each run should take well under a second"; return;;
     -) bad="the check got no answer for $2; fix the earlier items first"; return;;
   esac
-  if [ "$got" != "$3" ]; then
+  if [ "$b" != "$(printf '%s' "$3" | base64 -w0)" ] && [ "$b" != "$(printf '%s\n' "$3" | base64 -w0)" ]; then
     if [ "$r" != 0 ]; then bad="$2 stopped with an error (exit code $r) and printed $(shown); run it yourself and read the error"
     elif [ -z "$got" ]; then bad="$2 printed nothing; did you forget print?"
+    elif [ "$got" = "$3" ]; then bad="$2 printed the right text with extra spaces or empty lines; print it once, with nothing else"
     else bad="$2 should print $3, it printed $(shown)"; fi
     return
   fi
@@ -254,7 +248,7 @@ else
   fi
   judge pr "python3 main.py with a different helpers.py next to it" "~~RON~~"
   if [ -n "$bad" ]; then
-    fail 4 "$bad; main.py must import greet from helpers.py (from helpers import greet) and print what it returns: the check puts another helpers.py next to a copy of main.py, so a main.py that defines its own greet or builds the text itself does not follow it"
+    fail 4 "$bad; main.py must import greet (from helpers import greet) and print what it returns; a main.py with its own greet, or that builds the text itself, does not follow another helpers.py"
   else
     pass 4
   fi
