@@ -2178,3 +2178,12 @@ in force · factory · 2026-11-29 · revertible
 **Why.** Same reason as D206: each hold is cleared by evidence from the newer run on the very commit being merged; re-running CI would not remove the old check runs.
 **Alternatives.** Push an empty commit to get a head with one run only (one more ~35-minute CI wait per PR, and the commit says nothing).
 **Revert.** Drop this entry once the factory gate orders runs by id (factory follow-up of D206); until then a stale hold needs a new head.
+
+## D217 · #762: eight docker shards in three PRs, with a transitional exam that accepts 4 or 8
+in force · factory · 2026-11-29 · revertible
+
+**Context.** #762 asks for 8 docker shards, with the #727 exam changed first in an exam-only PR (D204: exam and CI surface never ship together). The #727 exam pins the count in several places (`SHARDS = 4`, matrix exactly `[1, 2, 3, 4]`, `LF_DOCKER_SHARD` exactly `${{ matrix.shard }}/4`), and `manager-exam` runs it on every PR. So an exam-only PR pinning 8 is red on a 4-shard `ci.yml`, and a code PR moving to 8 is red against the pinned 4: neither order can go green alone.
+**Decision.** Three PRs. (1) Exam-only, `Part of #762`: the count N is read once from `ci.yml` (the denominator of `LF_DOCKER_SHARD`), must be 4 or 8, and every other #727 case holds for that N (matrix exactly `[1..N]`, leg names, the gate covering every docker file exactly once, packing cases for N). (2) Code, `Part of #762`: 8 shards, budget and `timeout-minutes` back toward 26 and 33 if the PR's slowest shard allows. (3) Exam-only, `Closes #762`: N must be 8. Loosened for the span of (1) to (3), and named here: "exactly 4 shards" becomes "4 or 8 shards"; nothing else.
+**Why.** The only order in which every PR and main stay green, and the loosening lasts two merges.
+**Alternatives.** One PR with exam and CI together (exam integrity refuses it, D204); an exam-first PR merged red (never merge red CI).
+**Revert.** Step (3) ends the transition; to go back to 4 shards, revert (2) and pin N = 4.
