@@ -6,6 +6,9 @@
 # 20 s). The real module and the mutants are root's own copies in a temp folder outside the
 # student's home; the student's files are only read and copied. Nothing is written in the student's
 # home. The student side prints facts on a private fd, root decides (D52, D191).
+# Every run gets a fresh copy of the student's tests and of the module in randomly named
+# folders, the runs come in a random order, and rewritten modules that behave the same as the
+# real one must stay green, so tests that remember an earlier run or read the source fail.
 w=$(mktemp -d /tmp/lf-check.XXXXXX) || exit 1
 trap 'rm -rf "$w"' EXIT
 mkdir "$w/p" || exit 1
@@ -76,6 +79,14 @@ def discount(price, percent):
         raise ValueError("percent must be between 0 and 100")
     return price * (100 - percent) / 100
 MOD_EOF
+mkdir "$w/eqv" || exit 1
+cat >"$w/eqv/discount.py" <<'MOD_EOF'
+def discount(price, percent):
+    if not 0 <= percent <= 100:
+        raise ValueError("percent must be between 0 and 100")
+    kept = 100 - percent
+    return price * kept / 100
+MOD_EOF
 mkdir "$w/off" || exit 1
 cat >"$w/off/discount.py" <<'MOD_EOF'
 def discount(price, percent):
@@ -102,7 +113,7 @@ facts=$(W="$w" su student -s /bin/sh -c '/bin/sh -s' 2>/dev/null <<'READER'
 cd /home/student || exit 0
 d=$(mktemp -d) || exit 0
 trap 'rm -rf "$d"' EXIT
-mkdir "$d/t" "$d/s"
+mkdir "$d/src"
 dead=0
 t0=$(date +%s)
 # room: 1 when a run may still start; prints the placeholder line and returns 1 otherwise
@@ -116,29 +127,36 @@ setrc() {
   rc=$(head -c 6 "$d/rc" 2>/dev/null | tr -cd '0-9')
   case $rc in 124|137) dead=1;; esac
 }
-# runpt KEY MODDIR: the student's tests in $d/t against the module in MODDIR, as student
+# rnd: 12 random hex digits
+rnd() { head -c 6 /dev/urandom | od -An -tx1 | tr -d ' \n'; }
+# runpt KEY MODDIR: fresh copies of the student's tests and of the module in MODDIR, in randomly
+# named folders, run as student
 runpt() {
   k=$1; m=$2
   room "$k" || return 0
+  td="$d/t$(rnd)"; md="$d/m$(rnd)"
+  mkdir "$td" "$md"
+  cp "$d/src"/* "$td/" 2>/dev/null
+  cp "$m"/* "$md/" 2>/dev/null
   rm -f "$d/rc" "$d/f"
   ( ulimit -v 700000 2>/dev/null; ulimit -f 1000 2>/dev/null
-    timeout -k 1 4 env -i PATH=/usr/bin:/bin HOME="$d" PYTEST_DISABLE_PLUGIN_AUTOLOAD=1 python3 -I -B "$W/p/boot.py" "$m" "$d/t" 3>"$d/f" </dev/null >/dev/null 2>&1
+    timeout -k 1 4 env -i PATH=/usr/bin:/bin HOME="$d" PYTEST_DISABLE_PLUGIN_AUTOLOAD=1 python3 -I -B "$W/p/boot.py" "$md" "$td" 3>"$d/f" </dev/null >/dev/null 2>&1
     echo $? >"$d/rc" ) </dev/null >/dev/null 2>&1
+  rm -rf "$td" "$md"
   setrc
   r=$(head -c 20000 "$d/f" 2>/dev/null | grep -a '^R ' | tail -n 1 | tr -cd 'A-Za-z0-9= ' | head -c 200)
   printf 'X %s %s %s\n' "$k" "${rc:-1}" "${r:--}"
 }
 T=/home/student/trap/test_discount.py
 if [ -f "$T" ] && [ ! -h "$T" ]; then
-  head -c 65536 "$T" >"$d/t/test_discount.py" 2>/dev/null
+  head -c 65536 "$T" >"$d/src/test_discount.py" 2>/dev/null
   echo "S ok"
 else
   echo "S missing"
 fi
-runpt real "$W/real"
-runpt off "$W/off"
-runpt flat "$W/flat"
-runpt ign "$W/ign"
+for k in $(for k in real eqv off flat ign; do printf '%s %s\n' "$(rnd)" "$k"; done | sort | cut -d" " -f2); do
+  runpt "$k" "$W/$k"
+done
 READER
 )
 rc=0
@@ -192,6 +210,8 @@ else
   fail 5 "there are no tests yet; fix the first item"
   exit 1
 fi
+x eqv
+if good; then eqok=1; else eqok=0; fi
 x real
 if [ "$have" = 0 ]; then
   m=$(noresult "your tests")
@@ -199,8 +219,13 @@ if [ "$have" = 0 ]; then
   exit 1
 fi
 if ! good; then
-  fail 2 "$(whybad test_discount.py ~/trap)"
+  fail 2 "$(whybad test_discount.py '~/trap')"
   for i in 3 4 5; do fail $i "first make your tests pass on the real discount"; done
+  exit 1
+fi
+if [ "$eqok" != 1 ]; then
+  fail 2 "your tests fail on a rewritten discount that behaves the same as the real one: a test must check only what discount() returns, not a leftover file, the order of runs, the time or the source"
+  for i in 3 4 5; do fail $i "first make your tests pass on every correct discount"; done
   exit 1
 fi
 if [ "$col" -ge 2 ]; then

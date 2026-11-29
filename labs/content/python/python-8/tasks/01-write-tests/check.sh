@@ -82,7 +82,7 @@ facts=$(W="$w" su student -s /bin/sh -c '/bin/sh -s' 2>/dev/null <<'READER'
 cd /home/student || exit 0
 d=$(mktemp -d) || exit 0
 trap 'rm -rf "$d"' EXIT
-mkdir "$d/t" "$d/s"
+mkdir "$d/t"
 dead=0
 t0=$(date +%s)
 # room: 1 when a run may still start; prints the placeholder line and returns 1 otherwise
@@ -182,6 +182,6 @@ fi
 if good; then
   pass 3
 else
-  fail 3 "$(whybad test_slugify.py ~/slug)"
+  fail 3 "$(whybad test_slugify.py '~/slug')"
 fi
 exit $rc

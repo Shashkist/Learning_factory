@@ -6,6 +6,9 @@
 # 20 s). The real module and the mutants are root's own copies in a temp folder outside the
 # student's home; the student's files are only read and copied. Nothing is written in the student's
 # home. The student side prints facts on a private fd, root decides (D52, D191).
+# Every run gets a fresh copy of the student's tests and of the module in randomly named
+# folders, the runs come in a random order, and rewritten modules that behave the same as the
+# real one must stay green, so tests that remember an earlier run or read the source fail.
 w=$(mktemp -d /tmp/lf-check.XXXXXX) || exit 1
 trap 'rm -rf "$w"' EXIT
 mkdir "$w/p" || exit 1
@@ -89,8 +92,14 @@ def main(W=os.write, R=repr, T=type, I=int, F=float, E=BaseException):
         except E:
             W(3, ("C %d E\n" % i).encode())
             continue
+        t = None
         if T(r) is I or T(r) is F:
-            W(3, ("C %d N %s\n" % (i, R(r))).encode())
+            try:
+                t = R(r)[:40]
+            except E:
+                t = None
+        if t is not None:
+            W(3, ("C %d N %s\n" % (i, t)).encode())
         else:
             W(3, ("C %d O\n" % i).encode())
     W(3, b"D\n")
@@ -105,12 +114,31 @@ def clamp(value, low, high):
         return low
     return value
 MOD_EOF
+mkdir "$w/ref1" || exit 1
+cat >"$w/ref1/clamp.py" <<'MOD_EOF'
+def clamp(value, low, high):
+    if value < low:
+        return low
+    if value > high:
+        return high
+    return value
+MOD_EOF
+mkdir "$w/ref2" || exit 1
+cat >"$w/ref2/clamp.py" <<'MOD_EOF'
+def clamp(value, low, high):
+    result = value
+    if value < low:
+        result = low
+    elif value > high:
+        result = high
+    return result
+MOD_EOF
 chmod -R a+rX "$w"
 facts=$(W="$w" su student -s /bin/sh -c '/bin/sh -s' 2>/dev/null <<'READER'
 cd /home/student || exit 0
 d=$(mktemp -d) || exit 0
 trap 'rm -rf "$d"' EXIT
-mkdir "$d/t" "$d/s"
+mkdir "$d/src" "$d/s"
 dead=0
 t0=$(date +%s)
 # room: 1 when a run may still start; prints the placeholder line and returns 1 otherwise
@@ -124,14 +152,22 @@ setrc() {
   rc=$(head -c 6 "$d/rc" 2>/dev/null | tr -cd '0-9')
   case $rc in 124|137) dead=1;; esac
 }
-# runpt KEY MODDIR: the student's tests in $d/t against the module in MODDIR, as student
+# rnd: 12 random hex digits
+rnd() { head -c 6 /dev/urandom | od -An -tx1 | tr -d ' \n'; }
+# runpt KEY MODDIR: fresh copies of the student's tests and of the module in MODDIR, in randomly
+# named folders, run as student
 runpt() {
   k=$1; m=$2
   room "$k" || return 0
+  td="$d/t$(rnd)"; md="$d/m$(rnd)"
+  mkdir "$td" "$md"
+  cp "$d/src"/* "$td/" 2>/dev/null
+  cp "$m"/* "$md/" 2>/dev/null
   rm -f "$d/rc" "$d/f"
   ( ulimit -v 700000 2>/dev/null; ulimit -f 1000 2>/dev/null
-    timeout -k 1 4 env -i PATH=/usr/bin:/bin HOME="$d" PYTEST_DISABLE_PLUGIN_AUTOLOAD=1 python3 -I -B "$W/p/boot.py" "$m" "$d/t" 3>"$d/f" </dev/null >/dev/null 2>&1
+    timeout -k 1 4 env -i PATH=/usr/bin:/bin HOME="$d" PYTEST_DISABLE_PLUGIN_AUTOLOAD=1 python3 -I -B "$W/p/boot.py" "$md" "$td" 3>"$d/f" </dev/null >/dev/null 2>&1
     echo $? >"$d/rc" ) </dev/null >/dev/null 2>&1
+  rm -rf "$td" "$md"
   setrc
   r=$(head -c 20000 "$d/f" 2>/dev/null | grep -a '^R ' | tail -n 1 | tr -cd 'A-Za-z0-9= ' | head -c 200)
   printf 'X %s %s %s\n' "$k" "${rc:-1}" "${r:--}"
@@ -150,21 +186,28 @@ rundrv() {
 }
 T=/home/student/bug/test_clamp.py
 if [ -f "$T" ] && [ ! -h "$T" ]; then
-  head -c 65536 "$T" >"$d/t/test_clamp.py" 2>/dev/null
+  head -c 65536 "$T" >"$d/src/test_clamp.py" 2>/dev/null
   echo "S ok"
 else
   echo "S missing"
 fi
-runpt bug "$W/real"
+keys="bug ref1 ref2"
 C=/home/student/bug/clamp.py
 if [ -f "$C" ] && [ ! -h "$C" ]; then
   head -c 65536 "$C" >"$d/s/clamp.py" 2>/dev/null
   echo "C ok"
-  runpt fix "$d/s"
-  rundrv dr drv.py "$d/s"
+  keys="$keys fix"
 else
   echo "C missing"
 fi
+for k in $(for k in $keys; do printf '%s %s\n' "$(rnd)" "$k"; done | sort | cut -d" " -f2); do
+  case $k in
+    bug) runpt bug "$W/real" ;;
+    fix) runpt fix "$d/s" ;;
+    *) runpt "$k" "$W/$k" ;;
+  esac
+done
+[ -f "$d/s/clamp.py" ] && rundrv dr drv.py "$d/s"
 READER
 )
 rc=0
@@ -228,9 +271,17 @@ else
   exit 1
 fi
 cst=$(printf '%s\n' "$facts" | sed -n 's/^C //p' | head -n 1)
+eqok=1
+for k in ref1 ref2; do
+  x $k
+  good || eqok=0
+done
+EQMSG="your tests fail on a correct clamp: they must fail on the buggy clamp and pass on every correct one, so check only what clamp() returns, not a leftover file, the order of runs, the time or the source"
 x bug
 if [ "$have" = 0 ]; then
   fail 2 "$(noresult "your tests")"
+elif killed && [ "$eqok" != 1 ]; then
+  fail 2 "$EQMSG"
 elif killed; then
   pass 2
 elif good; then
@@ -246,10 +297,12 @@ fi
 x fix
 if [ "$have" = 0 ]; then
   fail 3 "$(noresult "your tests on your clamp.py")"
+elif good && [ "$eqok" != 1 ]; then
+  fail 3 "$EQMSG"
 elif good; then
   pass 3
 else
-  fail 3 "$(whybad test_clamp.py ~/bug); fix ~/bug/clamp.py so that every test passes"
+  fail 3 "$(whybad test_clamp.py '~/bug'); fix ~/bug/clamp.py so that every test passes"
 fi
 if ! printf '%s\n' "$facts" | grep -q '^Y dr D$'; then
   x dr
@@ -259,7 +312,8 @@ else
   for spec in "0 15 0 10 10" "1 -3 0 10 0" "2 5 0 10 5" "3 10 0 10 10" "4 0 0 10 0" "5 7 7 7 7" "6 100 -5 -1 -1" "7 -100 -5 -1 -5" "8 2.5 0 1 1" "9 11 0 10 10" "10 -1 -10 10 -1" "11 1000 5 6 6"; do
     set -- $spec
     if ! same "$1" "$5"; then
-      bad="clamp($2, $3, $4) should give $5, it gave ${got:-no number}; clamp returns low below the range, high above it and the value inside"
+      gs=$(printf '%s' "${got:-no number}" | cut -c1-24)
+      bad="clamp($2, $3, $4) should give $5, it gave $gs; clamp returns low below the range, high above it and the value inside"
       break
     fi
   done

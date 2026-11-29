@@ -6,6 +6,9 @@
 # 20 s). The real module and the mutants are root's own copies in a temp folder outside the
 # student's home; the student's files are only read and copied. Nothing is written in the student's
 # home. The student side prints facts on a private fd, root decides (D52, D191).
+# Every run gets a fresh copy of the student's tests and of the module in randomly named
+# folders, the runs come in a random order, and rewritten modules that behave the same as the
+# real one must stay green, so tests that remember an earlier run or read the source fail.
 w=$(mktemp -d /tmp/lf-check.XXXXXX) || exit 1
 trap 'rm -rf "$w"' EXIT
 mkdir "$w/p" || exit 1
@@ -80,6 +83,18 @@ def parse_age(text):
         raise ValueError("out of range")
     return n
 MOD_EOF
+mkdir "$w/eqv" || exit 1
+cat >"$w/eqv/ages.py" <<'MOD_EOF'
+def parse_age(text):
+    negative = text.startswith("-")
+    digits = text[1:] if negative else text
+    if not digits.isdigit() or not digits.isascii():
+        raise ValueError("not a number")
+    n = int(text)
+    if not 0 <= n <= 150:
+        raise ValueError("out of range")
+    return n
+MOD_EOF
 mkdir "$w/nan" || exit 1
 cat >"$w/nan/ages.py" <<'MOD_EOF'
 def parse_age(text):
@@ -107,7 +122,7 @@ facts=$(W="$w" su student -s /bin/sh -c '/bin/sh -s' 2>/dev/null <<'READER'
 cd /home/student || exit 0
 d=$(mktemp -d) || exit 0
 trap 'rm -rf "$d"' EXIT
-mkdir "$d/t" "$d/s"
+mkdir "$d/src"
 dead=0
 t0=$(date +%s)
 # room: 1 when a run may still start; prints the placeholder line and returns 1 otherwise
@@ -121,33 +136,41 @@ setrc() {
   rc=$(head -c 6 "$d/rc" 2>/dev/null | tr -cd '0-9')
   case $rc in 124|137) dead=1;; esac
 }
-# runpt KEY MODDIR: the student's tests in $d/t against the module in MODDIR, as student
+# rnd: 12 random hex digits
+rnd() { head -c 6 /dev/urandom | od -An -tx1 | tr -d ' \n'; }
+# runpt KEY MODDIR: fresh copies of the student's tests and of the module in MODDIR, in randomly
+# named folders, run as student
 runpt() {
   k=$1; m=$2
   room "$k" || return 0
+  td="$d/t$(rnd)"; md="$d/m$(rnd)"
+  mkdir "$td" "$md"
+  cp "$d/src"/* "$td/" 2>/dev/null
+  cp "$m"/* "$md/" 2>/dev/null
   rm -f "$d/rc" "$d/f"
   ( ulimit -v 700000 2>/dev/null; ulimit -f 1000 2>/dev/null
-    timeout -k 1 4 env -i PATH=/usr/bin:/bin HOME="$d" PYTEST_DISABLE_PLUGIN_AUTOLOAD=1 python3 -I -B "$W/p/boot.py" "$m" "$d/t" 3>"$d/f" </dev/null >/dev/null 2>&1
+    timeout -k 1 4 env -i PATH=/usr/bin:/bin HOME="$d" PYTEST_DISABLE_PLUGIN_AUTOLOAD=1 python3 -I -B "$W/p/boot.py" "$md" "$td" 3>"$d/f" </dev/null >/dev/null 2>&1
     echo $? >"$d/rc" ) </dev/null >/dev/null 2>&1
+  rm -rf "$td" "$md"
   setrc
   r=$(head -c 20000 "$d/f" 2>/dev/null | grep -a '^R ' | tail -n 1 | tr -cd 'A-Za-z0-9= ' | head -c 200)
   printf 'X %s %s %s\n' "$k" "${rc:-1}" "${r:--}"
 }
 T=/home/student/raises/test_ages.py
 if [ -f "$T" ] && [ ! -h "$T" ]; then
-  head -c 65536 "$T" >"$d/t/test_ages.py" 2>/dev/null
+  head -c 65536 "$T" >"$d/src/test_ages.py" 2>/dev/null
   echo "S ok"
 else
   echo "S missing"
 fi
-if [ -f "$d/t/test_ages.py" ] && grep -v '^[[:space:]]*#' "$d/t/test_ages.py" | grep -q 'pytest\.raises'; then
+if [ -f "$d/src/test_ages.py" ] && grep -v '^[[:space:]]*#' "$d/src/test_ages.py" | grep -q 'pytest\.raises'; then
   echo "G 1"
 else
   echo "G 0"
 fi
-runpt real "$W/real"
-runpt nan "$W/nan"
-runpt neg "$W/neg"
+for k in $(for k in real eqv nan neg; do printf '%s %s\n' "$(rnd)" "$k"; done | sort | cut -d" " -f2); do
+  runpt "$k" "$W/$k"
+done
 READER
 )
 rc=0
@@ -207,20 +230,26 @@ if [ "$gu" = 1 ]; then
 else
   fail 2 "the tests do not use pytest.raises; write with pytest.raises(ValueError): and call parse_age inside the block"
 fi
+x eqv
+if good; then eqok=1; else eqok=0; fi
 x real
 if [ "$have" = 0 ]; then
   m=$(noresult "your tests")
   fail 3 "$m"; fail 4 "$m"; fail 5 "$m"
   exit 1
 fi
-if good; then
-  pass 3
-else
-  fail 3 "$(whybad test_ages.py ~/raises)"
+if ! good; then
+  fail 3 "$(whybad test_ages.py '~/raises')"
   fail 4 "first make your tests pass on the real parse_age"
   fail 5 "first make your tests pass on the real parse_age"
   exit 1
+elif [ "$eqok" != 1 ]; then
+  fail 3 "your tests fail on a rewritten parse_age that behaves the same as the real one: a test must check only what parse_age() does, not a leftover file, the order of runs, the time or the source"
+  fail 4 "first make your tests pass on every correct parse_age"
+  fail 5 "first make your tests pass on every correct parse_age"
+  exit 1
 fi
+pass 3
 x nan
 if killed; then
   pass 4
