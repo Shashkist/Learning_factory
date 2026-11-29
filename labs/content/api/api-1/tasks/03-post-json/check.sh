@@ -73,16 +73,6 @@ class Api:
             return None
         return items
 
-    def token(self):
-        got = self.call("GET", "/secure", {"X-API-Key": KEY})
-        if not got or got[0] != 200:
-            return None
-        try:
-            tok = json.loads(got[1])["token"]
-        except (ValueError, KeyError, TypeError, RecursionError):
-            return None
-        return tok if isinstance(tok, str) else None
-
 
 READER = r'''
 import base64, json, os, stat
@@ -147,11 +137,11 @@ def file_problem(name, state):
     me = "~/" + name
     return {
         "missing": "the file " + me + " does not exist yet",
-        "link": me + " is a link to another file; delete it with rm '" + me + "' and write a real file",
-        "folder": me + " is a folder, not a file; delete it with rm -r '" + me + "' and write a file with that name",
-        "special": me + " is not a regular file (it is a pipe or a device); delete it with rm '" + me + "' and write a regular file",
+        "link": me + " is a link to another file; delete it with rm " + me + " and write a real file",
+        "folder": me + " is a folder, not a file; delete it with rm -r " + me + " and write a file with that name",
+        "special": me + " is not a regular file (it is a pipe or a device); delete it with rm " + me + " and write a regular file",
         "big": me + " is larger than 1 MB; it should hold only a few lines",
-        "unreadable": me + " exists but cannot be read; make it readable with chmod 644 '" + me + "'",
+        "unreadable": me + " exists but cannot be read; make it readable with chmod 644 " + me + "",
     }.get(state)
 
 
@@ -204,18 +194,69 @@ def main(total, run):
     finish(results, total)
 
 
-NO_API = "the lab API does not answer on 127.0.0.1:5000; " + RESTART
+PROBE = r"""
+import os
+
+ino = set()
+for f in ("/proc/net/tcp", "/proc/net/tcp6"):
+    try:
+        lines = open(f).read().splitlines()[1:]
+    except OSError:
+        continue
+    for line in lines:
+        p = line.split()
+        if p[3] == "0A" and int(p[1].rsplit(":", 1)[1], 16) == 5000:
+            ino.add("socket:[" + p[9] + "]")
+state = "other" if ino else "none"
+APP = os.path.realpath("/opt/lab-api/app.py")
+if ino:
+    for pid in [d for d in os.listdir("/proc") if d.isdigit()]:
+        try:
+            cmd = open("/proc/" + pid + "/cmdline", "rb").read().decode("latin-1").split("\0")
+            if not os.path.basename(cmd[0]).startswith("python"):
+                continue
+            cwd = os.readlink("/proc/" + pid + "/cwd")
+            if not any(a.endswith("app.py") and os.path.realpath(os.path.join(cwd, a)) == APP for a in cmd[1:]):
+                continue
+            for fd in os.listdir("/proc/" + pid + "/fd"):
+                if os.readlink("/proc/" + pid + "/fd/" + fd) in ino:
+                    state = "lab"
+        except OSError:
+            continue
+print(state)
+"""
+
+
+def lab_state():
+    try:
+        res = subprocess.run(
+            ["su", "student", "-s", "/bin/sh", "-c", "python3 -I -"],
+            input=PROBE.encode(), capture_output=True, timeout=6,
+        )
+        return res.stdout.decode("ascii", "replace").strip()
+    except (OSError, subprocess.SubprocessError):
+        return "none"
+
+
+def no_api():
+    """The hint for a lab API that does not answer: say what holds port 5000 when it is not the lab API."""
+    state = lab_state()
+    if state == "other":
+        return "port 5000 is held by another program, not the lab API; stop that program, then " + RESTART
+    if state == "lab":
+        return "the lab API is running but does not answer; " + RESTART
+    return "the lab API does not answer on 127.0.0.1:5000; " + RESTART
 
 def run(results):
     api = Api()
     live = api.items()
     mugs = [i.get("id") for i in live or [] if i.get("name") == "tea-mug"]
     if live is None:
-        results.append(NO_API)
+        results.append(no_api())
     elif mugs:
         results.append(None)
     else:
-        results.append("no item named tea-mug exists on the server; if curl printed 415 (Unsupported Media Type), the server did not accept the body: tell it the body is JSON with the header -H 'Content-Type: application/json'")
+        results.append("no item named tea-mug exists on the server; look at the status code and the error message in the reply to your POST (curl -i shows the status line) and read what it says about the Content-Type of your request")
     name = "new-id.txt"
     state, data = read_files([name])[name]
     prob = file_problem(name, state)

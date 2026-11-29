@@ -147,11 +147,11 @@ def file_problem(name, state):
     me = "~/" + name
     return {
         "missing": "the file " + me + " does not exist yet",
-        "link": me + " is a link to another file; delete it with rm '" + me + "' and write a real file",
-        "folder": me + " is a folder, not a file; delete it with rm -r '" + me + "' and write a file with that name",
-        "special": me + " is not a regular file (it is a pipe or a device); delete it with rm '" + me + "' and write a regular file",
+        "link": me + " is a link to another file; delete it with rm " + me + " and write a real file",
+        "folder": me + " is a folder, not a file; delete it with rm -r " + me + " and write a file with that name",
+        "special": me + " is not a regular file (it is a pipe or a device); delete it with rm " + me + " and write a regular file",
         "big": me + " is larger than 1 MB; it should hold only a few lines",
-        "unreadable": me + " exists but cannot be read; make it readable with chmod 644 '" + me + "'",
+        "unreadable": me + " exists but cannot be read; make it readable with chmod 644 " + me + "",
     }.get(state)
 
 
@@ -209,26 +209,29 @@ NO_API = "the lab API does not answer on 127.0.0.1:5000; " + RESTART
 PROBE = r"""
 import os
 
-inodes = set()
-try:
-    lines = open("/proc/net/tcp").read().splitlines()[1:]
-except OSError:
-    lines = []
-for line in lines:
-    p = line.split()
-    addr, prt = p[1].rsplit(":", 1)
-    if p[3] == "0A" and addr == "0100007F" and int(prt, 16) == 5000:
-        inodes.add("socket:[" + p[9] + "]")
-state = "other" if inodes else "none"
-if inodes:
+ino = set()
+for f in ("/proc/net/tcp", "/proc/net/tcp6"):
+    try:
+        lines = open(f).read().splitlines()[1:]
+    except OSError:
+        continue
+    for line in lines:
+        p = line.split()
+        if p[3] == "0A" and int(p[1].rsplit(":", 1)[1], 16) == 5000:
+            ino.add("socket:[" + p[9] + "]")
+state = "other" if ino else "none"
+APP = os.path.realpath("/opt/lab-api/app.py")
+if ino:
     for pid in [d for d in os.listdir("/proc") if d.isdigit()]:
         try:
-            cmd = open("/proc/" + pid + "/cmdline", "rb").read().split(b"\0")
-            args = [c for c in cmd[1:] if c and not c.startswith(b"-")]
-            if b"python" not in cmd[0] or not args or args[0] != b"/opt/lab-api/app.py":
+            cmd = open("/proc/" + pid + "/cmdline", "rb").read().decode("latin-1").split("\0")
+            if not os.path.basename(cmd[0]).startswith("python"):
+                continue
+            cwd = os.readlink("/proc/" + pid + "/cwd")
+            if not any(a.endswith("app.py") and os.path.realpath(os.path.join(cwd, a)) == APP for a in cmd[1:]):
                 continue
             for fd in os.listdir("/proc/" + pid + "/fd"):
-                if os.readlink("/proc/" + pid + "/fd/" + fd) in inodes:
+                if os.readlink("/proc/" + pid + "/fd/" + fd) in ino:
                     state = "lab"
         except OSError:
             continue

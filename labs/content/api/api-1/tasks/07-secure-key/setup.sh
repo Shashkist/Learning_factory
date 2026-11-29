@@ -121,32 +121,123 @@ if __name__ == "__main__":
 LAB_APP
 chmod 0644 "$APP" || exit 1
 
+# Port 5000 helper (Python, fed on stdin so that no process shows its text in a command line).
+LFPORT=$(cat <<'PY'
+import os
+import pwd
+import sys
+import time
+import http.client
+
+APP = os.path.realpath("/opt/lab-api/app.py")
+
+
+def listeners():
+    ino = set()
+    for f in ("/proc/net/tcp", "/proc/net/tcp6"):
+        try:
+            lines = open(f).read().splitlines()[1:]
+        except OSError:
+            continue
+        for line in lines:
+            p = line.split()
+            if p[3] == "0A" and int(p[1].rsplit(":", 1)[1], 16) == 5000:
+                ino.add("socket:[" + p[9] + "]")
+    return ino
+
+
+def pids():
+    return [int(d) for d in os.listdir("/proc") if d.isdigit() and int(d) != os.getpid()]
+
+
+def is_app(pid):
+    """True when the process runs the lab API script, however it was started (python3 -u, a relative path)."""
+    try:
+        cmd = open("/proc/%d/cmdline" % pid, "rb").read().decode("latin-1").split("\0")
+        if not os.path.basename(cmd[0]).startswith("python"):
+            return False
+        cwd = os.readlink("/proc/%d/cwd" % pid)
+        return any(a.endswith("app.py") and os.path.realpath(os.path.join(cwd, a)) == APP for a in cmd[1:])
+    except OSError:
+        return False
+
+
+def holds(pid, ino):
+    try:
+        return any(os.readlink("/proc/%d/fd/%s" % (pid, fd)) in ino for fd in os.listdir("/proc/%d/fd" % pid))
+    except OSError:
+        return False
+
+
+def owner(pid):
+    try:
+        return os.stat("/proc/%d" % pid).st_uid
+    except OSError:
+        return -1
+
+
+mode = sys.argv[1]
+if mode == "stop":  # as student: end every own process that runs the lab API or holds port 5000
+    me = os.getuid()
+    end = time.monotonic() + 3
+    while time.monotonic() < end:
+        ino = listeners()
+        hit = [p for p in pids() if owner(p) == me and (is_app(p) or (ino and holds(p, ino)))]
+        if not hit:
+            break
+        for p in hit:
+            try:
+                os.kill(p, 9)
+            except OSError:
+                pass
+        time.sleep(0.15)
+elif mode == "free":  # as root: wait until nothing listens on port 5000
+    end = time.monotonic() + 2
+    while listeners() and time.monotonic() < end:
+        time.sleep(0.15)
+    if listeners():
+        print("port 5000 is held by a program that is not the lab API and that setup may not stop", file=sys.stderr)
+        sys.exit(3)
+elif mode == "wait":  # as student: the process that owns port 5000 must be the lab API started by setup, and answer
+    uid = pwd.getpwnam("student").pw_uid
+    end = time.monotonic() + float(sys.argv[2])
+    other = False
+    while time.monotonic() < end:
+        ino = listeners()
+        ours = [p for p in pids() if ino and holds(p, ino) and owner(p) == uid and is_app(p)]
+        if ino and not ours:
+            other = True
+            break
+        if ours:
+            try:
+                conn = http.client.HTTPConnection("127.0.0.1", 5000, timeout=max(0.5, min(2, end - time.monotonic())))
+                conn.request("GET", "/secure", headers={"X-API-Key": "lab-key-123"})
+                if conn.getresponse().status == 200:
+                    sys.exit(0)
+            except (OSError, http.client.HTTPException):
+                pass
+        time.sleep(0.2)
+    print("port 5000 is held by another program, not the lab API" if other else "the lab API did not start", file=sys.stderr)
+    sys.exit(3 if other else 4)
+PY
+)
+
 # Student-side helpers (root has no right to write the home folder or to signal student's processes).
+# stop_api ends every student process that runs the lab API (however it was started) or holds port 5000.
 stop_api() {
-  su student -s /bin/sh -c '
-    pkill -9 -f "python3 /opt/lab-api/[a]pp.py" >/dev/null 2>&1
-    n=0
-    while pgrep -f "python3 /opt/lab-api/[a]pp.py" >/dev/null 2>&1 && [ "$n" -lt 25 ]; do
-      sleep 0.2; n=$((n + 1))
-    done
-    exit 0
-  ' </dev/null
+  printf '%s\n' "$LFPORT" | su student -s /bin/sh -c 'python3 -I - stop' >/dev/null 2>&1
+  return 0
 }
 
+# start_api: about 14 s at most (the manager ends a setup at 40 s). It fails when another program holds
+# port 5000 or when the process that owns the port is not the lab API that was just started.
 start_api() {
+  printf '%s\n' "$LFPORT" | python3 -I - free || return 1
   su student -s /bin/sh -c '
     setsid nohup python3 /opt/lab-api/app.py >/dev/null 2>&1 </dev/null &
     exit 0
   ' </dev/null || return 1
-  n=0
-  while [ "$n" -lt 75 ]; do
-    code=$(curl -s -m 2 -o /dev/null -w '%{http_code}' -H 'X-API-Key: lab-key-123' http://127.0.0.1:5000/secure)
-    [ "$code" = 200 ] && return 0
-    sleep 0.2
-    n=$((n + 1))
-  done
-  echo "the lab API did not start" >&2
-  return 1
+  printf '%s\n' "$LFPORT" | su student -s /bin/sh -c 'python3 -I - wait 9'
 }
 
 # clean_home NAME...: remove the student's files (a file, link, FIFO or folder, whatever its mode).
@@ -162,19 +253,7 @@ clean_home() {
   ' lf "$@" </dev/null
 }
 
-# give_file NAME VALUE: write ~/NAME for the student (VALUE is a number made by this script).
-give_file() {
-  su student -s /bin/sh -c '
-    cd /home/student || exit 1
-    printf "%s\n" "$2" > "$1"
-  ' lf "$1" "$2" </dev/null
-}
 
-# new_item NAME: create an item through the API and print its id.
-new_item() {
-  curl -s -m 5 -X POST -H 'Content-Type: application/json' -d "{\"name\": \"$1\"}" http://127.0.0.1:5000/items |
-    python3 -c 'import json, sys; print(int(json.load(sys.stdin)["id"]))'
-}
 stop_api
 start_api || exit 1
 clean_home secure-codes.txt secure.json
