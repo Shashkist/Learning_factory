@@ -1,0 +1,90 @@
+id: python-6
+title:
+  en: 'Python 6: automation scripts for system tasks'
+  he: 'Python 6: סקריפטי אוטומציה למשימות מערכת'
+description:
+  en: Use Python the way an admin does. List a folder, sort files into folders by extension, rename files by date, find the biggest files, summarize a log by day, and clean up old files with a safe dry run, and meet the trap of a file that has no extension.
+  he: משתמשים ב-Python כמו מנהל מערכת. מציגים תוכן של תיקייה, ממיינים קבצים לתיקיות לפי סיומת, משנים שמות קבצים לפי תאריך, מוצאים את הקבצים הגדולים ביותר, מסכמים לוג לפי ימים, ומנקים קבצים ישנים עם הרצה יבשה בטוחה, ופוגשים את המלכודת של קובץ בלי סיומת.
+image: term
+time_limit_min: 45
+internet: false
+allow_domains: []
+sudo: false
+status: published
+module: 2
+lesson: 20
+tasks:
+- id: 01-listdir-quiz
+  kind: quiz
+  question:
+    en: Which call returns the names of the files and folders inside a folder?
+    he: איזו קריאה מחזירה את השמות של הקבצים והתיקיות שנמצאים בתוך תיקייה?
+  options:
+  - en: os.getcwd(), it returns the path of the current folder
+    he: ‎os.getcwd()‎, היא מחזירה את הנתיב של התיקייה הנוכחית
+  - en: os.listdir(path), it returns a list with the names inside the folder
+    he: ‎os.listdir(path)‎, היא מחזירה רשימה עם השמות שנמצאים בתוך התיקייה
+  - en: os.remove(path), it deletes a file
+    he: ‎os.remove(path)‎, היא מוחקת קובץ
+  - en: os.path.join(a, b), it glues two parts into one path
+    he: ‎os.path.join(a, b)‎, היא מחברת שני חלקים לנתיב אחד
+  correct: 1
+- id: 02-organize
+  kind: hands-on
+  checklist:
+  - en: The script ~/organize.py exists
+    he: הסקריפט ‎~/organize.py‎ קיים
+  - en: It finishes by itself with exit code 0 on every folder the check tries
+    he: הוא מסתיים מעצמו עם קוד יציאה ‎0‎ על כל תיקייה שהבדיקה מנסה
+  - en: Each file moves into a folder named after its extension, the text after the last dot, case kept
+    he: כל קובץ עובר לתיקייה על שם הסיומת שלו, הטקסט אחרי הנקודה האחרונה, באותיות כמו שהן
+  - en: A file with no extension moves into the folder other
+    he: קובץ בלי סיומת עובר לתיקייה ‎other‎
+  - en: Files are moved, not copied, and folders that were already there stay untouched
+    he: הקבצים מועברים ולא מועתקים, ותיקיות שכבר היו שם נשארות בלי שינוי
+- id: 03-rename
+  kind: hands-on
+  checklist:
+  - en: The script ~/rename.py exists
+    he: הסקריפט ‎~/rename.py‎ קיים
+  - en: It finishes by itself with exit code 0 on every folder the check tries
+    he: הוא מסתיים מעצמו עם קוד יציאה ‎0‎ על כל תיקייה שהבדיקה מנסה
+  - en: Each .txt file is renamed to the date of its last change, an underscore and the old name
+    he: כל קובץ ‎.txt‎ מקבל שם חדש, התאריך של השינוי האחרון שלו, קו תחתון והשם הישן
+  - en: Everything else stays as it is, other extensions, files with no extension, folders and sub-folders
+    he: כל השאר נשאר כמו שהוא, סיומות אחרות, קבצים בלי סיומת, תיקיות ותתי-תיקיות
+- id: 04-disk-report
+  kind: hands-on
+  checklist:
+  - en: The script ~/disk_report.py exists
+    he: הסקריפט ‎~/disk_report.py‎ קיים
+  - en: It finishes by itself with exit code 0 on every folder the check tries
+    he: הוא מסתיים מעצמו עם קוד יציאה ‎0‎ על כל תיקייה שהבדיקה מנסה
+  - en: It prints exactly the five biggest files anywhere under the folder, sub-folders included, folders not listed
+    he: הוא מדפיס בדיוק את חמשת הקבצים הגדולים ביותר בכל מקום מתחת לתיקייה, כולל תתי-תיקיות, בלי לרשום תיקיות
+  - en: Biggest first, one per line, the size in bytes and then the path relative to the folder
+    he: מהגדול לקטן, אחד בכל שורה, הגודל בבתים ואחריו הנתיב ביחס לתיקייה
+- id: 05-log-summary
+  kind: hands-on
+  checklist:
+  - en: The script ~/log_summary.py exists
+    he: הסקריפט ‎~/log_summary.py‎ קיים
+  - en: It finishes by itself with exit code 0 on every file the check tries
+    he: הוא מסתיים מעצמו עם קוד יציאה ‎0‎ על כל קובץ שהבדיקה מנסה
+  - en: It counts ERROR, WARN and INFO per day exactly, with all three counters shown, zero included
+    he: הוא סופר ‎ERROR‎, ‎WARN‎ ו-‎INFO‎ לכל יום במדויק, עם שלושת המונים תמיד, כולל אפס
+  - en: One line per day that has a counted line, the oldest day first
+    he: שורה אחת לכל יום שיש בו שורה שנספרה, היום הישן ביותר קודם
+- id: 06-cleanup
+  kind: hands-on
+  checklist:
+  - en: The script ~/cleanup.py exists
+    he: הסקריפט ‎~/cleanup.py‎ קיים
+  - en: It finishes by itself with exit code 0 on every folder the check tries
+    he: הוא מסתיים מעצמו עם קוד יציאה ‎0‎ על כל תיקייה שהבדיקה מנסה
+  - en: With --dry-run it deletes and changes nothing
+    he: עם ‎--dry-run‎ הוא לא מוחק ולא משנה כלום
+  - en: It deletes every file more than N days old, in all sub-folders, with or without an extension
+    he: הוא מוחק כל קובץ שגילו יותר מ-‎N‎ ימים, בכל תתי-התיקיות, עם סיומת או בלעדיה
+  - en: Younger files stay untouched and no folder is ever removed
+    he: קבצים צעירים יותר נשארים בלי שינוי ואף תיקייה לא נמחקת
