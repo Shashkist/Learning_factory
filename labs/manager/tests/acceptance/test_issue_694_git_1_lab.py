@@ -1060,7 +1060,10 @@ def test_03_rewriting_history_cannot_move_the_answer(machine):
 @pytest.mark.docker
 def test_04_setup_leaves_one_uncommitted_line_that_differs_between_runs(machine):
     _setup(machine, T4)
-    assert _out(machine, "cd ~/project && git status --porcelain") == " M settings.conf"
+    # unstaged modification only (porcelain " M"; _out strips, so look at the two status columns)
+    assert _out(machine, "cd ~/project && git status --porcelain | cut -c1-2 | tr ' ' _") == "_M"
+    assert _out(machine, "cd ~/project && git status --porcelain | cut -c4-") == "settings.conf"
+    assert _out(machine, "cd ~/project && git diff --name-only") == "settings.conf"
     assert _out(machine, "cd ~/project && git diff --cached --name-only") == ""
     assert _out(machine, "cd ~/project && wc -l < settings.conf") == "8"
     new, old = _diff_lines(machine)
