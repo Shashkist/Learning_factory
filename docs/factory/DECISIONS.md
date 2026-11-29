@@ -2192,9 +2192,11 @@ in force · factory · 2026-11-29 · revertible
 
 ## D218 · #687: the python-6 exam runs the "forgot to print" case only for printing scripts; re-sequence to `f/687-python-6-lab-3`
 in force · factory · 2026-11-29 · revertible
+Decides: #772 round 4
 
 **Context.** PR #770's CI on fix commit 1416bfc was green except docker shard 4: `486 passed, 3 skipped` and the junit gate refuses any skipped docker case (#243, strict). The three skips are the exam's own `test_a_script_that_forgets_to_print_is_told_so_where_output_is_expected`, parametrized over every script task and calling `pytest.skip` for the three whose result is a changed folder (only `disk_report.py` and `log_summary.py` print). No code can make that case pass; earlier runs crashed before the gate read the report.
 **Decision.** The exam-writer parametrizes that case over `PRINTING` only, in ONE exam-only commit; nothing else in the exam changes and no case gets weaker (the removed parameters asserted nothing). Exam integrity refuses an exam change after code on the same branch, so the PR is re-sequenced as D215: `f/687-python-6-lab-3` = 45a0fb9, ab7bf45, the new exam commit, then c7368c2 and 1416bfc cherry-picked unchanged. New PR `Closes #687`, #770 closed in its favour. Its code is the code the fresh reviewer verifies at 1416bfc; a fresh reviewer confirms the re-sequenced head before the merge (as D212).
 **Why.** The only way to a green docker gate without loosening #243 or changing the lab.
 **Alternatives.** Allow skips in the junit gate (weakens #243 for every exam); give the folder scripts a fake printed output (changes the lab contract).
 **Revert.** Restore the full parametrization with the skip and allow skips in `scripts/ci/junit_gate.py`.
+**Outcome (pass lf-x7q3).** #772 = 6a1f765 (= 45a0fb9), 5c68c14 (= ab7bf45), exam fix e783f5e, 1038b8d (= c7368c2), c9d6507 (= 1416bfc). Round 3 (fresh, on #770) verified 1416bfc: all round-2 findings fixed, CHANGES only for the exam skip; round 4 (fresh, on #772) APPROVE at c9d6507 with CI run 46314609321 green (0 skipped). Round 3's two nits went to #773. Merge on round 4; both gates hold only on the round limit (decided here) and the D210 expression line.
