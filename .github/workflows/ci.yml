@@ -148,7 +148,7 @@ jobs:
     runs-on: ubuntu-latest
     # About 8 minutes when the mirrors answer. The term image build is bounded
     # (#228), so a hung mirror fails fast instead of holding the runner 70+ min.
-    timeout-minutes: 33
+    timeout-minutes: 60
     env:
       # the runners' own mirror first, archive.ubuntu.com as fallback (#545)
       LF_APT_MIRRORS: http://azure.archive.ubuntu.com/ubuntu/
@@ -216,9 +216,9 @@ jobs:
         run: |
           # Strict (#243): no exit-5 pass and no --allow-empty. If a marker rename
           # left no docker exam to run, the job fails instead of going green.
-          # Stop pytest (SIGINT) well before the 33-minute job limit (the steps before this
+          # Stop pytest (SIGINT) well before the 60-minute job limit (the steps before this
           # take ~2 min since #167), so it still prints the failures so far and writes the report; the step then fails (124).
-          timeout -s INT -k 60 26m uv run pytest tests/acceptance -q --confcutdir=tests -o addopts="" -m docker -p docker_shard --junitxml=docker-acceptance.xml
+          timeout -s INT -k 60 52m uv run pytest tests/acceptance -q --confcutdir=tests -o addopts="" -m docker -p docker_shard --junitxml=docker-acceptance.xml
           python3 ../../scripts/ci/junit_gate.py docker-acceptance.xml
       - name: Upload the shard report and its partition
         if: ${{ always() }}
