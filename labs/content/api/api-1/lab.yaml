@@ -1,0 +1,84 @@
+id: api-1
+title:
+  en: 'API 1: REST APIs with curl'
+  he: 'API 1: ממשקי REST עם curl'
+description:
+  en: Talk to a small web service with curl. Start a local Flask API, read its items as JSON, check what a missing item answers, create, change and delete items, read the status codes, send an API key in a header and pull one field out of a reply with jq. One request looks right and still gets an error.
+  he: מדברים עם שירות web קטן בעזרת curl. מפעילים API מקומי של Flask, קוראים את הפריטים שלו כ-JSON, בודקים מה עונה פריט שלא קיים, יוצרים, משנים ומוחקים פריטים, קוראים את קודי הסטטוס, שולחים מפתח API בכותרת ושולפים שדה אחד מתשובה עם jq. יש בקשה אחת שנראית נכונה ובכל זאת מקבלת שגיאה.
+image: term
+time_limit_min: 45
+internet: false
+allow_domains: []
+sudo: false
+status: published
+module: 3
+lesson: 26
+tasks:
+- id: 01-start-api
+  kind: hands-on
+  checklist:
+  - en: The lab API is running and answers on 127.0.0.1 port 5000
+    he: ה-API של המעבדה רץ ועונה בכתובת ‎127.0.0.1‎ בפורט ‎5000‎
+  - en: The file ~/items.txt holds the current reply of GET /items
+    he: הקובץ ‎~/items.txt‎ מחזיק את התשובה הנוכחית של ‎GET /items‎
+- id: 02-missing-item
+  kind: hands-on
+  checklist:
+  - en: The lab API answers on 127.0.0.1 port 5000
+    he: ה-API של המעבדה עונה בכתובת ‎127.0.0.1‎ בפורט ‎5000‎
+  - en: The file ~/missing-code.txt holds the status code that the server gives for the id in ~/missing-id.txt
+    he: הקובץ ‎~/missing-code.txt‎ מחזיק את קוד הסטטוס שהשרת נותן עבור ה-id שב-‎~/missing-id.txt‎
+- id: 03-post-json
+  kind: hands-on
+  checklist:
+  - en: An item named tea-mug exists on the server
+    he: על השרת קיים פריט בשם ‎tea-mug‎
+  - en: The file ~/new-id.txt holds the id of that item
+    he: הקובץ ‎~/new-id.txt‎ מחזיק את ה-id של הפריט הזה
+- id: 04-quiz-201-200
+  kind: quiz
+  question:
+    en: A client sends a POST request with a JSON body, and the server creates a new item from it. Which status code does a well-behaved API answer?
+    he: לקוח שולח בקשת POST עם גוף JSON, והשרת יוצר ממנה פריט חדש. איזה קוד סטטוס עונה API שמתנהג כמו שצריך?
+  options:
+  - en: 200 OK, the request worked
+    he: ‎200 OK‎, הבקשה הצליחה
+  - en: 201 Created, the request worked and a new item now exists
+    he: ‎201 Created‎, הבקשה הצליחה ועכשיו קיים פריט חדש
+  - en: 202 Accepted, the request was received and will be handled later
+    he: ‎202 Accepted‎, הבקשה התקבלה ותטופל מאוחר יותר
+  - en: 204 No Content, the request worked and there is nothing to send back
+    he: ‎204 No Content‎, הבקשה הצליחה ואין מה להחזיר
+  correct: 1
+- id: 05-put-item
+  kind: hands-on
+  checklist:
+  - en: The item whose id is in ~/item-id.txt still exists
+    he: הפריט שה-id שלו ב-‎~/item-id.txt‎ עדיין קיים
+  - en: Its name is renamed-mug
+    he: השם שלו הוא ‎renamed-mug‎
+  - en: No other item is named renamed-mug
+    he: אין פריט אחר בשם ‎renamed-mug‎
+- id: 06-delete-item
+  kind: hands-on
+  checklist:
+  - en: The item whose id is in ~/delete-id.txt is gone from the server
+    he: הפריט שה-id שלו ב-‎~/delete-id.txt‎ נעלם מהשרת
+  - en: The three original items, ids 1, 2 and 3, are still there
+    he: שלושת הפריטים המקוריים, עם ‎id 1, 2 ו-3‎, עדיין שם
+  - en: The file ~/delete-code.txt holds 204
+    he: הקובץ ‎~/delete-code.txt‎ מחזיק ‎204‎
+- id: 07-secure-key
+  kind: hands-on
+  checklist:
+  - en: The file ~/secure-codes.txt holds 401 and then 200, one per line
+    he: הקובץ ‎~/secure-codes.txt‎ מחזיק ‎401‎ ואז ‎200‎, אחד בכל שורה
+  - en: The file ~/secure.json holds the reply of the call that worked, with the current token
+    he: הקובץ ‎~/secure.json‎ מחזיק את התשובה של הקריאה שהצליחה, עם ה-token הנוכחי
+- id: 08-jq-field
+  kind: hands-on
+  checklist:
+  - en: The file ~/first-code.txt exists and is not empty
+    he: הקובץ ‎~/first-code.txt‎ קיים ואינו ריק
+  - en: It holds the current code of item 1, as bare text and nothing else
+    he: הוא מחזיק את ה-code הנוכחי של פריט ‎1‎, כטקסט חשוף ושום דבר אחר
