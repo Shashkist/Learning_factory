@@ -10,7 +10,9 @@ Location and metadata
 Tasks (ids and order are fixed; kind in brackets). All repositories are in ~/project
 (/home/student/project), student is the only user, and every hands-on setup.sh rebuilds ~/project
 and the task's answer file from scratch (self-contained: it never relies on an earlier task).
-setup.sh runs as root and must hand every file it makes to `student` (chown -R). Setup also removes
+setup.sh runs as root with only SETUID/SETGID (no CHOWN, DAC_OVERRIDE or FOWNER), so it cannot chown:
+every file setup makes in the home folder must be owned by `student` (made through `su student -s
+/bin/sh -c ...`); root-only records live outside the home (e.g. /var/lib/lf-git1, mode 0700). Setup also removes
 ~/.gitconfig and ~/.config/git so a global identity cannot mask a task.
 
   01-init-commit  [hands-on]  Setup: ~/project holds only README.md (`# Demo project`), no .git.
@@ -645,6 +647,16 @@ def test_setup_is_idempotent(machine, task_id):
 
 @pytest.mark.docker
 @pytest.mark.parametrize("task_id", HANDS_ON_IDS)
+def test_setup_leaves_every_file_in_the_home_folder_owned_by_student(machine, task_id):
+    """The lab's root has no CHOWN: setup must create the student's files as student."""
+    _setup(machine, task_id)
+    r = _dk("exec", machine, "find", HOME, "-xdev", "-not", "-user", "student", "-print")
+    assert r.returncode == 0, r.stderr
+    assert r.stdout.strip() == "", f"setup of {task_id} left files not owned by student: {r.stdout!r}"
+
+
+@pytest.mark.docker
+@pytest.mark.parametrize("task_id", HANDS_ON_IDS)
 def test_setup_alone_builds_the_starting_state_and_solution_sh_passes_every_item(machine, task_id):
     _setup(machine, task_id)  # fresh container: only this task's setup (self-contained)
     _solve(machine, task_id)
@@ -714,7 +726,7 @@ git config core.hooksPath ~/hooks
 git config diff.external ~/ext.sh
 git config diff.evil.textconv ~/tc.sh
 git config filter.evil.clean ~/clean.sh
-git config alias.status '!{probe}'
+git config alias.status "!{probe}"
 mkdir -p .git/info
 echo '* diff=evil filter=evil' > .git/info/attributes
 find . -path ./.git -prune -o -type f -exec touch {{}} +
@@ -827,7 +839,7 @@ def test_02_setup_stages_app_log_and_there_is_no_gitignore(machine):
     assert _out(machine, "cd ~/project && test -e .gitignore; echo $?") == "1"
     assert _out(machine, "cd ~/project && git config --local user.name") == NAME
     assert _out(machine, "cd ~/project && git config --local user.email") == EMAIL
-    assert _out(machine, "cd ~/project && git ls-files | sort | tr '\\n' ' '").split() == [
+    assert _out(machine, "cd ~/project && git ls-tree -r --name-only HEAD | sort | tr '\\n' ' '").split() == [
         "README.md", "app.py",
     ]
     first = _out(machine, "cat ~/project/app.log")
