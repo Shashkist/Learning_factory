@@ -3,6 +3,8 @@
 **This is the resume point.** Any session that runs the factory reads this first and rewrites it as it works. Keep it short: it is a dashboard, not a log (the log is git history and the issues).
 
 ## Now
+**Pass lf-r4k8 (laptop, from 11:56 UTC 2026-11-29) in flight**, beside the live lf-q2z6 (its #683, #684, #685 untouched). Claimed **#686** (lab python-5, `C:\projects\lf-686`, `f/686-python-5-lab`) and **#687** (lab python-6, `C:\projects\lf-687`, `f/687-python-6-lab`): exams being written.
+
 **Pass lf-q2z6 (laptop, from 09:56 UTC 2026-11-29) in flight.** Took over lf-v7k3's claims (that pass ended at its time limit with the script-mode fix staged, not committed). **#683** PR #749: CI round 1 red only on `setup.sh/check.sh is not executable` (mode 100644); fix 5c07b3e (mode 100755), CI round 2 running. **#684** PR #750 (e0fa8b4 exam, 9c9a52c lab with mode 100755), CI running. **#685** (lab python-4, `C:\projects\lf-685`, `f/685-python-4-lab`): exam being written.
 
 **Pass lf-v7k3 (laptop, 07:56-09:50 UTC 2026-11-29) ended at its time limit; claims taken over by lf-q2z6.** Claims: **#683** (lab python-2, `C:\projects\lf-683`, `f/683-python-2-lab`, exam 77d5f45, lab being built), **#684** (lab python-3, `C:\projects\lf-684`, `f/684-python-3-lab`, exam e0fa8b4, lab being built). **#739 parked** (`status:blocked`) under **D208 amendment 2**: `merge_gate.py` (imports `issue_lock.py`) is the live gate until factory#139 ships (D210); #743 round-2 docs nits under `docs/factory/` applied.
