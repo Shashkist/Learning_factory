@@ -3,8 +3,8 @@ shards, and a gate job keeps the single decisive check named `docker`.
 
 The shard count N is read once, from the denominator of `LF_DOCKER_SHARD: ${{ matrix.shard }}/N`
 in the docker job of ci.yml, and must be exactly 8 (D217 step 3 ended the "4 or 8" transition).
-Every other case holds for that N as strictly as it did for 4: the matrix is exactly [1..N], the gate wants
-exactly N shard reports, and the packing rule (largest first onto the least loaded shard, ties to
+Every other case holds for that N as strictly as it did for 4: the matrix is exactly [1..N],
+the gate wants exactly N shard reports, and the packing rule (largest first onto the least loaded shard, ties to
 the lowest) is pinned for 2, 4 and 8 shards with expectations worked out by hand.
 
 Non-docker: parses ci.yml, runs pytest in a subprocess on small fake test
@@ -185,7 +185,8 @@ def test_shard_run_is_one_pytest_line_without_a_narrowing_flag_and_loads_the_plu
 
 def test_shard_step_sets_the_shard_the_manifest_and_a_python_path_to_scripts_ci():
     text = _step_env_text(_pytest_step())
-    assert re.search(rf"LF_DOCKER_SHARD\W+\$\{{\{{matrix\.shard\}}\}}/{SHARDS}(?![\w/]|\.\d)", text), \
+    denominator = rf"LF_DOCKER_SHARD\W+\$\{{\{{matrix\.shard\}}\}}/{SHARDS}(?![\w/]|\.\d)"
+    assert re.search(denominator, text), \
         f"LF_DOCKER_SHARD must be `${{{{ matrix.shard }}}}/{SHARDS}`"
     assert re.search(r"LF_DOCKER_SHARD_MANIFEST[^,]{0,80}?docker-shard-manifest\.json", text), \
         "LF_DOCKER_SHARD_MANIFEST must point at docker-shard-manifest.json"
