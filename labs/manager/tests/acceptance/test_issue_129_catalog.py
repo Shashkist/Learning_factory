@@ -70,7 +70,7 @@ _n = itertools.count(1)
 LABS: dict[str, tuple[str, int, int, list[tuple[str, str]]]] = {
     "cat-a": ("published", 1, 6, [(QUIZ, "quiz"), (PLAIN, "hands-on"), (SHORT, "hands-on")]),
     "cat-b": ("published", 1, 5, [(PLAIN, "hands-on")]),
-    "cat-c": ("published", 2, 13, [(PLAIN, "hands-on"), (SHORT, "hands-on")]),
+    "cat-c": ("published", 2, 15, [(PLAIN, "hands-on"), (SHORT, "hands-on")]),
     "cat-draft": ("draft", 1, 7, [(PLAIN, "hands-on")]),
     "cat-internal": ("internal", 1, 8, [(PLAIN, "hands-on")]),
 }

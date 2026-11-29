@@ -91,7 +91,7 @@ T1, T2, T3 = "01-one", "02-two", "03-three"
 LABS: dict[str, tuple[str, int, int, list[str]]] = {
     "cls-a": ("published", 1, 6, [T1, T2, T3]),
     "cls-b": ("published", 1, 5, [T1]),
-    "cls-c": ("published", 2, 13, [T1, T2]),
+    "cls-c": ("published", 2, 15, [T1, T2]),
     "cls-draft": ("draft", 1, 7, [T1]),
     "cls-internal": ("internal", 1, 8, [T1]),
 }
