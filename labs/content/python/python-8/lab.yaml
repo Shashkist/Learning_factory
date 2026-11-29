@@ -1,0 +1,123 @@
+id: python-8
+title:
+  en: 'Python 8: testing with pytest and reviewing generated code'
+  he: 'Python 8: בדיקות עם pytest וסקירה של קוד שנוצר'
+description:
+  en: Write tests with pytest, start from a failing test, check errors with pytest.raises, cover many cases with parametrize, review code from an assistant and fix its two bugs, and see why a test with no check always passes.
+  he: כותבים בדיקות עם pytest, מתחילים מבדיקה שנכשלת, בודקים שגיאות עם pytest.raises, מכסים הרבה מקרים עם parametrize, סוקרים קוד מעוזר ומתקנים את שני הבאגים שלו, ורואים למה בדיקה בלי בדיקה אמיתית תמיד עוברת.
+image: term
+time_limit_min: 45
+internet: false
+allow_domains: []
+sudo: false
+status: published
+module: 2
+lesson: 23
+tasks:
+- id: 01-write-tests
+  kind: hands-on
+  checklist:
+  - en: 'The file ~/slug/test_slugify.py exists'
+    he: 'הקובץ ‎~/slug/test_slugify.py‎ קיים'
+  - en: 'It holds at least 3 test functions'
+    he: 'יש בו לפחות 3 פונקציות בדיקה'
+  - en: 'pytest runs all of them and they pass on the real slugify'
+    he: '‎pytest‎ מריץ את כולן והן עוברות על ‎slugify‎ האמיתית'
+- id: 02-bug-first
+  kind: hands-on
+  checklist:
+  - en: 'The file ~/bug/test_clamp.py exists'
+    he: 'הקובץ ‎~/bug/test_clamp.py‎ קיים'
+  - en: 'Your tests fail on the buggy clamp'
+    he: 'הבדיקות שלכם נכשלות על ‎clamp‎ הפגומה'
+  - en: 'Your tests pass on your fixed ~/bug/clamp.py'
+    he: 'הבדיקות שלכם עוברות על ‎~/bug/clamp.py‎ המתוקן'
+  - en: 'The fixed clamp is right for other ranges and values too'
+    he: '‎clamp‎ המתוקנת נכונה גם לטווחים וערכים אחרים'
+- id: 03-raises
+  kind: hands-on
+  checklist:
+  - en: 'The file ~/raises/test_ages.py exists'
+    he: 'הקובץ ‎~/raises/test_ages.py‎ קיים'
+  - en: 'The tests use pytest.raises'
+    he: 'הבדיקות משתמשות ב-‎pytest.raises‎'
+  - en: 'All the tests pass on the real parse_age'
+    he: 'כל הבדיקות עוברות על ‎parse_age‎ האמיתית'
+  - en: 'The tests notice when parse_age stops raising for text that is not a number'
+    he: 'הבדיקות מזהות מתי ‎parse_age‎ מפסיקה לזרוק שגיאה לטקסט שאינו מספר'
+  - en: 'The tests notice when parse_age stops raising for a negative number'
+    he: 'הבדיקות מזהות מתי ‎parse_age‎ מפסיקה לזרוק שגיאה למספר שלילי'
+- id: 04-parametrize
+  kind: hands-on
+  checklist:
+  - en: 'The file ~/param/test_fizzbuzz.py exists'
+    he: 'הקובץ ‎~/param/test_fizzbuzz.py‎ קיים'
+  - en: 'It has ONE test function under parametrize with at least 5 cases'
+    he: 'יש בו פונקציית בדיקה אחת תחת ‎parametrize‎ עם לפחות 5 מקרים'
+  - en: 'All the cases pass on the real fizzbuzz'
+    he: 'כל המקרים עוברים על ‎fizzbuzz‎ האמיתית'
+  - en: 'The cases notice when Fizz is broken'
+    he: 'המקרים מזהים מתי ‎Fizz‎ שבור'
+  - en: 'The cases notice when Buzz is broken'
+    he: 'המקרים מזהים מתי ‎Buzz‎ שבור'
+  - en: 'The cases notice when FizzBuzz is broken'
+    he: 'המקרים מזהים מתי ‎FizzBuzz‎ שבור'
+- id: 05-review-generated
+  kind: hands-on
+  checklist:
+  - en: 'The file ~/review/median.py exists'
+    he: 'הקובץ ‎~/review/median.py‎ קיים'
+  - en: 'median gives the right answer for lists with an odd count'
+    he: '‎median‎ נותנת תשובה נכונה לרשימות בכמות אי-זוגית'
+  - en: 'median gives the right answer for lists with an even count'
+    he: '‎median‎ נותנת תשובה נכונה לרשימות בכמות זוגית'
+  - en: 'median leaves the list it is given as it was'
+    he: '‎median‎ משאירה את הרשימה שהיא מקבלת כמו שהייתה'
+  - en: 'median raises ValueError for an empty list'
+    he: '‎median‎ זורקת ‎ValueError‎ לרשימה ריקה'
+- id: 06-fixture-quiz
+  kind: quiz
+  question:
+    en: |-
+      A test file contains this code:
+
+      ```python
+      @pytest.fixture
+      def user():
+          return {"name": "Dana"}
+      ```
+
+      What is a pytest fixture?
+    he: |-
+      בקובץ בדיקות יש את הקוד הזה:
+
+      ```python
+      @pytest.fixture
+      def user():
+          return {"name": "Dana"}
+      ```
+
+      מה זה fixture ב-pytest?
+  options:
+  - en: A test that runs by itself before the others and never fails
+    he: בדיקה שרצה מעצמה לפני האחרות ולעולם לא נכשלת
+  - en: A special kind of check that stops the whole run as soon as it fails
+    he: סוג מיוחד של בדיקה שעוצר את כל ההרצה ברגע שהיא נכשלת
+  - en: A function that prepares what a test needs, and the test receives it as a parameter with the same name
+    he: ‎fixture‎ היא פונקציה שמכינה את מה שהבדיקה צריכה, והבדיקה מקבלת אותה כפרמטר עם אותו שם
+  - en: A copy of the code under test, kept in a separate folder
+    he: עותק של הקוד שנבדק, ששמור בתיקייה נפרדת
+  correct: 2
+- id: 07-always-green
+  kind: hands-on
+  checklist:
+  - en: 'The file ~/trap/test_discount.py exists'
+    he: 'הקובץ ‎~/trap/test_discount.py‎ קיים'
+  - en: 'It has at least 2 tests and they pass on the real discount'
+    he: 'יש בו לפחות 2 בדיקות והן עוברות על ‎discount‎ האמיתית'
+  - en: 'The tests notice when discount returns the amount taken off'
+    he: 'הבדיקות מזהות מתי ‎discount‎ מחזירה את הסכום שהורידו'
+  - en: 'The tests notice when discount subtracts percent as a flat number'
+    he: 'הבדיקות מזהות מתי ‎discount‎ מחסירה את האחוז כמספר קבוע'
+  - en: 'The tests notice when discount ignores percent'
+    he: 'הבדיקות מזהות מתי ‎discount‎ מתעלמת מהאחוז'
