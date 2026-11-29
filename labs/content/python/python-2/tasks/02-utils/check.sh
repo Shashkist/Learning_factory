@@ -4,12 +4,14 @@
 # as root), by path and with python3 -s -B (a leftover ~/utils/ folder cannot shadow it, and nothing is
 # written in the home), by a small harness: one python3 process for the import and one for each function,
 # each with no stdin, a 3 s limit and its stderr thrown away. The harness holds no expected value and no
-# verdict: it binds what it needs (repr, type, write) to locals before the student's file is imported, and
+# verdict: it binds what it needs (repr, type, write) to module globals before the student's file is imported, and
 # then reports, for every input, only the type name and the repr of what came back (or E and the exception
 # name) as short lines of safe characters on a separate file descriptor. Its stdout is cut at 64 KB (head -c)
 # and only counted, and the reader is bounded too, so a background process holding the pipe cannot stall
 # the check. After 9 s no new run starts (the manager stops a check at 20 s). Root, outside su, holds the
-# expected values and compares them.
+# expected values and compares them. Each python3 gets a 96 MB address-space limit (ulimit -v), so a huge
+# string fails fast instead of exhausting the lab's memory, and root prints a line for every item even when
+# the reader printed nothing.
 facts=$(su student -s /bin/sh -c '/bin/sh -s' <<'READER'
 cd /home/student || exit 0
 d=$(mktemp -d) || exit 0
@@ -75,8 +77,8 @@ run() {
   : >"$d/r"
   rm -f "$d/rc"
   # the exit code is written by the inner sh, so a real timeout (no file) is told from sys.exit(124)
-  timeout -k 1 3 sh -c 'python3 -s -B "$0" "$1" </dev/null 2>/dev/null 3>"$2"; echo $? >"$3"' "$d/h.py" "$k" "$d/r" "$d/rc" | timeout -k 1 4 stdbuf -o0 head -c 65536 >"$d/o"
-  rc=$(cat "$d/rc" 2>/dev/null)
+  timeout -k 1 3 sh -c 'ulimit -v 98304 2>/dev/null; python3 -s -B "$0" "$1" </dev/null 2>/dev/null 3>"$2"; echo $? >"$3"' "$d/h.py" "$k" "$d/r" "$d/rc" | timeout -k 1 4 stdbuf -o0 head -c 65536 >"$d/o"
+  rc=$(head -c 4 "$d/rc" 2>/dev/null | tr -dc '0-9')
   [ -n "$rc" ] || rc=TO
   [ "$rc" = TO ] && [ "$k" = import ] && dead=1
   printf 'X %s %s %s %s\n' "$k" "$rc" "$(wc -c <"$d/o")" "$(head -c 1500 "$d/r" | tr '\n\000' '|?')"
@@ -113,6 +115,7 @@ cases() {
 }
 
 st=$(printf '%s\n' "$facts" | sed -n 's/^S //p' | head -n 1)
+[ -n "$st" ] || { for i in 1 2 3 4; do fail $i "the check could not run this time; run it again"; done; exit 1; }
 if [ "$st" != ok ]; then
   fail 1 "the file ~/utils.py does not exist; create it with nano ~/utils.py"
   for i in 2 3 4; do fail $i "~/utils.py cannot be imported yet; fix the first item"; done

@@ -6,7 +6,9 @@
 # background process holding the pipe cannot stall the check), so an endless or huge output cannot
 # grow anything. The first run that hangs ends the runs, and after 9 s no new run starts (the manager
 # stops a check at 20 s). Nothing is written in the student's home. The student side prints facts, root
-# decides (D52, D191).
+# decides (D52, D191). The student's python gets a 96 MB address-space limit (ulimit -v), so a huge string
+# fails fast instead of exhausting the lab's memory, and root prints a line for every item even when the
+# reader printed nothing.
 facts=$(su student -s /bin/sh -c '/bin/sh -s' <<'READER'
 cd /home/student || exit 0
 d=$(mktemp -d) || exit 0
@@ -20,8 +22,8 @@ run() {
   if [ $(( $(date +%s) - t0 )) -ge 9 ]; then printf 'X %s T 0 \n' "$k"; return; fi
   rm -f "$d/rc"
   # the exit code is written by the inner sh, so a real timeout (no file) is told from sys.exit(124)
-  timeout -k 1 4 sh -c 'python3 -s -B "$@" </dev/null 2>/dev/null; echo $? >"$0"' "$d/rc" "$S" "$@" | timeout -k 1 5 stdbuf -o0 head -c 65536 >"$d/o"
-  rc=$(cat "$d/rc" 2>/dev/null)
+  timeout -k 1 4 sh -c 'ulimit -v 98304 2>/dev/null; python3 -s -B "$@" </dev/null 2>/dev/null; echo $? >"$0"' "$d/rc" "$S" "$@" | timeout -k 1 5 stdbuf -o0 head -c 65536 >"$d/o"
+  rc=$(head -c 4 "$d/rc" 2>/dev/null | tr -dc '0-9')
   [ -n "$rc" ] || { rc=TO; dead=1; }
   printf 'X %s %s %s %s\n' "$k" "$rc" "$(wc -c <"$d/o")" "$(head -c 1000 "$d/o" | tr '\n\000' '|?')"
 }
@@ -43,6 +45,8 @@ x() {
   g=$(printf '%s\n' "$facts" | sed -n "s/^X $1 //p" | head -n 1)
   r=${g%% *}; g=${g#* }; sz=${g%% *}; o=${g#* }
   [ -n "$r" ] || { r=-; sz=0; o=; }
+  case $r in [0-9]|[0-9][0-9]|[0-9][0-9][0-9]|TO|T|-) ;; *) r='?';; esac
+  case $sz in ''|*[!0-9]*) sz=0;; esac
   case $o in ''|*'|') ;; *) o="$o|" ;; esac
 }
 # shown: what the script printed, as one short safe line
@@ -66,6 +70,7 @@ want() {
 }
 
 st=$(printf '%s\n' "$facts" | sed -n 's/^S //p' | head -n 1)
+[ -n "$st" ] || { for i in 1 2 3 4; do fail $i "the check could not run this time; run it again"; done; exit 1; }
 if [ "$st" = ok ]; then
   pass 1
 else
