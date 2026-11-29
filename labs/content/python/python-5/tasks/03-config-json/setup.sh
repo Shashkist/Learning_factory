@@ -29,6 +29,7 @@ cat > "$S/config.json" <<'LAB_DATA'
 LAB_DATA
 chmod 0644 "$S/config.json" || exit 1
 su student -s /bin/sh -c '
+chmod u+rwx /home/student
 set -e
 cd /home/student
 for f in config.json; do

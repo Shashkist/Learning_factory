@@ -1,6 +1,6 @@
 # Count the warnings
 
-The file `~/log.txt` is the log of a small service. Each line has a time, a level (`INFO`, `WARN`, `ERROR`) and a message.
+The file `~/log.txt` is the log of a small service. Each line has a time, a level (`INFO`, `WARN`, `WARNING`, `ERROR`) and a message.
 
 Write into the file `~/warn-count.txt` how many lines of `~/log.txt` contain the text `WARN`.
 

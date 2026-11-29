@@ -40,6 +40,7 @@ cat > "$S/log.txt" <<'LAB_DATA'
 LAB_DATA
 chmod 0644 "$S/log.txt" || exit 1
 su student -s /bin/sh -c '
+chmod u+rwx /home/student
 set -e
 cd /home/student
 for f in warn-count.txt log.txt; do

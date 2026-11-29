@@ -17,6 +17,7 @@ Yossi Mizrahi,23,Haifa
 LAB_DATA
 chmod 0644 "$S/users.csv" || exit 1
 su student -s /bin/sh -c '
+chmod u+rwx /home/student
 set -e
 cd /home/student
 for f in users.json users.csv; do

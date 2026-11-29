@@ -2,15 +2,25 @@
 # Task 02-big-rows: ~/big.csv holds the header and the rows of sales.csv with amount over 100.
 # Root decides (D52, D191). Only a small student-side reader runs as student: it looks at the file
 # type (a link, a FIFO, a folder or an unreadable file is refused before any read) and copies at
-# most 1 MB of the file into a root-owned temp file (the cap is inside `head`, so a huge file or a
+# most 1 MB of the file into a pipe (the cap is inside `head`, so a huge file or a
 # /dev/zero link never fills memory). Root then parses it as CSV and compares with the pristine
 # sales.csv that setup kept where only root can write. Nothing of the student's home is run or
 # imported, nothing is written there, and the student's text is never printed: every hint is made
 # of fixed words and numbers.
 cd / || exit 1
-w=$(mktemp -d) || exit 1
-trap 'rm -rf "$w"' EXIT
-su student -s /bin/sh -c '/bin/sh -s' >"$w/raw" 2>/dev/null <<'READER'
+# Root writes nothing to disk: the reader's output goes through a pipe and the checker script lives
+# in a shell variable, so a student who fills /tmp or the disk cannot make the check go silent. If
+# the checker cannot run at all, every item fails with one fixed hint.
+N=3
+fail_all() {
+  i=1
+  while [ "$i" -le "$N" ]; do
+    echo "FAIL $i the check could not run on the lab machine (the disk may be full); free space with rm, then run the check again"
+    i=$((i + 1))
+  done
+  exit 1
+}
+reader=$(cat <<'READER'
 f=/home/student/big.csv
 if [ -L "$f" ]; then echo link
 elif [ -p "$f" ]; then echo special
@@ -24,7 +34,8 @@ else
   timeout -k 1 5 head -c 1048577 "$f" 2>/dev/null
 fi
 READER
-cat > "$w/c.py" <<'PY'
+) || fail_all
+py=$(cat <<'PY'
 import csv
 import io
 import sys
@@ -35,10 +46,9 @@ SELF = "~/" + NAME
 PRISTINE = "/var/lib/lf-python5/sales.csv"
 
 
-def load(path):
+def load():
     try:
-        with open(path, "rb") as fh:
-            data = fh.read(1048576 + 4096)
+        data = sys.stdin.buffer.read(1048576 + 4096)
     except OSError:
         data = b""
     status, _, body = data.partition(b"\n")
@@ -79,7 +89,9 @@ def parse(text):
 
 
 def run():
-    status, body = load(sys.argv[1])
+    status, body = load()
+    if not status:
+        return ["the check could not look at " + SELF + " just now; run the check again"]
     if status != "ok":
         return [status_hint(status)]
     res = [None]
@@ -125,5 +137,8 @@ except Exception:
     results = [SELF + " could not be read as text; write it again as plain text"]
 finish(results)
 PY
-python3 -I "$w/c.py" "$w/raw"
-exit $?
+) || fail_all
+printf '%s\n' "$reader" | su student -s /bin/sh -c '/bin/sh -s' 2>/dev/null | python3 -I -c "$py"
+rc=$?
+[ "$rc" -le 1 ] || fail_all
+exit "$rc"

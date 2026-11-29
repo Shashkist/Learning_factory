@@ -22,6 +22,7 @@ Dock,120.10,north
 LAB_DATA
 chmod 0644 "$S/sales.csv" || exit 1
 su student -s /bin/sh -c '
+chmod u+rwx /home/student
 set -e
 cd /home/student
 for f in big.csv sales.csv; do
