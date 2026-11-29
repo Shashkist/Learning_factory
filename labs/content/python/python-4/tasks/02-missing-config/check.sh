@@ -24,12 +24,14 @@ run() {
   k=$1; shift
   if [ "$dead" = 1 ]; then printf 'X %s T 0 \n' "$k"; return; fi
   if [ $(( $(date +%s) - t0 )) -ge 7 ]; then printf 'X %s B 0 \n' "$k"; return; fi
-  rm -f "$d/rc"
-  { { timeout -k 1 3 python3 -s -B "$@" </dev/null 2>&3; echo $? >"$d/rc"; } | timeout -k 1 5 stdbuf -o0 head -c 16384 >"$d/o"; } 3>&1 | timeout -k 1 5 stdbuf -o0 head -c 4096 >"$d/e"
+  rm -f "$d/o" "$d/e" "$d/rc"
+  { { timeout -k 1 3 python3 -s -B "$@" </dev/null 2>&3; timeout -k 1 1 sh -c 'echo "$1" >"$2"' sh "$?" "$d/rc"; } | timeout -k 1 5 sh -c 'exec stdbuf -o0 head -c 16384 >"$1"' sh "$d/o"; } 3>&1 | timeout -k 1 5 sh -c 'exec stdbuf -o0 head -c 4096 >"$1"' sh "$d/e"
+  if [ ! -f "$d/o" ] || [ ! -f "$d/e" ] || [ ! -f "$d/rc" ]; then rm -f "$d/o" "$d/e" "$d/rc"; printf 'X %s 1 1 \n' "$k"; return; fi
   rc=$(timeout -k 1 1 head -c 8 "$d/rc" 2>/dev/null)
   case $rc in 124|137) dead=1; rc=T;; esac
   case $rc in T) ;; ''|*[!0-9]*|????*) rc=1;; esac
-  printf 'X %s %s %s %s\n' "$k" "${rc:-1}" "$(wc -c <"$d/e" | tr -d ' ')" "$(base64 -w0 <"$d/o")"
+  ne=$(timeout -k 1 1 wc -c "$d/e" 2>/dev/null | cut -d' ' -f1)
+  printf 'X %s %s %s %s\n' "$k" "${rc:-1}" "${ne:-1}" "$(timeout -k 1 1 base64 -w0 "$d/o" 2>/dev/null)"
 }
 if [ -L "$S" ]; then echo "S link"
 elif [ ! -e "$S" ]; then echo "S missing"
@@ -57,7 +59,15 @@ READER
 )
 rc=0
 pass() { printf 'PASS %s\n' "$1"; }
-fail() { printf 'FAIL %s %s\n' "$1" "$2"; rc=1; }
+# fail ITEM TEXT [TIP]: TEXT is cut first, so "TEXT; TIP" never passes 300 characters (MAX_HINT, D213)
+fail() {
+  fh=$2
+  if [ -n "$3" ]; then
+    room=$((298 - ${#3})); [ "$room" -ge 1 ] || room=1
+    fh="$(printf '%s' "$2" | cut -c1-"$room"); $3"
+  fi
+  printf 'FAIL %s %s\n' "$1" "$(printf '%s' "$fh" | cut -c1-300)"; rc=1
+}
 # x KEY: r = exit code of that run (- unknown, T hang, B no time left), n = bytes on stderr,
 # got = what it printed (trailing blanks trimmed)
 x() {
@@ -75,7 +85,7 @@ shown() {
   [ -n "$w" ] || w=nothing
   printf '%s' "$w"
 }
-# judge KEY WHAT WANT [c]: sets bad (empty when the run is fine); c also wants a clean exit and no stderr
+# judge KEY WHAT WANT: sets bad (empty when the run is fine)
 judge() {
   x "$1"; bad=
   case $r in
@@ -84,7 +94,7 @@ judge() {
     -) bad="the check got no answer for $2; fix the first item"; return;;
   esac
   if [ "$b" != "$(printf '%s' "$3" | base64 -w0)" ] && [ "$b" != "$(printf '%s\n' "$3" | base64 -w0)" ]; then
-    if [ "$r" != 0 ]; then bad="$2 stopped with an error (exit code $r) and printed $(shown); run it yourself and read the error"
+    if [ "$r" != 0 ]; then bad="$2 stopped with exit code $r and printed $(shown); run it yourself to see the error"
     elif [ -z "$got" ]; then bad="$2 printed nothing; did you forget print?"
     elif [ "$got" = "$3" ]; then bad="$2 printed the right text with extra spaces or empty lines; print it once, with nothing else"
     else bad="$2 should print $3, it printed $(shown)"; fi
@@ -100,7 +110,7 @@ outs() {
     [ -n "$bad" ] && break
     shift 3
   done
-  if [ -n "$bad" ]; then fail "$item" "$bad; $tip"; else pass "$item"; fi
+  if [ -n "$bad" ]; then fail "$item" "$bad" "$tip"; else pass "$item"; fi
 }
 # clean ITEM TIP KEY WHAT ...: every run must exit with code 0 and write nothing to stderr
 clean() {
@@ -118,7 +128,7 @@ clean() {
     if [ "$n" != 0 ]; then bad="$2 wrote to stderr, as a traceback or an error message does"; break; fi
     shift 2
   done
-  if [ -n "$bad" ]; then fail "$item" "$bad; $tip"; else pass "$item"; fi
+  if [ -n "$bad" ]; then fail "$item" "$bad" "$tip"; else pass "$item"; fi
 }
 st=$(printf '%s\n' "$facts" | sed -n 's/^S //p' | head -n 1)
 case $st in
@@ -140,15 +150,15 @@ if [ "$st" != ok ]; then
   fail 4 "$h"
   exit 1
 fi
-outs 2 "print only the first line of the file in sys.argv[1], no newline: f.readline().rstrip(\"\\n\"); never read ~/app.conf by name" \
-  f1 "python3 ~/read_config.py on a file whose first line is port=7001 (it has three lines)" "port=7001" \
-  f2 "python3 ~/read_config.py on a file with the single line solo-line (no newline at its end)" "solo-line" \
+outs 2 "print only the first line of sys.argv[1], no newline: f.readline().rstrip(\"\\n\"); never read ~/app.conf by name" \
+  f1 "python3 ~/read_config.py on a file whose first line is port=7001" "port=7001" \
+  f2 "python3 ~/read_config.py on a one-line file without a newline" "solo-line" \
   f3 "python3 ~/read_config.py on a file whose first line is # demo settings" "# demo settings" \
   f4 "python3 ~/read_config.py on a file with a blank line inside" "alpha beta gamma" \
   f5 "python3 ~/read_config.py local.cfg" "zz=1"
 outs 3 "when the file does not exist, print exactly missing config (lower case), not on stderr; catch FileNotFoundError" \
-  m1 "python3 ~/read_config.py on a name that does not exist (gone.conf)" "missing config" \
-  m2 "python3 ~/read_config.py on a file in a folder that does not exist" "missing config" \
+  m1 "python3 ~/read_config.py on a file that does not exist" "missing config" \
+  m2 "python3 ~/read_config.py in a missing folder" "missing config" \
   m3 "python3 ~/read_config.py nothere" "missing config"
 clean 4 "put open() in a try block and handle FileNotFoundError in an except block, so the script ends normally" \
   f1 "python3 ~/read_config.py on the first test file" f2 "python3 ~/read_config.py on the second test file" \

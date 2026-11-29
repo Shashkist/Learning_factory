@@ -66,12 +66,13 @@ runm() {
   k=$1
   if [ "$dead" = 1 ]; then printf 'X %s T 0 \n' "$k"; return; fi
   if [ $(( $(date +%s) - t0 )) -ge 7 ]; then printf 'X %s B 0 \n' "$k"; return; fi
-  rm -f "$d/rc"
-  { printf '%s\n' "$4" | timeout -k 1 3 python3 -s -B -c "$DRV" "$2" "$3" 2>/dev/null; echo $? >"$d/rc"; } | timeout -k 1 5 stdbuf -o0 head -c 16384 >"$d/o"
+  rm -f "$d/o" "$d/rc" "$d/student-output.tmp"
+  { printf '%s\n' "$4" | timeout -k 1 3 python3 -s -B -c "$DRV" "$2" "$3" 2>/dev/null; timeout -k 1 1 sh -c 'echo "$1" >"$2"' sh "$?" "$d/rc"; } | timeout -k 1 5 sh -c 'exec stdbuf -o0 head -c 16384 >"$1"' sh "$d/o"
+  if [ ! -f "$d/o" ] || [ ! -f "$d/rc" ]; then rm -f "$d/o" "$d/rc"; printf 'X %s 1 0 \n' "$k"; return; fi
   rc=$(timeout -k 1 1 head -c 8 "$d/rc" 2>/dev/null)
   case $rc in 124|137) dead=1; rc=T;; esac
   case $rc in T) ;; ''|*[!0-9]*|????*) rc=1;; esac
-  printf 'X %s %s 0 %s\n' "$k" "${rc:-1}" "$(base64 -w0 <"$d/o")"
+  printf 'X %s %s 0 %s\n' "$k" "${rc:-1}" "$(timeout -k 1 1 base64 -w0 "$d/o" 2>/dev/null)"
 }
 if [ -L "$S" ]; then echo "S link"
 elif [ ! -e "$S" ]; then echo "S missing"
@@ -95,7 +96,15 @@ READER
 )
 rc=0
 pass() { printf 'PASS %s\n' "$1"; }
-fail() { printf 'FAIL %s %s\n' "$1" "$2"; rc=1; }
+# fail ITEM TEXT [TIP]: TEXT is cut first, so "TEXT; TIP" never passes 300 characters (MAX_HINT, D213)
+fail() {
+  fh=$2
+  if [ -n "$3" ]; then
+    room=$((298 - ${#3})); [ "$room" -ge 1 ] || room=1
+    fh="$(printf '%s' "$2" | cut -c1-"$room"); $3"
+  fi
+  printf 'FAIL %s %s\n' "$1" "$(printf '%s' "$fh" | cut -c1-300)"; rc=1
+}
 x() {
   g=$(printf '%s\n' "$facts" | sed -n "s/^X $1 //p" | head -n 1)
   [ -n "$g" ] || g='- 0 '
@@ -161,7 +170,7 @@ else
     break
   done
   if [ -n "$bad" ]; then
-    fail 2 "$bad; for every age that is not negative, 0 included, return the age itself, unchanged and as a number"
+    fail 2 "$bad" "for every age that is not negative, 0 included, return the age itself, unchanged and as a number"
   else
     pass 2
   fi
@@ -179,7 +188,7 @@ else
     break
   done
   if [ -n "$bad" ]; then
-    fail 3 "$bad; every negative age, not only the one in the task text, must stop with raise ValueError(...)"
+    fail 3 "$bad" "every negative age, not only the one in the task text, must stop with raise ValueError(...)"
   else
     pass 3
   fi
@@ -197,7 +206,7 @@ else
     break
   done
   if [ -n "$bad" ]; then
-    fail 4 "$bad; it must be exactly age cannot be negative (lower case, no age in it, no full stop): raise ValueError(\"age cannot be negative\")"
+    fail 4 "$bad" "it must be exactly age cannot be negative (lower case, no age in it, no full stop): raise ValueError(\"age cannot be negative\")"
   else
     pass 4
   fi

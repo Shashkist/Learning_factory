@@ -70,23 +70,26 @@ run() {
   k=$1; shift
   if [ "$dead" = 1 ]; then printf 'X %s T 0 \n' "$k"; return; fi
   if [ $(( $(date +%s) - t0 )) -ge 7 ]; then printf 'X %s B 0 \n' "$k"; return; fi
-  rm -f "$d/rc"
-  { { timeout -k 1 3 python3 -s -B "$@" </dev/null 2>&3; echo $? >"$d/rc"; } | timeout -k 1 5 stdbuf -o0 head -c 16384 >"$d/o"; } 3>&1 | timeout -k 1 5 stdbuf -o0 head -c 4096 >"$d/e"
+  rm -f "$d/o" "$d/e" "$d/rc"
+  { { timeout -k 1 3 python3 -s -B "$@" </dev/null 2>&3; timeout -k 1 1 sh -c 'echo "$1" >"$2"' sh "$?" "$d/rc"; } | timeout -k 1 5 sh -c 'exec stdbuf -o0 head -c 16384 >"$1"' sh "$d/o"; } 3>&1 | timeout -k 1 5 sh -c 'exec stdbuf -o0 head -c 4096 >"$1"' sh "$d/e"
+  if [ ! -f "$d/o" ] || [ ! -f "$d/e" ] || [ ! -f "$d/rc" ]; then rm -f "$d/o" "$d/e" "$d/rc"; printf 'X %s 1 1 \n' "$k"; return; fi
   rc=$(timeout -k 1 1 head -c 8 "$d/rc" 2>/dev/null)
   case $rc in 124|137) dead=1; rc=T;; esac
   case $rc in T) ;; ''|*[!0-9]*|????*) rc=1;; esac
-  printf 'X %s %s %s %s\n' "$k" "${rc:-1}" "$(wc -c <"$d/e" | tr -d ' ')" "$(base64 -w0 <"$d/o")"
+  ne=$(timeout -k 1 1 wc -c "$d/e" 2>/dev/null | cut -d' ' -f1)
+  printf 'X %s %s %s %s\n' "$k" "${rc:-1}" "${ne:-1}" "$(timeout -k 1 1 base64 -w0 "$d/o" 2>/dev/null)"
 }
 runm() {
   k=$1
   if [ "$dead" = 1 ]; then printf 'X %s T 0 \n' "$k"; return; fi
   if [ $(( $(date +%s) - t0 )) -ge 7 ]; then printf 'X %s B 0 \n' "$k"; return; fi
-  rm -f "$d/rc"
-  { printf '%s\n' "$4" | timeout -k 1 3 python3 -s -B -c "$DRV" "$2" "$3" 2>/dev/null; echo $? >"$d/rc"; } | timeout -k 1 5 stdbuf -o0 head -c 16384 >"$d/o"
+  rm -f "$d/o" "$d/rc" "$d/student-output.tmp"
+  { printf '%s\n' "$4" | timeout -k 1 3 python3 -s -B -c "$DRV" "$2" "$3" 2>/dev/null; timeout -k 1 1 sh -c 'echo "$1" >"$2"' sh "$?" "$d/rc"; } | timeout -k 1 5 sh -c 'exec stdbuf -o0 head -c 16384 >"$1"' sh "$d/o"
+  if [ ! -f "$d/o" ] || [ ! -f "$d/rc" ]; then rm -f "$d/o" "$d/rc"; printf 'X %s 1 0 \n' "$k"; return; fi
   rc=$(timeout -k 1 1 head -c 8 "$d/rc" 2>/dev/null)
   case $rc in 124|137) dead=1; rc=T;; esac
   case $rc in T) ;; ''|*[!0-9]*|????*) rc=1;; esac
-  printf 'X %s %s 0 %s\n' "$k" "${rc:-1}" "$(base64 -w0 <"$d/o")"
+  printf 'X %s %s 0 %s\n' "$k" "${rc:-1}" "$(timeout -k 1 1 base64 -w0 "$d/o" 2>/dev/null)"
 }
 state() {
   if [ -L "$2" ]; then echo "S $1 link"
@@ -118,7 +121,15 @@ READER
 )
 rc=0
 pass() { printf 'PASS %s\n' "$1"; }
-fail() { printf 'FAIL %s %s\n' "$1" "$2"; rc=1; }
+# fail ITEM TEXT [TIP]: TEXT is cut first, so "TEXT; TIP" never passes 300 characters (MAX_HINT, D213)
+fail() {
+  fh=$2
+  if [ -n "$3" ]; then
+    room=$((298 - ${#3})); [ "$room" -ge 1 ] || room=1
+    fh="$(printf '%s' "$2" | cut -c1-"$room"); $3"
+  fi
+  printf 'FAIL %s %s\n' "$1" "$(printf '%s' "$fh" | cut -c1-300)"; rc=1
+}
 x() {
   g=$(printf '%s\n' "$facts" | sed -n "s/^X $1 //p" | head -n 1)
   [ -n "$g" ] || g='- 0 '
@@ -144,7 +155,7 @@ judge() {
     -) bad="the check got no answer for $2; fix the earlier items first"; return;;
   esac
   if [ "$b" != "$(printf '%s' "$3" | base64 -w0)" ] && [ "$b" != "$(printf '%s\n' "$3" | base64 -w0)" ]; then
-    if [ "$r" != 0 ]; then bad="$2 stopped with an error (exit code $r) and printed $(shown); run it yourself and read the error"
+    if [ "$r" != 0 ]; then bad="$2 stopped with exit code $r and printed $(shown); run it yourself to see the error"
     elif [ -z "$got" ]; then bad="$2 printed nothing; did you forget print?"
     elif [ "$got" = "$3" ]; then bad="$2 printed the right text with extra spaces or empty lines; print it once, with nothing else"
     else bad="$2 should print $3, it printed $(shown)"; fi
@@ -225,7 +236,7 @@ if [ "$hm" = 1 ]; then
     break
   done
   if [ -n "$bad" ]; then
-    fail 2 "$bad; the text is Hello, then a comma and a space, the name, and an exclamation mark, and it is returned"
+    fail 2 "$bad" "the text is Hello, then a comma and a space, the name, and an exclamation mark, and it is returned"
   else
     pass 2
   fi
@@ -242,13 +253,13 @@ else
     [ -n "$bad" ] && break
   done
   if [ -n "$bad" ]; then
-    fail 3 "$bad; main.py prints exactly what greet returns for the name in sys.argv[1], once, and nothing else"
+    fail 3 "$bad" "main.py prints exactly what greet returns for the name in sys.argv[1], once, and nothing else"
   else
     pass 3
   fi
-  judge pr "python3 main.py with a different helpers.py next to it" "~~RON~~"
+  judge pr "python3 main.py next to another helpers.py" "~~RON~~"
   if [ -n "$bad" ]; then
-    fail 4 "$bad; main.py must import greet (from helpers import greet) and print what it returns; a main.py with its own greet, or that builds the text itself, does not follow another helpers.py"
+    fail 4 "$bad" "main.py must import greet (from helpers import greet) and print what it returns, not build the text itself"
   else
     pass 4
   fi
