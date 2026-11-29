@@ -2213,3 +2213,11 @@ in force · factory · 2026-11-30 · revertible
 **Why.** The smallest change that makes the lab test Python, not the shell, and keeps every older case.
 **Alternatives.** A state check plus a "the file was written by python" heuristic (forgeable); hidden inputs on task 03 too (more code, no learning).
 **Revert.** Restore the two #686 cases and the state-only checks.
+
+## D220 · #694: the git-1 exam's setup-shape case for task 02 reads the tracked files from HEAD, not from the index
+in force · factory · 2026-11-30 · revertible
+
+**Context.** Exam cee2666 asserts after task 02's setup both that `app.log` is staged (`git diff --cached`) and that `git ls-files` lists only `README.md app.py`. `git ls-files` lists every index entry, so a staged `app.log` is always in it (checked in the term image): no lab can pass. The docstring also says setup must `chown -R student`, which the lab's capability-less root cannot do.
+**Decision.** Before any code, the exam-writer adds ONE exam-only commit on `f/694-git-1-lab`: the case compares `git ls-tree -r --name-only HEAD` with `README.md app.py` (the staged-only `app.log` stays pinned by `git diff --cached`), and the docstring says setup leaves every file owned by `student` (made through `su student`), not `chown`. The exam-writer also replays the other setup-shape assertions against real git in the term image. No case gets weaker: the new assertion pins the same intent (nothing but README.md and app.py committed).
+**Why.** Keeps the trap exactly as the issue asks; the contradiction is inside one new exam, no older exam is touched.
+**Revert.** Restore the `ls-files` assertion (and no lab can pass task 02's setup case).
