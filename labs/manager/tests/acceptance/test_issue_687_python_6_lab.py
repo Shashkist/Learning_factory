@@ -1461,7 +1461,7 @@ def test_organize_equally_correct_implementations_pass(machine):
     _alternative(
         machine, "organize.py",
         "import os\nimport sys\nroot = sys.argv[1]\n"
-        "for e in os.scandir(root):\n"
+        "for e in list(os.scandir(root)):\n"
         "    if e.is_file():\n"
         "        name = e.name\n"
         "        ext = name[name.rindex('.') + 1:] if '.' in name else 'other'\n"
@@ -1538,7 +1538,7 @@ def test_rename_equally_correct_implementations_pass(machine):
     _alternative(
         machine, "rename.py",
         "import datetime\nimport os\nimport sys\nd = sys.argv[1]\n"
-        "for e in os.scandir(d):\n"
+        "for e in list(os.scandir(d)):\n"
         "    if e.is_file() and e.name.endswith('.txt'):\n"
         "        day = datetime.date.fromtimestamp(e.stat().st_mtime).isoformat()\n"
         "        os.rename(e.path, os.path.join(d, f'{day}_{e.name}'))",
@@ -1820,7 +1820,7 @@ def test_cleanup_equally_correct_implementations_pass(machine):
         "    elif a == '--dry-run':\n        dry = True\n"
         "    else:\n        root = a\n"
         "def sweep(folder):\n"
-        "    for e in os.scandir(folder):\n"
+        "    for e in list(os.scandir(folder)):\n"
         "        if e.is_dir(follow_symlinks=False):\n            sweep(e.path)\n"
         "        elif time.time() - e.stat().st_mtime > days * 86400:\n"
         "            if dry:\n                sys.stderr.write('dry: ' + e.path + '\\n')\n"
