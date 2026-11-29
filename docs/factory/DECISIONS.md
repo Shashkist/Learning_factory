@@ -2108,3 +2108,12 @@ in force · factory · 2026-11-29 · revertible
 **Decision.** The exam-writer corrects only that alternative in one exam-only commit: it runs `ss -H -ltnp` as the student (no `sudo`) and keeps the `'  %s  \n'` padding, so the spaces-around-the-value case keeps its strength. Because code is already committed, the branch is re-sequenced to `f/680-net-diag-lab-2` (exam db913e2, the exam fix, then the unchanged code 522c480); #741 closes in favour of the new PR. No older exam changes.
 **Alternatives.** Give the lab container `CAP_SYS_PTRACE` (rejected in D45, D200: weakens isolation); drop the alternative (loses the padding case).
 **Revert.** Revert the exam-fix commit (the alternative fails again under production flags).
+
+## D210 · Until factory#139 ships, the factory gate's matrix-name hold alone does not block a merge
+in force · factory · 2026-11-29 · revertible
+
+**Context.** Since #732 split the docker exam job into `docker shard ${{ matrix.shard }}` legs behind a literal `docker` gate job, the factory merge gate (`factory-tools merge-gate`, v0.2.0 and main) holds every PR of this repository with "job 'docker' is named by an expression". The required check is the literal `docker` gate job; LF's own `scripts/merge_gate.py` judges the real check runs and prints `MERGE` when all are green. D207 a2 decided this once for #735; factory#139 fixes the gate.
+**Decision.** A PR merges when LF's gate prints `MERGE` and the factory gate's only hold is that expression line (every check run on the head green, the docker legs included when they ran). Any other hold from either gate still blocks.
+**Why.** The hold is about a name the gate can't expand, not about a failing or missing check; both gates together cover every check.
+**Alternatives.** Rename the matrix legs to literal job names (four copies of the job), or wait for factory#139.
+**Revert.** Remove this entry once factory#139 ships and the pinned tool includes it.
