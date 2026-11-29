@@ -1,0 +1,99 @@
+id: python-4
+title:
+  en: 'Python 4: errors, modules and virtual environments'
+  he: 'Python 4: שגיאות, מודולים וסביבות וירטואליות'
+description:
+  en: Handle errors instead of crashing. Catch a division by zero and a missing file, split code into a module and a main script, build a virtual environment with python3 -m venv, raise your own ValueError, and fall into the trap of an except clause that hides a real bug.
+  he: מטפלים בשגיאות במקום לקרוס. תופסים חלוקה באפס וקובץ שחסר, מפרידים קוד למודול ולסקריפט ראשי, בונים סביבה וירטואלית עם python3 -m venv, זורקים ValueError משלנו, ופוגשים את המלכודת של except שמסתיר באג אמיתי.
+image: term
+time_limit_min: 45
+internet: false
+allow_domains: []
+sudo: false
+status: published
+module: 2
+lesson: 18
+tasks:
+- id: 01-safe-div
+  kind: hands-on
+  checklist:
+  - en: The script ~/safe_div.py exists
+    he: הסקריפט ‎~/safe_div.py‎ קיים
+  - en: It prints A / B as a true division, for example 3.5, also with negative numbers
+    he: הוא מדפיס את A / B כחילוק אמיתי, למשל ‎3.5‎, גם עם מספרים שליליים
+  - en: It prints cannot divide by zero when B is 0, also for 0 and 0
+    he: הוא מדפיס ‎cannot divide by zero‎ כש-B הוא 0, גם ב-0 וב-0
+  - en: It never shows a traceback and always finishes with exit code 0
+    he: הוא אף פעם לא מציג traceback ותמיד מסתיים בקוד יציאה ‎0‎
+- id: 02-missing-config
+  kind: hands-on
+  checklist:
+  - en: The script ~/read_config.py exists
+    he: הסקריפט ‎~/read_config.py‎ קיים
+  - en: It prints the first line of an existing file, without the newline
+    he: הוא מדפיס את השורה הראשונה של קובץ קיים, בלי תו שורה חדשה
+  - en: It prints missing config when the file does not exist
+    he: הוא מדפיס ‎missing config‎ כשהקובץ לא קיים
+  - en: It never shows a traceback and always finishes with exit code 0
+    he: הוא אף פעם לא מציג traceback ותמיד מסתיים בקוד יציאה ‎0‎
+- id: 03-helpers-main
+  kind: hands-on
+  checklist:
+  - en: The file ~/helpers.py defines greet
+    he: הקובץ ‎~/helpers.py‎ מגדיר את ‎greet‎
+  - en: greet returns Hello, NAME! (it returns the text, it does not print it)
+    he: '‎greet‎ מחזירה ‎Hello, NAME!‎ (היא מחזירה את הטקסט ולא מדפיסה אותו)'
+  - en: python3 main.py NAME prints exactly what greet returns, with nothing else and nothing on stderr
+    he: '‎python3 main.py NAME‎ מדפיס בדיוק את מה ש-‎greet‎ מחזירה, בלי שום דבר נוסף ובלי כלום ב-stderr'
+  - en: main.py gets greet from helpers.py, it does not build the text itself
+    he: '‎main.py‎ מקבל את ‎greet‎ מ-‎helpers.py‎ ולא בונה את הטקסט בעצמו'
+- id: 04-venv
+  kind: hands-on
+  checklist:
+  - en: ~/proj/.venv is a virtual environment (pyvenv.cfg, bin/activate and a site-packages folder)
+    he: '‎~/proj/.venv‎ היא סביבה וירטואלית (עם ‎pyvenv.cfg‎, עם ‎bin/activate‎ ועם תיקיית ‎site-packages‎)'
+  - en: The python inside it runs and has the environment as its prefix
+    he: ה-python שבתוכה רץ, והסביבה היא ה-prefix שלו
+  - en: The file ~/proj/report.txt exists
+    he: הקובץ ‎~/proj/report.txt‎ קיים
+  - en: report.txt was written by report.py of this lab, run with the python of the environment
+    he: '‎report.txt‎ נכתב על ידי ‎report.py‎ של המעבדה הזאת, כשהוא רץ עם ה-python של הסביבה'
+- id: 05-negative-age
+  kind: hands-on
+  checklist:
+  - en: The file ~/age.py exists and defines check_age
+    he: הקובץ ‎~/age.py‎ קיים ומגדיר את ‎check_age‎
+  - en: check_age returns the age unchanged for 0 and for every age that is not negative
+    he: '‎check_age‎ מחזירה את הגיל כמו שהוא עבור ‎0‎ ועבור כל גיל שאינו שלילי'
+  - en: check_age raises ValueError for a negative age
+    he: '‎check_age‎ זורקת ‎ValueError‎ עבור גיל שלילי'
+  - en: The message of the error is exactly age cannot be negative
+    he: ההודעה של השגיאה היא בדיוק ‎age cannot be negative‎
+- id: 06-except-quiz
+  kind: quiz
+  question:
+    en: 'What is the difference between except Exception: and a bare except: ?'
+    he: 'מה ההבדל בין ‎except Exception:‎ לבין ‎except:‎ חשוף?'
+  options:
+  - en: There is no difference, the bare except is the same thing written shorter
+    he: 'אין הבדל, ‎except:‎ חשוף הוא אותו דבר בכתיבה קצרה יותר'
+  - en: except Exception also catches KeyboardInterrupt, a bare except only catches ordinary errors
+    he: '‎except Exception‎ תופס גם את ‎KeyboardInterrupt‎, ו-‎except:‎ חשוף תופס רק שגיאות רגילות'
+  - en: A bare except also catches KeyboardInterrupt and SystemExit, except Exception does not
+    he: '‎except:‎ חשוף תופס גם את ‎KeyboardInterrupt‎ וגם את ‎SystemExit‎, ו-‎except Exception‎ לא תופס אותם'
+  - en: A bare except catches nothing, you must always name the error you want to catch
+    he: '‎except:‎ חשוף לא תופס כלום, תמיד חייבים לכתוב את שם השגיאה שרוצים לתפוס'
+  correct: 2
+- id: 07-broad-except-trap
+  kind: hands-on
+  checklist:
+  - en: The file ~/stats.py exists and defines average
+    he: הקובץ ‎~/stats.py‎ קיים ומגדיר את ‎average‎
+  - en: average returns the mean of a list of numbers
+    he: '‎average‎ מחזירה את הממוצע של רשימת מספרים'
+  - en: average of an empty list returns the text no numbers
+    he: '‎average‎ של רשימה ריקה מחזירה את הטקסט ‎no numbers‎'
+  - en: python3 stats.py prints the mean (or no numbers) and finishes cleanly with exit code 0
+    he: '‎python3 stats.py‎ מדפיס את הממוצע (או ‎no numbers‎) ומסתיים נקי, בקוד יציאה ‎0‎'
+  - en: A real mistake is not hidden, average raises an error for something that is not a list of numbers
+    he: טעות אמיתית לא מוסתרת, ‎average‎ זורקת שגיאה על משהו שאינו רשימת מספרים
