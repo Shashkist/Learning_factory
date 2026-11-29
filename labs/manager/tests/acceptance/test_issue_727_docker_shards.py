@@ -1,16 +1,23 @@
-"""Acceptance tests for issue #727 (D202): the docker exam job runs as 4 shards, and a gate job
-keeps the single decisive check named `docker`. Non-docker: parses ci.yml, runs pytest in a
-subprocess on small fake test trees, and runs the gate script on fabricated report trees. No
-Docker, no network, only fake data.
+"""Acceptance tests for issue #727 (D202, D217): the docker exam job runs as N shards, N being 4
+or 8, and a gate job keeps the single decisive check named `docker`.
+
+The shard count N is read once, from the denominator of `LF_DOCKER_SHARD: ${{ matrix.shard }}/N`
+in the docker job of ci.yml (D217 loosened "exactly 4" to "4 or 8", nothing else). Every other
+case holds for that N as strictly as it did for 4: the matrix is exactly [1..N], the gate wants
+exactly N shard reports, and the packing rule (largest first onto the least loaded shard, ties to
+the lowest) is pinned for 2, 4 and 8 shards with expectations worked out by hand.
+
+Non-docker: parses ci.yml, runs pytest in a subprocess on small fake test
+trees, and runs the gate script on fabricated report trees. No Docker, no network, only fake data.
 
 Interface pinned here (the implementer builds to it)
 
 ci.yml, job key `docker` (stays the first job whose key holds "docker", #1):
-  - `strategy.matrix.shard` is exactly [1, 2, 3, 4], `fail-fast: false`; the leg `name` contains
+  - `strategy.matrix.shard` is exactly [1..N], `fail-fast: false`; the leg `name` contains
     `${{ matrix.shard }}` and is never exactly `docker`.
   - its one docker acceptance pytest line keeps `tests/acceptance`, `-m docker`,
     `--junitxml=docker-acceptance.xml`, loads `-p docker_shard`, has no narrowing flag; the same
-    step sets `LF_DOCKER_SHARD` to `${{ matrix.shard }}/4`, `LF_DOCKER_SHARD_MANIFEST` to a path
+    step sets `LF_DOCKER_SHARD` to `${{ matrix.shard }}/N`, `LF_DOCKER_SHARD_MANIFEST` to a path
     ending in `docker-shard-manifest.json`, and a PYTHONPATH holding scripts/ci. A `timeout`
     stays in front of pytest and ends well inside the job limit. `junit_gate.py
     docker-acceptance.xml` still runs.
@@ -85,7 +92,6 @@ CI = REPO_ROOT / ".github" / "workflows" / "ci.yml"
 SCRIPTS_CI = REPO_ROOT / "scripts" / "ci"
 PLUGIN = SCRIPTS_CI / "docker_shard.py"
 GATE = SCRIPTS_CI / "docker_shards_gate.py"
-SHARDS = 4
 
 # ---------------------------------------------------------------------------- ci.yml helpers
 
@@ -130,15 +136,29 @@ def _step_env_text(step: dict) -> str:
     return _flat([step.get("run", ""), step.get("env") or {}, _jobs()["docker"].get("env") or {}])
 
 
+def _read_shards() -> int:
+    """N, the denominator of LF_DOCKER_SHARD in the docker job; 0 when it cannot be read."""
+    text = _step_env_text(_pytest_step())
+    m = re.search(r"LF_DOCKER_SHARD\W+\$\{\{matrix\.shard\}\}/(\d+)\b", text)
+    return int(m.group(1)) if m else 0
+
+
+SHARDS = _read_shards()
+
+
 # ---------------------------------------------------------------------------- ci.yml: docker
 
 
-def test_docker_job_is_a_matrix_of_exactly_four_shards_that_does_not_fail_fast():
+def test_the_shard_count_is_four_or_eight():
+    assert SHARDS in (4, 8), f"LF_DOCKER_SHARD must end in /4 or /8, got N={SHARDS}"
+
+
+def test_docker_job_is_a_matrix_of_exactly_n_shards_that_does_not_fail_fast():
     job = _jobs()["docker"]
     strategy = job.get("strategy") or {}
     assert strategy.get("fail-fast") is False, "fail-fast must be false so every shard reports"
     shards = (strategy.get("matrix") or {}).get("shard")
-    assert [str(s) for s in shards or []] == ["1", "2", "3", "4"], shards
+    assert [str(s) for s in shards or []] == [str(i) for i in range(1, SHARDS + 1)], shards
     extra = set(strategy.get("matrix") or {}) - {"shard"}
     assert not extra, f"the matrix has other axes or entries: {extra}"
 
@@ -162,8 +182,8 @@ def test_shard_run_is_one_pytest_line_without_a_narrowing_flag_and_loads_the_plu
 
 def test_shard_step_sets_the_shard_the_manifest_and_a_python_path_to_scripts_ci():
     text = _step_env_text(_pytest_step())
-    assert re.search(r"LF_DOCKER_SHARD\W+\$\{\{matrix\.shard\}\}/4", text), \
-        "LF_DOCKER_SHARD must be `${{ matrix.shard }}/4`"
+    assert re.search(rf"LF_DOCKER_SHARD\W+\$\{{\{{matrix\.shard\}}\}}/{SHARDS}(?![0-9/])", text), \
+        f"LF_DOCKER_SHARD must be `${{{{ matrix.shard }}}}/{SHARDS}`"
     assert re.search(r"LF_DOCKER_SHARD_MANIFEST[^,]{0,80}?docker-shard-manifest\.json", text), \
         "LF_DOCKER_SHARD_MANIFEST must point at docker-shard-manifest.json"
     assert re.search(r"PYTHONPATH[^,]{0,80}?scripts/ci", text), "scripts/ci must be on PYTHONPATH"
@@ -341,6 +361,12 @@ FAKE_FILES = {  # path under the fake rootdir -> (docker cases, non-docker cases
 PACKED_4 = {"tests/acceptance/test_a.py": 1, "tests/acceptance/test_b.py": 2,
             "tests/acceptance/test_c.py": 3, "tests/acceptance/test_d.py": 4,
             "tests/acceptance/sub/test_e.py": 4}
+# 8 shards, by hand: a5 -> 1, b3 -> 2, c3 -> 3, d2 -> 4, e1 -> 5 (every shard is empty at the
+# start, so each file takes the lowest empty shard; shards 6 to 8 stay empty)
+PACKED_8 = {"tests/acceptance/test_a.py": 1, "tests/acceptance/test_b.py": 2,
+            "tests/acceptance/test_c.py": 3, "tests/acceptance/test_d.py": 4,
+            "tests/acceptance/sub/test_e.py": 5}
+PACKED_N = {4: PACKED_4, 8: PACKED_8}
 PACKED_2 = {"tests/acceptance/test_a.py": 1, "tests/acceptance/test_b.py": 2,
             "tests/acceptance/test_c.py": 2, "tests/acceptance/test_d.py": 1,
             "tests/acceptance/sub/test_e.py": 2}
@@ -440,11 +466,11 @@ def test_whole_files_stay_together_and_no_file_is_in_two_shards(fake_root):
             owner[f] = k
             want = FAKE_FILES[f][0]
             assert len([i for i in ids if i.startswith(f + "::")]) == want, f"{f} was split"
-    assert set(owner) == set(PACKED_4)
+    assert set(owner) == set(PACKED_4) == set(PACKED_8)
 
 
 def test_packing_is_largest_first_onto_the_least_loaded_shard_ties_to_the_lowest(fake_root):
-    for n, want in ((4, PACKED_4), (2, PACKED_2)):
+    for n, want in ((4, PACKED_4), (8, PACKED_8), (2, PACKED_2)):
         got: dict[str, int] = {}
         for k in range(1, n + 1):
             for f in _files_of(_collect(fake_root, k, n)):
@@ -462,7 +488,7 @@ def test_the_partition_is_deterministic(fake_root, tmp_path):
 
 
 def test_unselected_cases_are_reported_deselected_not_skipped(fake_root):
-    res = _run_pytest(fake_root, "-m", "docker", "tests", "-rs", shard="1/4")
+    res = _run_pytest(fake_root, "-m", "docker", "tests", "-rs", shard=f"1/{SHARDS}")
     out = res.stdout + res.stderr
     assert res.returncode == 0, out
     assert "deselected" in out, out
@@ -504,7 +530,8 @@ def test_the_manifest_lists_every_selected_file_with_its_shard(fake_root, tmp_pa
     assert manifests[2]["shard"] == 2 and manifests[4]["shard"] == 4
     for data in manifests.values():
         assert data["shards"] == SHARDS
-        assert data["files"] == PACKED_4, data["files"]  # all shards' files, forward slashes
+        # all shards' files, forward slashes
+        assert data["files"] == PACKED_N.get(SHARDS), data["files"]
         assert set(data) == {"shard", "shards", "files"}
         assert all(isinstance(v, int) for v in data["files"].values())
     assert "tests/acceptance/test_f.py" not in manifests[2]["files"]
@@ -512,9 +539,9 @@ def test_the_manifest_lists_every_selected_file_with_its_shard(fake_root, tmp_pa
 
 def test_the_manifest_is_written_even_when_pytest_runs_the_tests(fake_root, tmp_path):
     target = tmp_path / "run.json"
-    res = _run_pytest(fake_root, "-m", "docker", "tests", shard="3/4", manifest=target)
+    res = _run_pytest(fake_root, "-m", "docker", "tests", shard=f"3/{SHARDS}", manifest=target)
     assert res.returncode == 0, res.stdout + res.stderr
-    assert json.loads(target.read_text(encoding="utf-8"))["files"] == PACKED_4
+    assert json.loads(target.read_text(encoding="utf-8"))["files"] == PACKED_N.get(SHARDS)
 
 
 def test_no_manifest_is_written_when_the_variable_is_not_set(fake_root):
@@ -528,6 +555,7 @@ def test_no_manifest_is_written_when_the_variable_is_not_set(fake_root):
 # docker-shard-manifest.json
 G_FILES = {"tests/acceptance/test_a.py": 1, "tests/acceptance/test_b.py": 2,
            "tests/acceptance/test_c.py": 3, "tests/acceptance/sub/test_e.py": 4}
+G_FILES.update({f"tests/acceptance/test_s{k}.py": k for k in range(5, SHARDS + 1)})  # one per shard
 
 
 def _classname(path: str) -> str:
@@ -556,7 +584,7 @@ def _report(cases: list[str]) -> str:
 
 
 def _write_tree(root: Path, files: dict[str, int], reports: dict[int, list[str]],
-                manifests: dict[int, dict] | None = None, shards: int = 4) -> Path:
+                manifests: dict[int, dict] | None = None, shards: int = SHARDS) -> Path:
     out = root / "artifacts"
     for k in sorted(set(reports) | set(manifests or {})):
         d = out / f"docker-shard-{k}"
@@ -570,7 +598,7 @@ def _write_tree(root: Path, files: dict[str, int], reports: dict[int, list[str]]
 
 def _good_reports(style: str = "classname") -> dict[int, list[str]]:
     return {k: [_case(f, f"test_x[{i}]", style=style) for i in range(2)
-                for f, s in G_FILES.items() if s == k] for k in range(1, 5)}
+                for f, s in G_FILES.items() if s == k] for k in range(1, SHARDS + 1)}
 
 
 def _gate(tree: Path):
@@ -591,7 +619,7 @@ def test_the_gate_script_exists():
 
 
 @pytest.mark.parametrize("style", ["classname", "class", "file"])
-def test_gate_passes_four_clean_shards_that_cover_their_files(tmp_path, style):
+def test_gate_passes_n_clean_shards_that_cover_their_files(tmp_path, style):
     tree = _write_tree(tmp_path, G_FILES, _good_reports(style))
     res = _gate(tree)
     assert res.returncode == 0, res.stdout + res.stderr
@@ -615,7 +643,7 @@ def test_gate_fails_when_a_shard_is_missing(tmp_path):
 def test_gate_fails_when_a_shard_report_is_missing_but_its_manifest_is_there(tmp_path):
     reports = _good_reports()
     del reports[2]
-    manifests = {k: {"shard": k, "shards": 4, "files": G_FILES} for k in range(1, 5)}
+    manifests = {k: {"shard": k, "shards": SHARDS, "files": G_FILES} for k in range(1, SHARDS + 1)}
     tree = _write_tree(tmp_path, G_FILES, reports, manifests=manifests)
     _expect_fail(_gate(tree))
 
@@ -663,8 +691,8 @@ def test_gate_fails_on_a_report_file_that_its_manifest_does_not_assign(tmp_path)
 
 def test_gate_fails_when_the_manifests_disagree_on_the_files(tmp_path):
     other = dict(G_FILES, **{"tests/acceptance/test_c.py": 4})
-    manifests = {k: {"shard": k, "shards": 4, "files": G_FILES} for k in range(1, 5)}
-    manifests[3] = {"shard": 3, "shards": 4, "files": other}
+    manifests = {k: {"shard": k, "shards": SHARDS, "files": G_FILES} for k in range(1, SHARDS + 1)}
+    manifests[3] = {"shard": 3, "shards": SHARDS, "files": other}
     _expect_fail(_gate(_write_tree(tmp_path, G_FILES, _good_reports(), manifests)))
 
 
@@ -672,9 +700,9 @@ def test_gate_fails_when_two_manifests_swap_a_file_and_each_report_matches_its_o
     h = "tests/acceptance/test_h.py"
     files = dict(G_FILES, **{h: 3})  # c and h are shard 3's, e is shard 4's
     c = "tests/acceptance/test_c.py"
-    manifests = {k: {"shard": k, "shards": 4, "files": files} for k in range(1, 5)}
-    manifests[3] = {"shard": 3, "shards": 4, "files": dict(files, **{c: 4})}
-    manifests[4] = {"shard": 4, "shards": 4, "files": dict(files, **{c: 3})}
+    manifests = {k: {"shard": k, "shards": SHARDS, "files": files} for k in range(1, SHARDS + 1)}
+    manifests[3] = {"shard": 3, "shards": SHARDS, "files": dict(files, **{c: 4})}
+    manifests[4] = {"shard": 4, "shards": SHARDS, "files": dict(files, **{c: 3})}
     reports = _good_reports()  # shard 3 and 4 run exactly what their own manifest assigns them
     reports[3] = [_case(h, "t")]
     reports[4] = [_case("tests/acceptance/sub/test_e.py", "t")]
@@ -682,13 +710,14 @@ def test_gate_fails_when_two_manifests_swap_a_file_and_each_report_matches_its_o
 
 
 def test_gate_fails_when_the_manifests_disagree_on_the_shard_count(tmp_path):
-    manifests = {k: {"shard": k, "shards": 4, "files": G_FILES} for k in range(1, 5)}
-    manifests[2]["shards"] = 3
+    manifests = {k: {"shard": k, "shards": SHARDS, "files": G_FILES} for k in range(1, SHARDS + 1)}
+    manifests[2]["shards"] = SHARDS - 1
     _expect_fail(_gate(_write_tree(tmp_path, G_FILES, _good_reports(), manifests)))
 
 
 def test_gate_fails_when_the_manifests_claim_more_shards_than_are_present(tmp_path):
-    manifests = {k: {"shard": k, "shards": 5, "files": G_FILES} for k in range(1, 5)}
+    manifests = {k: {"shard": k, "shards": SHARDS + 1, "files": G_FILES}
+                 for k in range(1, SHARDS + 1)}
     _expect_fail(_gate(_write_tree(tmp_path, G_FILES, _good_reports(), manifests)), "shard")
 
 
