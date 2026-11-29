@@ -17,7 +17,7 @@ run() {
   if [ "$dead" = 1 ]; then printf 'X %s 124 \n' "$k"; return; fi
   if [ $(( $(date +%s) - t0 )) -ge 9 ]; then printf 'X %s T \n' "$k"; return; fi
   rm -f "$d/rc"
-  { timeout -k 1 4 python3 -B "$@" </dev/null 2>/dev/null; echo $? >"$d/rc"; } | head -c 16384 >"$d/o"
+  { timeout -k 1 4 python3 -B "$@" </dev/null 2>/dev/null; echo $? >"$d/rc"; } | timeout -k 1 5 head -c 16384 >"$d/o"
   rc=$(cat "$d/rc" 2>/dev/null)
   case $rc in 124|137) dead=1;; esac
   printf 'X %s %s %s\n' "$k" "${rc:-1}" "$(base64 -w0 <"$d/o")"
@@ -32,7 +32,11 @@ printf 'tal\ntal\nOren\n\n' >"$d/a3"
 printf 'oren\nTal\ntal\n\n' >"$d/b3"
 printf 'yoni\namir\nzoe\nbo\n' >"$d/a4"
 printf 'zoe\nbo\namir\n' >"$d/b4"
-for n in 1 2 3 4; do run c$n "$S" "$d/a$n" "$d/b$n"; done
+printf 'ada\nbob\ncy\ndan\neli\nfay\ngus\nhal\nivy\n' >"$d/a5"
+printf 'gus\nhal\nada\nfay\ncy\nivy\nbob\nzed\n' >"$d/b5"
+printf 'nia\nmo\nlu\nkai\njo\nik\nhu\nga\nfe\n' >"$d/a6"
+printf 'ga\nhu\nik\njo\nkai\nlu\nmo\npi\n' >"$d/b6"
+for n in 1 2 3 4 5 6; do run c$n "$S" "$d/a$n" "$d/b$n"; done
 READER
 )
 rc=0
@@ -98,11 +102,14 @@ codes() {
 }
 grp 2 "read each file into a set of names and use the & operator (set intersection); print the result sorted, one name per line: for n in sorted(a & b): print(n)" \
   c1 "python3 ~/common.py on two files, one with dana, omer, noa, riv and one with riv, dana, lior" "dana/riv" \
-  c4 "python3 ~/common.py on two files, one with yoni, amir, zoe, bo and one with zoe, bo, amir" "amir/bo/zoe"
+  c4 "python3 ~/common.py on two files, one with yoni, amir, zoe, bo and one with zoe, bo, amir" "amir/bo/zoe" \
+  c5 "python3 ~/common.py on two files with seven names in common (ada, bob, cy, fay, gus, hal, ivy)" "ada/bob/cy/fay/gus/hal/ivy" \
+  c6 "python3 ~/common.py on two files with seven other names in common (ga, hu, ik, jo, kai, lu, mo)" "ga/hu/ik/jo/kai/lu/mo"
 grp 3 "names that are in only one file are not printed, a name that repeats is printed once, upper and lower case letters are different names (Tal is not tal), and a blank line is not a name: strip each line and skip the empty ones" \
   c2 "python3 ~/common.py on two files with no name in common" "" \
   c3 "python3 ~/common.py on a file with tal (twice), Oren and a blank line, and a file with oren, Tal, tal and a blank line" "tal"
 codes 4 "print the names and let the script end normally" \
   c1 "python3 ~/common.py on the first pair of test files" c2 "python3 ~/common.py on two files with nothing in common" \
-  c3 "python3 ~/common.py on files with repeated names and blank lines" c4 "python3 ~/common.py on the fourth pair of test files"
+  c3 "python3 ~/common.py on files with repeated names and blank lines" c4 "python3 ~/common.py on the fourth pair of test files" \
+  c5 "python3 ~/common.py on the fifth pair of test files" c6 "python3 ~/common.py on the sixth pair of test files"
 exit $rc

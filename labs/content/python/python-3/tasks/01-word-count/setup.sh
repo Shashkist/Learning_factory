@@ -14,10 +14,10 @@ text=$(
     done
   } | shuf | xargs -n 7
 )
-printf '%s\n' "$text" | su student -s /bin/sh -c '
+su student -s /bin/sh -c '
 set -e
 cd /home/student
 rm -f wordcount.py
-cat > text.txt
-'
+printf "%s\n" "$1" >text.txt
+' sh "$text"
 exit $?

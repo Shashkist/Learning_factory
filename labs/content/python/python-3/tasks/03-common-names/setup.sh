@@ -6,15 +6,11 @@ pool="Dana Omer Noam Riva Lior Yoni Amir Maya Tomer Shira Gal Eden Ido Nitzan Ro
 set -- $(printf '%s\n' $pool | shuf)
 a=$(printf '%s\n' "$1" "$2" "$3" "$4" "$5" "$6" "$7" | shuf)
 b=$(printf '%s\n' "$1" "$2" "$3" "$8" "$9" "${10}" "${11}" | shuf)
-printf '%s\n' "$b" | su student -s /bin/sh -c '
+su student -s /bin/sh -c '
 set -e
 cd /home/student
 rm -f common.py
-cat > b.txt
-' || exit $?
-printf '%s\n' "$a" | su student -s /bin/sh -c '
-set -e
-cd /home/student
-cat > a.txt
-'
+printf "%s\n" "$1" >b.txt
+printf "%s\n" "$2" >a.txt
+' sh "$b" "$a"
 exit $?

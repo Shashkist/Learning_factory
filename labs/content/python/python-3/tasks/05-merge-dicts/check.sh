@@ -17,7 +17,7 @@ run() {
   if [ "$dead" = 1 ]; then printf 'X %s 124 \n' "$k"; return; fi
   if [ $(( $(date +%s) - t0 )) -ge 9 ]; then printf 'X %s T \n' "$k"; return; fi
   rm -f "$d/rc"
-  { timeout -k 1 4 python3 -B "$@" </dev/null 2>/dev/null; echo $? >"$d/rc"; } | head -c 16384 >"$d/o"
+  { timeout -k 1 4 python3 -B "$@" </dev/null 2>/dev/null; echo $? >"$d/rc"; } | timeout -k 1 5 head -c 16384 >"$d/o"
   rc=$(cat "$d/rc" 2>/dev/null)
   case $rc in 124|137) dead=1;; esac
   printf 'X %s %s %s\n' "$k" "${rc:-1}" "$(base64 -w0 <"$d/o")"
