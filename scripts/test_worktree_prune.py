@@ -4,12 +4,9 @@ import os
 import subprocess
 import sys
 import time
-from pathlib import Path
 
 import pytest
 import worktree_prune as wp
-
-ROOT = Path(__file__).resolve().parent.parent
 
 
 def pr(state, merged=None):
@@ -281,9 +278,3 @@ def test_merged_head_missing_locally_is_named(repo):
     ok, why = wp.merged_safe(repo, g(repo, "rev-parse", "HEAD"),
                              [{"headRefOid": "1" * 40, "state": "MERGED"}])
     assert not ok and why == "merged head not available locally"
-
-
-def test_skill_notes_the_pass_start_at_the_session_name():
-    text = (ROOT / ".claude" / "skills" / "factory" / "SKILL.md").read_text(encoding="utf-8")
-    head = text.split("## Live progress")[0]
-    assert "date -u +%Y-%m-%dT%H:%M:%SZ" in head and "--pass-start" in head

@@ -2,7 +2,7 @@
 
 This repo is built by a **software factory**: an autonomous manager agent that picks GitHub issues, builds them with worker agents, ships them and closes them with evidence. Humans steer it. They don't do the work.
 
-**If you were asked to "continue the factory" (or "continue", "resume"), load the `factory` skill and follow it.** It starts from `docs/factory/STATE.md`.
+**If you were asked to "continue the factory" (or "continue", "resume"), load the plugin skill `factory:factory` (the factory methodology plugin, pinned by the runner) and follow it, dispatching the plugin role agents `factory:exam-writer`, `factory:implementer`, `factory:reviewer` and `factory:researcher`.** It starts from `docs/factory/STATE.md`; project facts come from `factory-tools methodology render`.
 
 Read first:
 - `docs/superpowers/specs/2026-11-14-lab-platform-design.md`: what we are building (the spec).
