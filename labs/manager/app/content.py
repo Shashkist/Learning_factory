@@ -19,14 +19,14 @@ STATUSES = ("draft", "published", "internal")
 IMAGES = ("term", "code")
 KINDS = ("quiz", "hands-on")
 # module -> (first lesson, last lesson), per the final lesson plan (D16)
-MODULE_LESSONS = {
+MODULE_LESSONS = {  # the v2 lesson plan (D191, D211)
     0: (1, 4),
-    1: (5, 12),
-    2: (13, 22),
-    3: (23, 38),
-    4: (39, 48),
-    5: (49, 56),
-    6: (57, 63),
+    1: (5, 14),
+    2: (15, 24),
+    3: (25, 33),
+    4: (34, 43),
+    5: (44, 55),
+    6: (56, 63),
 }
 TASK_FILES = ("task.en.md", "task.he.md", "solution.en.md", "solution.he.md")
 SCRIPTS = ("setup.sh", "check.sh")

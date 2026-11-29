@@ -1,0 +1,79 @@
+id: troubleshoot-1
+title:
+  en: "Troubleshooting 1: ports, configs, logs and permissions"
+  he: "פתרון תקלות 1: פורטים, קונפיגורציה, לוגים והרשאות"
+description:
+  en: Fix broken services the way an engineer does on call. Find a wrong port, a syntax error and a log that fills the disk, repair a script that cannot run, read the first real error in a log, move a service off a taken port, and finish with a short practical check.
+  he: מתקנים שירותים שבורים כמו מהנדסים בכוננות. מוצאים פורט שגוי, שגיאת תחביר ולוג שממלא את הדיסק, מתקנים סקריפט שלא רץ, קוראים את השגיאה האמיתית הראשונה בלוג, מזיזים שירות מפורט תפוס, ומסיימים בבדיקה מעשית קצרה.
+image: term
+time_limit_min: 45
+internet: false
+allow_domains: []
+sudo: true
+status: published
+module: 1
+lesson: 14
+tasks:
+  - id: 01-wrong-port
+    kind: hands-on
+    checklist:
+      - en: The line port in /etc/lab/webapp.conf says 8080
+        he: "השורה ‎port‎ ב-‎/etc/lab/webapp.conf‎ אומרת ‎8080‎"
+      - en: The webapp answers with HTTP 200 on port 8080
+        he: "ה-webapp עונה ‎HTTP 200‎ בפורט ‎8080‎"
+      - en: Nothing listens on port 8081 any more
+        he: "שום דבר כבר לא מאזין בפורט ‎8081‎"
+  - id: 02-broken-config
+    kind: hands-on
+    checklist:
+      - en: The file ~/app/settings.json is valid JSON
+        he: "הקובץ ‎~/app/settings.json‎ הוא JSON תקין"
+      - en: The four settings keep their values
+        he: "ארבע ההגדרות שומרות על הערכים שלהן"
+  - id: 03-big-log
+    kind: hands-on
+    checklist:
+      - en: debug-trace.log is still the same file as before (same inode)
+        he: "‎debug-trace.log‎ הוא עדיין אותו קובץ כמו קודם (אותו inode)"
+      - en: debug-trace.log is smaller than 100 KiB
+        he: "‎debug-trace.log‎ קטן מ-‎100 KiB‎"
+      - en: The writer still appends to debug-trace.log
+        he: "הכותב ממשיך להוסיף שורות ל-‎debug-trace.log‎"
+      - en: The other logs are untouched
+        he: "שאר הלוגים לא נגעו בהם"
+  - id: 04-no-permission
+    kind: hands-on
+    checklist:
+      - en: "~/tools/report.sh runs as student and prints report: 3 services ok"
+        he: "‎~/tools/report.sh‎ רץ כ-‎student‎ ומדפיס ‎report: 3 services ok‎"
+      - en: The group and others cannot write to report.sh
+        he: "לקבוצה ולאחרים אין הרשאת כתיבה ל-‎report.sh‎"
+      - en: The content of report.sh is unchanged
+        he: "התוכן של ‎report.sh‎ לא השתנה"
+  - id: 05-first-error
+    kind: hands-on
+    checklist:
+      - en: The file ~/cause.txt exists and is not empty
+        he: "הקובץ ‎~/cause.txt‎ קיים ואינו ריק"
+      - en: ~/cause.txt holds the code of the first ERROR line
+        he: "‎~/cause.txt‎ מכיל את הקוד של שורת ה-‎ERROR‎ הראשונה"
+  - id: 06-port-conflict
+    kind: hands-on
+    checklist:
+      - en: shop-api is configured for port 9000 and answers there
+        he: "‎shop-api‎ מוגדר לפורט ‎9000‎ ועונה בו"
+      - en: shop-metrics answers with HTTP 200 on port 9100
+        he: "‎shop-metrics‎ עונה ‎HTTP 200‎ בפורט ‎9100‎"
+      - en: The config of shop-metrics says port 9100
+        he: "הקונפיגורציה של ‎shop-metrics‎ אומרת פורט ‎9100‎"
+  - id: 07-final-check
+    kind: hands-on
+    checklist:
+      - en: The config of reports says port 8085
+        he: "הקונפיגורציה של ‎reports‎ אומרת פורט ‎8085‎"
+      - en: The student can read and enter /srv/reports
+        he: "ה-‎student‎ יכול לקרוא ולהיכנס אל ‎/srv/reports‎"
+      - en: /srv/reports is not writable by everybody
+        he: "‎/srv/reports‎ לא פתוח לכתיבה לכולם"
+      - en: reports answers with HTTP 200 on port 8085
+        he: "‎reports‎ עונה ‎HTTP 200‎ בפורט ‎8085‎"
