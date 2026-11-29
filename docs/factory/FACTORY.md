@@ -37,8 +37,7 @@ The factory turns the spec into a running lab platform at `labs.shashkist.com` w
 
 | Trigger | What happens |
 |---|---|
-| **Every hour** (cloud routine "learning-factory-manager") | one manager run; it resumes from `STATE.md` |
-| **Ilia says "continue the factory"** in a Claude Code session started with the pinned plugin (`claude --plugin-dir "$env:LOCALAPPDATA\learning-factory\factory-v0.2.0\plugin"`, with `$env:LOCALAPPDATA\learning-factory\bin` first on PATH) | the same run, locally, with SSH available |
+| **Ilia says "continue the factory"** in a Claude Code session started with the pinned plugin (in PowerShell: `$env:PATH = "$env:LOCALAPPDATA\learning-factory\bin;$env:PATH"; claude --plugin-dir "$env:LOCALAPPDATA\learning-factory\factory-v0.2.0\plugin"`; the `$env:` form is PowerShell only) | the same run, locally, with SSH available |
 | **CI red on `main`, a failed deploy, or a failed smoke test** | a workflow opens an issue `type:incident` with `priority:p0`; the next run takes it first |
 | **Nightly at 02:00 Israel time** | a smoke workflow starts and ends 30 lab sessions and checks that memory and disk returned to baseline (the cleanup guarantee) |
 
