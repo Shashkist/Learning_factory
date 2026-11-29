@@ -49,7 +49,7 @@ tasks:
   - en: The Fizz, Buzz and plain number lines are right
     he: שורות ה-‎Fizz‎, ה-‎Buzz‎ והמספרים הרגילים נכונות
   - en: The multiples of both 3 and 5 are FizzBuzz
-    he: המכפלות של ‎3‎ וגם של ‎5‎ הן ‎FizzBuzz‎
+    he: הכפולות של ‎3‎ וגם של ‎5‎ הן ‎FizzBuzz‎
 - id: 05-range-quiz
   kind: quiz
   question:

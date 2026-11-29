@@ -2,7 +2,8 @@
 # Task 06-countdown-trap: ~/countdown.py N prints N down to 1, one per line, then Liftoff!
 # The student's script runs only as student (never as root), through python3, on several values of N
 # (one is the example in the task text, the others are not), with no stdin and a 4 s limit per run. Its
-# output is cut at 64 KB inside the producing pipeline (head -c), so an endless or huge output cannot
+# output is cut at 64 KB inside the producing pipeline (head -c), and the reader is bounded too (a
+# background process holding the pipe cannot stall the check), so an endless or huge output cannot
 # grow anything. The first run that hangs ends the runs, and after 9 s no new run starts (the manager
 # stops a check at 20 s). Nothing is written in the student's home. The student side prints facts, root
 # decides (D52, D191).
@@ -15,11 +16,13 @@ dead=0
 t0=$(date +%s)
 run() {
   k=$1; shift
-  if [ "$dead" = 1 ]; then printf 'X %s 124 0 \n' "$k"; return; fi
+  if [ "$dead" = 1 ]; then printf 'X %s TO 0 \n' "$k"; return; fi
   if [ $(( $(date +%s) - t0 )) -ge 9 ]; then printf 'X %s T 0 \n' "$k"; return; fi
-  { timeout -k 1 4 python3 -B "$S" "$@" </dev/null 2>/dev/null; echo $? >"$d/rc"; } | head -c 65536 >"$d/o"
+  rm -f "$d/rc"
+  # the exit code is written by the inner sh, so a real timeout (no file) is told from sys.exit(124)
+  timeout -k 1 4 sh -c 'python3 -s -B "$@" </dev/null 2>/dev/null; echo $? >"$0"' "$d/rc" "$S" "$@" | timeout -k 1 5 stdbuf -o0 head -c 65536 >"$d/o"
   rc=$(cat "$d/rc" 2>/dev/null)
-  case $rc in 124|137) dead=1;; esac
+  [ -n "$rc" ] || { rc=TO; dead=1; }
   printf 'X %s %s %s %s\n' "$k" "$rc" "$(wc -c <"$d/o")" "$(head -c 1000 "$d/o" | tr '\n\000' '|?')"
 }
 if [ -f "$S" ]; then echo "S ok"; else echo "S missing"; fi
@@ -35,7 +38,7 @@ READER
 rc=0
 pass() { printf 'PASS %s\n' "$1"; }
 fail() { printf 'FAIL %s %s\n' "$1" "$2"; rc=1; }
-# x KEY: r = exit code (- when there is no fact, T when it was not run), sz = bytes printed, o = the lines, joined with |
+# x KEY: r = exit code (- when there is no fact, TO for a real timeout, T when it was not run), sz = bytes printed, o = the lines, joined with |
 x() {
   g=$(printf '%s\n' "$facts" | sed -n "s/^X $1 //p" | head -n 1)
   r=${g%% *}; g=${g#* }; sz=${g%% *}; o=${g#* }
@@ -70,7 +73,7 @@ else
   for i in 2 3 4; do fail $i "~/countdown.py cannot run yet; fix the first item"; done
   exit 1
 fi
-if printf '%s\n' "$facts" | grep -qE '^X [^ ]+ (124|137) '; then
+if printf '%s\n' "$facts" | grep -qE '^X [^ ]+ TO '; then
   fail 2 "~/countdown.py ran for more than 4 seconds; it should count down, print Liftoff! and stop, not loop forever or wait for input"
   fail 3 "~/countdown.py did not finish in time, so its last line cannot be checked"
   fail 4 "~/countdown.py did not finish in time, so it has no exit code"
@@ -86,8 +89,10 @@ for n in 10 3 1 7 25; do
   split; want $n
   [ "$nums" = "$e" ] && continue
   bad="python3 ~/countdown.py $n should print the numbers $n down to 1, it printed $(shown)"
-  if [ "$(shown)" = nothing ]; then
-    tip="it printed nothing, so it stopped with an error: run python3 ~/countdown.py $n yourself and read the error"
+  if [ "$(shown)" = nothing ] && [ "$r" = 0 ]; then
+    tip="it printed nothing: did you forget print(...)? run python3 ~/countdown.py $n yourself and look at what it shows"
+  elif [ "$(shown)" = nothing ]; then
+    tip="it printed nothing and stopped with an error: run python3 ~/countdown.py $n yourself and read the error"
   elif [ "$nums" = "${e%1|}" ]; then
     tip="the countdown stops at 2 and the 1 is missing: the stop value of range is not included, so the sequence ends one step before it"
   elif [ "$nums" = "${e}0|" ]; then
