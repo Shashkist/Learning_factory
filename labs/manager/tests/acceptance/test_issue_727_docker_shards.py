@@ -5,7 +5,8 @@ The shard count N is read once, from the denominator of `LF_DOCKER_SHARD: ${{ ma
 in the docker job of ci.yml, and must be exactly 8 (D217 step 3 ended the "4 or 8" transition).
 Every other case holds for that N as strictly as it did for 4: the matrix is exactly [1..N],
 the gate wants exactly N shard reports, and the packing rule (largest first onto the least
-loaded shard, ties to the lowest) is pinned for 2, 4 and 8 shards with expectations worked out by hand.
+loaded shard, ties to the lowest) is pinned for 2, 4 and 8 shards with expectations worked out by
+hand.
 
 Non-docker: parses ci.yml, runs pytest in a subprocess on small fake test
 trees, and runs the gate script on fabricated report trees. No Docker, no network, only fake data.
