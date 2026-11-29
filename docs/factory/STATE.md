@@ -3,6 +3,8 @@
 **This is the resume point.** Any session that runs the factory reads this first and rewrites it as it works. Keep it short: it is a dashboard, not a log (the log is git history and the issues).
 
 ## Now
+**Pass lf-w8m3 (laptop, from 17:26 UTC 2026-11-29) in flight.** Took over the stale lf-r4k8 claims **#687** (python-6, `C:\projects\lf-687`) and **#688** (python-7, `C:\projects\lf-688`): both branches rebased on f564083 (exams now 4f9d1b7 and e8d32fb, local only), implementers finishing the staged labs. Claimed **#690** (lab api-1, `C:\projects\lf-690`, `f/690-api-1-lab`): exam being written. Closing #685, #686, #689 waits on main CI + Deploy for 0ee4ecb.
+
 **Pass lf-j6c9 (laptop, 15:26-17:20 UTC 2026-11-29) stopped at 3 merges (#754, #756, #755).** Resume in this order:
 1. **Close #685, #686, #689** once main CI and Deploy on 0ee4ecb (the last of the three merges) are green, if this pass did not (see Recently done). #754 merged 7e55d7c (round 3 APPROVE at bddb63d, **D213**); #756 merged d137dc4 (round 2 APPROVE at 79828c4); #755 merged 0ee4ecb (round 2 APPROVE at 8df33f8).
 2. lf-r4k8's **#687** (python-6, `C:\projects\lf-687`, exam cbe8acb local only, lab staged and uncommitted) and **#688** (python-7, `C:\projects\lf-688`, exam 5c71740 local only, lab staged): claims are stale lf-r4k8's, take over with `--steal`. Then #690-#695 (p2), **#758** (p2, python-5 hidden-input checks per D191; exam change first), **#757** and **#759** (p3 review nits).
