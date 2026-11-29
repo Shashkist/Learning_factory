@@ -2117,3 +2117,11 @@ in force · factory · 2026-11-29 · revertible
 **Why.** The hold is about a name the gate can't expand, not about a failing or missing check; both gates together cover every check.
 **Alternatives.** Rename the matrix legs to literal job names (four copies of the job), or wait for factory#139.
 **Revert.** Remove this entry once factory#139 ships and the pinned tool includes it.
+
+## D211 · #681: the content validator takes D191's lesson ranges; the #5 exam's range cases move with them
+in force · factory · 2026-11-29 · revertible
+
+**Context.** D191 replaced D16's module ranges with the v2 lesson plan (M0 1-4, M1 5-14, M2 15-24, M3 25-33, M4 34-43, M5 44-55, M6 56-63), but `MODULE_LESSONS` in `labs/manager/app/content.py` still holds D16's (M1 5-12, M2 13-22, M3 23-38, M4 39-48, M5 49-56, M6 57-63), and the #5 exam (`test_issue_5_content_loader.py`) pins them. The #681 lab is module 1, lesson 14 (D191), so the loader rejects it. Every published lab (lessons 1, 5, 6, 7, 8, 15) is inside both tables.
+**Decision.** One exam-only commit amends the #5 exam's range cases (`test_lesson_inside_module_range_is_valid`, `test_lesson_outside_module_range_is_reported` and the docstring table) to D191's boundaries, each module keeping a valid first and last lesson and an outside case on each side, so the exam stays as strict as before with the new numbers. Then the code commit changes `MODULE_LESSONS` to D191's table. The #681 branch is re-sequenced to `f/681-troubleshooting-lab-2`: exam 5cba327, the #5 amendment, the validator change, then the unchanged lab 106ebfa. The changed cases are the boundary pairs of those two parametrized tests only (loosened in the D16 sense, required by D191).
+**Alternatives.** File the lab under lesson 12 (contradicts the course plan); keep D16 and amend D191 (the course plan is the owner's).
+**Revert.** Revert the validator and exam commits (labs above lesson 12 in module 1 are then rejected again).
