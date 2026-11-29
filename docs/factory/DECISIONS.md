@@ -2189,3 +2189,12 @@ in force · factory · 2026-11-29 · revertible
 **Revert.** Step (3) ends the transition; to go back to 4 shards, revert (2) and pin N = 4.
 
 **D215 amendment 1 (2026-11-29, pass lf-k4t9, #770 review round 2).** The exam fix ab7bf45 switches three alternatives to `list(os.scandir(...))`, not one: organize (:1464), rename (:1541) and cleanup (:1823). All three change the folder they iterate, so the same gVisor reasoning applies; each is still a correct script that must pass, and no near-miss or check case changed. Round 2 (the last) was CHANGES at c7368c2 (a `fx["dry"]` key collision that crashes task 06 when a script hangs, the dry run told apart by its folder name, item 4 of tasks 04/05 too loose): the manager has ONE implementer commit fix those three, and a fresh reviewer verifies it before the merge (as D212, D213).
+
+## D218 · #687: the python-6 exam runs the "forgot to print" case only for printing scripts; re-sequence to `f/687-python-6-lab-3`
+in force · factory · 2026-11-29 · revertible
+
+**Context.** PR #770's CI on fix commit 1416bfc was green except docker shard 4: `486 passed, 3 skipped` and the junit gate refuses any skipped docker case (#243, strict). The three skips are the exam's own `test_a_script_that_forgets_to_print_is_told_so_where_output_is_expected`, parametrized over every script task and calling `pytest.skip` for the three whose result is a changed folder (only `disk_report.py` and `log_summary.py` print). No code can make that case pass; earlier runs crashed before the gate read the report.
+**Decision.** The exam-writer parametrizes that case over `PRINTING` only, in ONE exam-only commit; nothing else in the exam changes and no case gets weaker (the removed parameters asserted nothing). Exam integrity refuses an exam change after code on the same branch, so the PR is re-sequenced as D215: `f/687-python-6-lab-3` = 45a0fb9, ab7bf45, the new exam commit, then c7368c2 and 1416bfc cherry-picked unchanged. New PR `Closes #687`, #770 closed in its favour. Its code is the code the fresh reviewer verifies at 1416bfc; a fresh reviewer confirms the re-sequenced head before the merge (as D212).
+**Why.** The only way to a green docker gate without loosening #243 or changing the lab.
+**Alternatives.** Allow skips in the junit gate (weakens #243 for every exam); give the folder scripts a fake printed output (changes the lab contract).
+**Revert.** Restore the full parametrization with the skip and allow skips in `scripts/ci/junit_gate.py`.
