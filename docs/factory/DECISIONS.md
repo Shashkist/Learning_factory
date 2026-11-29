@@ -2139,3 +2139,13 @@ Decides: #749 round 3
 **Why.** Same shape as D203: a small, mechanical fix of a CI failure after the last APPROVE; another implementer round would add nothing the fresh reviewer and the gVisor shard did not check.
 **Alternatives.** A new PR with the fix as round 1 (re-reviews unchanged code); revert 4f4f925's reader change (loses round 1's root-decides fixes).
 **Revert.** Revert dda4fbd (returns to 4f4f925 with the gVisor red).
+
+## D213 · #754: round 3 decides the python-4 PR; the manager has round 2's two should-fixes made in one commit and a fresh reviewer verifies it
+in force · factory · 2026-11-29 · revertible
+Decides: #754 round 3
+
+**Context.** Review round 2 (the last, limit 2) of #754 was CHANGES at c68ade2 with two should-fixes: five hints still pass `MAX_HINT = 300` and get cut, and a FIFO at `~/o`, `~/e` or `~/rc` in the scratch HOME hangs the check (the shell's own redirect sits outside `timeout`). Every round-1 must-fix was verified fixed; nothing else is open.
+**Decision.** One implementer commit on c68ade2 fixes both should-fixes and nit 6 (stale comments): every hint is cut to fit 300 characters, measured with real and fake facts; the scratch files are removed before each run and read only through a timed command. A fresh reviewer verifies that commit as round 3; on APPROVE and green CI the PR merges. Nits 3-5, and the same FIFO reader in the merged python-1 to python-3 labs, go to **#757** (p3).
+**Why.** Same shape as D203 and D212: small, mechanical fixes of measured findings; a new PR would re-review unchanged code.
+**Alternatives.** Merge at c68ade2 and move both should-fixes to #757 (ships cut hints the reviewer measured); a new PR from round 1.
+**Revert.** Revert the fix commit (returns to c68ade2).
