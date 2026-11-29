@@ -1,0 +1,90 @@
+id: git-1
+title:
+  en: "Git 1: commits, history and branches"
+  he: "Git 1: commits, היסטוריה ו-branches"
+description:
+  en: Work with a local Git repository. Create one, set your identity and make a first commit, meet the classic trap of a file that is already staged when you add it to .gitignore, find the commit that added a file, read git diff, and create and merge a branch.
+  he: עובדים עם repository מקומי של Git. יוצרים אחד, מגדירים זהות ועושים commit ראשון, פוגשים את המלכודת הקלאסית של קובץ שכבר ב-staging כשמוסיפים אותו ל-‎.gitignore‎, מוצאים את ה-commit שהוסיף קובץ, קוראים את ‎git diff‎, ויוצרים ומאחדים branch.
+image: term
+time_limit_min: 45
+internet: false
+allow_domains: []
+sudo: false
+status: published
+module: 4
+lesson: 34
+tasks:
+  - id: 01-init-commit
+    kind: hands-on
+    checklist:
+      - en: The folder ~/project is a Git repository
+        he: "התיקייה ‎~/project‎ היא repository של Git"
+      - en: "The repository's own config has user.name set to Lab Student"
+        he: "ב-config של ה-repository עצמו, ‎user.name‎ הוא ‎Lab Student‎"
+      - en: "The repository's own config has user.email set to student@example.com"
+        he: "ב-config של ה-repository עצמו, ‎user.email‎ הוא ‎student@example.com‎"
+      - en: A commit with the message Add README is in the history
+        he: "יש בהיסטוריה commit עם ההודעה ‎Add README‎"
+      - en: That commit contains README.md
+        he: "ה-commit הזה מכיל את ‎README.md‎"
+      - en: "The author of that commit is Lab Student <student@example.com>"
+        he: "ה-author של ה-commit הזה הוא ‎Lab Student <student@example.com>‎"
+  - id: 02-gitignore-trap
+    kind: hands-on
+    checklist:
+      - en: The .gitignore in ~/project makes Git ignore app.log
+        he: "‎.gitignore‎ ב-‎~/project‎ גורם ל-Git להתעלם מ-‎app.log‎"
+      - en: The rule covers every .log file and does not ignore README.md
+        he: "הכלל מכסה כל קובץ ‎.log‎ ואינו מתעלם מ-‎README.md‎"
+      - en: "app.log is no longer tracked: it is not in the index and not in the last commit"
+        he: "‎app.log‎ כבר לא במעקב: הוא לא ב-index ולא ב-commit האחרון"
+      - en: app.log still exists in ~/project with its content
+        he: "‎app.log‎ עדיין קיים ב-‎~/project‎ עם התוכן שלו"
+      - en: The last commit has the message Ignore log files
+        he: "ל-commit האחרון יש את ההודעה ‎Ignore log files‎"
+      - en: The last commit contains .gitignore
+        he: "ה-commit האחרון מכיל את ‎.gitignore‎"
+  - id: 03-find-commit
+    kind: hands-on
+    checklist:
+      - en: "The file ~/config-commit.txt holds one hash: 7 to 40 lowercase hex characters, and nothing else"
+        he: "הקובץ ‎~/config-commit.txt‎ מכיל hash אחד: ‎7‎ עד ‎40‎ תווי hex קטנים, ושום דבר אחר"
+      - en: The hash belongs to a commit in ~/project
+        he: "ה-hash שייך ל-commit ב-‎~/project‎"
+      - en: That commit is the one that added config.yml
+        he: "ה-commit הזה הוא זה שהוסיף את ‎config.yml‎"
+  - id: 04-diff-line
+    kind: hands-on
+    checklist:
+      - en: The file ~/changed-line.txt exists
+        he: "הקובץ ‎~/changed-line.txt‎ קיים"
+      - en: It holds the new line of the change, exactly, and nothing else
+        he: "הוא מכיל את השורה החדשה של השינוי, בדיוק, ושום דבר אחר"
+      - en: "settings.conf still has the change: it was not committed and not reverted"
+        he: "‎settings.conf‎ עדיין מכיל את השינוי: הוא לא נעשה לו commit ולא בוטל"
+  - id: 05-branch-merge
+    kind: hands-on
+    checklist:
+      - en: The branch feature exists
+        he: "ה-branch ‎feature‎ קיים"
+      - en: A commit with the message Add login that adds login.py is on feature
+        he: "על ‎feature‎ יש commit עם ההודעה ‎Add login‎ שמוסיף את ‎login.py‎"
+      - en: That commit is also on main, so feature was merged into main
+        he: "ה-commit הזה נמצא גם ב-‎main‎, כלומר ‎feature‎ אוחד לתוך ‎main‎"
+      - en: main has login.py and still has the two first commits
+        he: "ב-‎main‎ יש ‎login.py‎ ועדיין יש את שני ה-commits הראשונים"
+  - id: 06-head-quiz
+    kind: quiz
+    question:
+      en: "In Git, what is HEAD?"
+      he: "ב-Git, מהו ‎HEAD‎?"
+    options:
+      - en: "HEAD is the first commit ever made in the repository"
+        he: "‎HEAD‎ הוא ה-commit הראשון שנעשה אי פעם ב-repository"
+      - en: "HEAD is the copy of the repository on the remote server"
+        he: "‎HEAD‎ הוא העותק של ה-repository בשרת המרוחק"
+      - en: "HEAD is a pointer to the current commit, the one you are standing on, usually through the current branch"
+        he: "‎HEAD‎ הוא מצביע (pointer) על ה-commit הנוכחי, זה שאתם עומדים עליו, בדרך כלל דרך ה-branch הנוכחי"
+      - en: "HEAD is the newest file you changed in the working folder"
+        he: "‎HEAD‎ הוא הקובץ החדש ביותר ששיניתם בתיקיית העבודה"
+    correct: 2
