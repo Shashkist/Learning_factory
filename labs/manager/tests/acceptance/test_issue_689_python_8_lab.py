@@ -537,8 +537,8 @@ def _write_code(files: dict[str, str]) -> str:
     code = ""
     for rel, body in files.items():
         assert "EOS_689" not in body
-        folder = rel.rsplit("/", 1)[0]
-        code += f"mkdir -p ~/{folder} && cat > ~/{rel} <<'EOS_689'\n{body}\nEOS_689\n"
+        mkdir = f"mkdir -p ~/{rel.rsplit('/', 1)[0]} && " if "/" in rel else ""
+        code += f"{mkdir}cat > ~/{rel} <<'EOS_689'\n{body}\nEOS_689\n"
     return code
 
 
