@@ -1,0 +1,91 @@
+id: net-diag
+title:
+  en: "Network diagnostics: ss, ports, processes and logs"
+  he: "אבחון רשת: ‎ss‎, פורטים, תהליכים ולוגים"
+description:
+  en: Find which process listens on which port with ss, check a port with nc, read a service log to find out why a service refuses connections, fix it and prove it with curl, and answer short questions about loopback, ping and traceroute.
+  he: מוצאים עם ‎ss‎ איזה תהליך מאזין באיזה פורט, בודקים פורט עם ‎nc‎, קוראים לוג של שירות כדי להבין למה הוא מסרב לחיבורים, מתקנים ומוכיחים עם ‎curl‎, ועונים על שאלות קצרות על loopback, ‎ping‎ ו-‎traceroute‎.
+image: term
+time_limit_min: 45
+internet: false
+allow_domains: []
+sudo: true
+status: published
+module: 1
+lesson: 9
+tasks:
+  - id: 01-inventory-port
+    kind: hands-on
+    checklist:
+      - en: The file ~/port.txt exists and is not empty
+        he: "הקובץ ‎~/port.txt‎ קיים ואינו ריק"
+      - en: It holds one number, the port, and nothing else
+        he: "יש בו מספר אחד, הפורט, ותו לא"
+      - en: The number is the port that the inventory service listens on now
+        he: "המספר הוא הפורט שבו שירות ‎inventory‎ מאזין עכשיו"
+  - id: 02-port-9090-pid
+    kind: hands-on
+    checklist:
+      - en: The file ~/pid.txt exists and is not empty
+        he: "הקובץ ‎~/pid.txt‎ קיים ואינו ריק"
+      - en: It holds one number, the PID, and nothing else
+        he: "יש בו מספר אחד, ה-PID, ותו לא"
+      - en: The number is the PID of the process that listens on port 9090 now
+        he: "המספר הוא ה-PID של התהליך שמאזין עכשיו בפורט ‎9090‎"
+  - id: 03-nc-8081
+    kind: hands-on
+    checklist:
+      - en: The file ~/nc-8081.txt exists and is not empty
+        he: "הקובץ ‎~/nc-8081.txt‎ קיים ואינו ריק"
+      - en: It holds one word, open or closed, in lowercase
+        he: "יש בו מילה אחת, ‎open‎ או ‎closed‎, באותיות קטנות"
+      - en: The word tells the truth about port 8081 right now
+        he: "המילה אומרת את האמת על פורט ‎8081‎ ברגע הזה"
+  - id: 04-quiz-loopback
+    kind: quiz
+    question:
+      en: "A service listens on 127.0.0.1:8000, as ss -ltn shows. A request from another machine to port 8000 fails. Why?"
+      he: "שירות מאזין על ‎127.0.0.1:8000‎, כמו ש-‎ss -ltn‎ מציג. בקשה ממכונה אחרת לפורט ‎8000‎ נכשלת. למה?"
+    options:
+      - en: "A firewall on the server blocks port 8000 for every request that comes in from outside"
+        he: "חומת אש (firewall) חוסמת את פורט ‎8000‎ לכל בקשה שנכנסת"
+      - en: "Port 8000 is closed, so nothing listens on it and every connection is refused"
+        he: "פורט ‎8000‎ סגור, ולכן שום דבר לא מאזין בו"
+      - en: "It listens on 127.0.0.1, the loopback address, so only this machine reaches it; it has to bind 0.0.0.0"
+        he: "הוא מאזין על ‎127.0.0.1‎, כתובת ה-loopback, ולכן רק המכונה הזאת מגיעה אליו; הוא צריך להאזין על ‎0.0.0.0‎"
+      - en: "The service crashed a while ago, and ss shows a stale line of the dead process"
+        he: "השירות קרס, ו-‎ss‎ מציג שורה ישנה של התהליך שמת"
+    correct: 2
+  - id: 05-orders-log
+    kind: hands-on
+    checklist:
+      - en: The file ~/blocker.txt exists and is not empty
+        he: "הקובץ ‎~/blocker.txt‎ קיים ואינו ריק"
+      - en: It holds one word, the process name, and nothing else
+        he: "יש בו מילה אחת, שם התהליך, ותו לא"
+      - en: The name is the name of the process that holds port 5050 now
+        he: "השם הוא שם התהליך שמחזיק עכשיו בפורט ‎5050‎"
+  - id: 06-orders-fix
+    kind: hands-on
+    checklist:
+      - en: The process that blocked port 5050 is stopped
+        he: "התהליך שחסם את פורט ‎5050‎ נעצר"
+      - en: The orders service itself answers on port 5050
+        he: "שירות ‎orders‎ עצמו עונה בפורט ‎5050‎"
+      - en: ~/orders-reply.txt holds exactly the page that orders serves now
+        he: "‎~/orders-reply.txt‎ מכיל בדיוק את הדף ש-‎orders‎ מגיש עכשיו"
+  - id: 07-quiz-ping
+    kind: quiz
+    question:
+      en: What do ping and traceroute show, and why do both fail in this lab?
+      he: "מה ‎ping‎ ו-‎traceroute‎ מציגים, ולמה שניהם נכשלים במעבדה הזאת?"
+    options:
+      - en: "ping lists the routers on the path, hop by hop; traceroute shows the echo replies and the round-trip time; both fail because the lab is offline"
+        he: "‎ping‎ מציג את הנתבים בדרך, צעד אחר צעד; ‎traceroute‎ מציג תשובות echo ואת זמן ההלוך-ושוב; שניהם נכשלים כי המעבדה לא מחוברת לאינטרנט"
+      - en: "ping shows the echo replies and the round-trip time of a host; traceroute lists the routers on the path, hop by hop; both fail because the lab is offline"
+        he: "‎ping‎ מציג תשובות echo ואת זמן ההלוך-ושוב של מארח; ‎traceroute‎ מציג את הנתבים בדרך, צעד אחר צעד; שניהם נכשלים כי המעבדה לא מחוברת לאינטרנט"
+      - en: "ping and traceroute both show the DNS server of the machine; they fail because a firewall blocks port 53"
+        he: "‎ping‎ ו-‎traceroute‎ מציגים את שרת ה-DNS של המכונה; שניהם נכשלים כי חומת אש חוסמת את פורט ‎53‎"
+      - en: "ping shows the echo replies and the round-trip time of a host; traceroute lists the routers on the path, hop by hop; both fail because the web service on the machine is not running"
+        he: "‎ping‎ מציג תשובות echo ואת זמן ההלוך-ושוב של מארח; ‎traceroute‎ מציג את הנתבים בדרך, צעד אחר צעד; שניהם נכשלים כי שירות ה-web במכונה לא רץ"
+    correct: 1
