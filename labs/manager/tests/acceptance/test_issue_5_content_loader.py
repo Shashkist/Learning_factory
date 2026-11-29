@@ -41,8 +41,9 @@ lab.yaml schema (spec section 7 plus the course fields from the issue comment)
     status: draft | published
     module: int 0..6             required
     lesson: int 1..63            required, inside its module's range:
-                                 M0 1-4, M1 5-12, M2 13-22, M3 23-38,
-                                 M4 39-48, M5 49-56, M6 57-63.
+                                 M0 1-4, M1 5-14, M2 15-24, M3 25-33,
+                                 M4 34-43, M5 44-55, M6 56-63
+                                 (D191 table; D211 moved this exam to it).
                                  Not unique: several labs may share a lesson.
     tasks:                       ordered list, order is the task order
       - id: 01-intro             unique within the lab
@@ -352,8 +353,8 @@ def test_duplicate_task_ids_are_reported(root):
 
 @pytest.mark.parametrize(
     "module,lesson",
-    [(0, 4), (1, 5), (1, 12), (2, 13), (2, 22), (3, 23), (3, 38),
-     (4, 39), (4, 48), (5, 49), (5, 56), (6, 57), (6, 63)],
+    [(0, 1), (0, 4), (1, 5), (1, 14), (2, 15), (2, 24), (3, 25), (3, 33),
+     (4, 34), (4, 43), (5, 44), (5, 55), (6, 56), (6, 63)],
 )
 def test_lesson_inside_module_range_is_valid(root, module, lesson):
     make_lab(root, "c/ok", module=module, lesson=lesson)
@@ -364,8 +365,8 @@ def test_lesson_inside_module_range_is_valid(root, module, lesson):
 
 @pytest.mark.parametrize(
     "module,lesson",
-    [(0, 5), (1, 4), (1, 13), (2, 12), (2, 23), (3, 39), (4, 49),
-     (5, 57), (6, 56), (6, 64), (0, 0), (7, 1), (-1, 1)],
+    [(0, 5), (1, 4), (1, 15), (2, 14), (2, 25), (3, 24), (3, 34), (4, 33),
+     (4, 44), (5, 43), (5, 56), (6, 55), (6, 64), (0, 0), (7, 1), (-1, 1)],
 )
 def test_lesson_outside_module_range_is_reported(root, module, lesson):
     make_lab(root, "c/bad", module=module, lesson=lesson)
