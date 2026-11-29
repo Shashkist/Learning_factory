@@ -1367,10 +1367,8 @@ def test_a_plain_reference_implementation_passes(machine, task_id, script):
 
 
 @pytest.mark.docker
-@pytest.mark.parametrize(("task_id", "script"), sorted(SCRIPT_TASKS.items()))
+@pytest.mark.parametrize(("task_id", "script"), sorted((t, s) for t, s in SCRIPT_TASKS.items() if s in PRINTING))
 def test_a_script_that_forgets_to_print_is_told_so_where_output_is_expected(machine, task_id, script):
-    if script not in PRINTING:
-        pytest.skip("this script's result is a changed folder, not printed text")
     _setup(machine, task_id)
     _student(machine, _write_script(script, "import sys"))
     res, parsed = _assert_failing_with_hints(machine, task_id, "for a script that prints nothing")
