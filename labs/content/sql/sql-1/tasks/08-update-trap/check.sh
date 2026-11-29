@@ -20,7 +20,12 @@ have=0
 if [ -f "$db" ] && [ ! -h "$db" ]; then
   sz=$(stat -c %s "$db" 2>/dev/null)
   case $sz in ''|*[!0-9]*) sz=99999999 ;; esac
-  if [ "$sz" -le 1048576 ] && timeout 5 head -c 1048576 "$db" >"$w/s.db" 2>/dev/null; then have=1; fi
+  if [ "$sz" -le 1048576 ] && timeout 5 head -c 1048576 "$db" >"$w/s.db" 2>/dev/null; then
+    have=1
+    for x in -wal -shm; do
+      if [ -f "$db$x" ] && [ ! -h "$db$x" ]; then timeout 5 head -c 1048576 "$db$x" >"$w/s.db$x" 2>/dev/null || true; fi
+    done
+  fi
 fi
 rc=0
 pass() { printf 'PASS %s\n' "$1"; }
@@ -42,7 +47,7 @@ m=$(q "SELECT COUNT(*) FROM products WHERE id = 7 AND name = 'mug' AND typeof(pr
 if [ "$m" = 1 ]; then
   pass 1
 else
-  fail 1 "the price of mug is not 30 yet; change it with UPDATE products SET price = 30 ... and make sure it is the number 30"
+  fail 1 "the price of mug is not 30 yet; change it with UPDATE products SET price = 30 ... and make sure it is the number 30 (python: call commit() after the UPDATE)"
 fi
 if same "SELECT id, name, price FROM products WHERE name <> 'mug' ORDER BY id;"; then
   pass 2

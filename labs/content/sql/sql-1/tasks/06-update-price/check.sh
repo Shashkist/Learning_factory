@@ -20,7 +20,12 @@ have=0
 if [ -f "$db" ] && [ ! -h "$db" ]; then
   sz=$(stat -c %s "$db" 2>/dev/null)
   case $sz in ''|*[!0-9]*) sz=99999999 ;; esac
-  if [ "$sz" -le 1048576 ] && timeout 5 head -c 1048576 "$db" >"$w/s.db" 2>/dev/null; then have=1; fi
+  if [ "$sz" -le 1048576 ] && timeout 5 head -c 1048576 "$db" >"$w/s.db" 2>/dev/null; then
+    have=1
+    for x in -wal -shm; do
+      if [ -f "$db$x" ] && [ ! -h "$db$x" ]; then timeout 5 head -c 1048576 "$db$x" >"$w/s.db$x" 2>/dev/null || true; fi
+    done
+  fi
 fi
 rc=0
 pass() { printf 'PASS %s\n' "$1"; }
@@ -35,7 +40,7 @@ DQ="SELECT 'c', id, name, city FROM customers ORDER BY id; SELECT 'p', id, name,
 NODB="~/shop.db is missing or is not a normal database file (not a link, not a folder, not a huge file); restart the task to get it back"
 DATAMSG="the data of shop.db changed: customers, products and orders must stay as they were, so do not delete or edit rows to fit an answer; restart the task to get the data back"
 if [ "$have" != 1 ]; then
-  fail 1 "$NODB"; fail 2 "$NODB"
+  fail 1 "$NODB"; fail 2 "$NODB"; fail 3 "$NODB"
   exit 1
 fi
 s=$(q "SELECT COUNT(*) FROM products WHERE id = 3 AND name = 'stapler' AND typeof(price) IN ('real', 'integer') AND price = 21.0;")
@@ -43,12 +48,20 @@ if [ "$s" = 1 ]; then
   pass 1
 else
   cur=$(q "SELECT price FROM products WHERE name = 'stapler';" | tr -cd '0-9.e+-' | head -c 12)
-  if [ -n "$cur" ]; then
-    fail 1 "the price of stapler is $cur, not 21; change it with UPDATE products SET price = 21 ... and choose the row by the name of the product"
+  other=$(q "SELECT COUNT(*) FROM products WHERE name = 'stapler' AND id <> 3;" | tr -cd '0-9' | head -c 6)
+  if [ -n "$other" ] && [ "$other" != 0 ]; then
+    fail 1 "the stapler row must stay the row with id 3: change it with UPDATE, do not delete it and insert it again (restart the task to get the row back)"
+  elif [ -n "$cur" ]; then
+    fail 1 "the price of stapler is $cur, not 21; change it with UPDATE products SET price = 21 ... and choose the row by the name of the product (python: call commit() after the UPDATE)"
   else
     fail 1 "the product stapler is gone or its price is not a number; the price must be the number 21 (restart the task if you deleted the row)"
   fi
 fi
 c=$(q "SELECT COUNT(*) FROM products;" | tr -cd '0-9' | head -c 6)
 if [ "$c" = 10 ]; then pass 2; else fail 2 "the products table must still have its 10 rows; UPDATE changes rows, it does not delete or add them (restart the task if rows are gone)"; fi
+if same "SELECT id, name, price FROM products WHERE id <> 3 ORDER BY id; SELECT id, name, city FROM customers ORDER BY id; SELECT id, customer_id, product_id, quantity FROM orders ORDER BY id;"; then
+  pass 3
+else
+  fail 3 "something else changed: only the price of the stapler may change, the other products, the customers and the orders must stay as they were (restart the task to get the data back)"
+fi
 exit $rc

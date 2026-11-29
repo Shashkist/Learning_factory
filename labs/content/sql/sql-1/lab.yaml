@@ -72,6 +72,8 @@ tasks:
     he: 'המחיר של ‎stapler‎ הוא ‎21‎'
   - en: 'The products table still has its 10 rows'
     he: 'בטבלה ‎products‎ עדיין יש 10 שורות'
+  - en: 'Nothing else changed: the other products, the customers and the orders are as they were'
+    he: 'שום דבר אחר לא השתנה: שאר המוצרים, הלקוחות וההזמנות כמו שהיו'
 - id: 07-quiz-where-having
   kind: quiz
   question:

@@ -20,7 +20,12 @@ have=0
 if [ -f "$db" ] && [ ! -h "$db" ]; then
   sz=$(stat -c %s "$db" 2>/dev/null)
   case $sz in ''|*[!0-9]*) sz=99999999 ;; esac
-  if [ "$sz" -le 1048576 ] && timeout 5 head -c 1048576 "$db" >"$w/s.db" 2>/dev/null; then have=1; fi
+  if [ "$sz" -le 1048576 ] && timeout 5 head -c 1048576 "$db" >"$w/s.db" 2>/dev/null; then
+    have=1
+    for x in -wal -shm; do
+      if [ -f "$db$x" ] && [ ! -h "$db$x" ]; then timeout 5 head -c 1048576 "$db$x" >"$w/s.db$x" 2>/dev/null || true; fi
+    done
+  fi
 fi
 rc=0
 pass() { printf 'PASS %s\n' "$1"; }

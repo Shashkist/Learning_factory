@@ -20,7 +20,12 @@ have=0
 if [ -f "$db" ] && [ ! -h "$db" ]; then
   sz=$(stat -c %s "$db" 2>/dev/null)
   case $sz in ''|*[!0-9]*) sz=99999999 ;; esac
-  if [ "$sz" -le 1048576 ] && timeout 5 head -c 1048576 "$db" >"$w/s.db" 2>/dev/null; then have=1; fi
+  if [ "$sz" -le 1048576 ] && timeout 5 head -c 1048576 "$db" >"$w/s.db" 2>/dev/null; then
+    have=1
+    for x in -wal -shm; do
+      if [ -f "$db$x" ] && [ ! -h "$db$x" ]; then timeout 5 head -c 1048576 "$db$x" >"$w/s.db$x" 2>/dev/null || true; fi
+    done
+  fi
 fi
 rc=0
 pass() { printf 'PASS %s\n' "$1"; }
@@ -40,10 +45,11 @@ if [ -f "$f" ] && [ ! -h "$f" ]; then fok=1; fi
 if [ "$fok" = 1 ]; then pass 1; else fail 1 "the file ~/out2.txt does not exist (or is not a normal file); write the result of your query into it, for example with > ~/out2.txt"; fi
 
 parse() {
-  timeout 5 head -c 20000 "$1" 2>/dev/null | head -n 100 | tr -d '\r' | sed 's/\\t/ /g' | awk '
+  timeout 5 head -c 20000 "$1" 2>/dev/null | head -n 100 | tr -d '\r' | LC_ALL=C sed 's/\\t/ /g; s/\xe2[\x94\x95][\x80-\xbf]/|/g' | awk '
 BEGIN { n = split("Haifa Eilat Jerusalem Netanya Ashdod", a, " "); for (i = 1; i <= n; i++) known[a[i]] = 1 }
 {
-  gsub(/"/, "")
+  gsub(/"/, ""); gsub(/[\047()]/, ""); gsub(/\[|\]/, "")
+  if ($0 ~ /^[-+|=: \t]*$/ && $0 !~ /^[ \t]*$/) next
   m = split($0, t, /[|,;\t ]+/)
   cc = 0; nn = 0; city = ""; num = ""
   for (i = 1; i <= m; i++) {

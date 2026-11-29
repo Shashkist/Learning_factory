@@ -13,7 +13,9 @@ SQL_EOF
 su student -s /bin/sh -c '
 set -e
 cd /home/student
-if [ -d shop.db ] && [ ! -h shop.db ]; then chmod -R u+rwX shop.db 2>/dev/null || true; fi
+for p in shop.db shop.db-journal shop.db-wal shop.db-shm count.txt out1.txt out2.txt; do
+  if [ -d "$p" ] && [ ! -h "$p" ]; then chmod -R u+rwX "$p" 2>/dev/null || true; fi
+done
 rm -rf shop.db shop.db-journal shop.db-wal shop.db-shm count.txt out1.txt out2.txt
 printf "%s\n" "$1" | timeout 20 sqlite3 shop.db
 ' sh "$sql" </dev/null

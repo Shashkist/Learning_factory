@@ -20,7 +20,12 @@ have=0
 if [ -f "$db" ] && [ ! -h "$db" ]; then
   sz=$(stat -c %s "$db" 2>/dev/null)
   case $sz in ''|*[!0-9]*) sz=99999999 ;; esac
-  if [ "$sz" -le 1048576 ] && timeout 5 head -c 1048576 "$db" >"$w/s.db" 2>/dev/null; then have=1; fi
+  if [ "$sz" -le 1048576 ] && timeout 5 head -c 1048576 "$db" >"$w/s.db" 2>/dev/null; then
+    have=1
+    for x in -wal -shm; do
+      if [ -f "$db$x" ] && [ ! -h "$db$x" ]; then timeout 5 head -c 1048576 "$db$x" >"$w/s.db$x" 2>/dev/null || true; fi
+    done
+  fi
 fi
 rc=0
 pass() { printf 'PASS %s\n' "$1"; }
@@ -40,10 +45,11 @@ if [ -f "$f" ] && [ ! -h "$f" ]; then fok=1; fi
 if [ "$fok" = 1 ]; then pass 1; else fail 1 "the file ~/out1.txt does not exist (or is not a normal file); write the result of your query into it, for example with > ~/out1.txt"; fi
 
 parse() {
-  timeout 5 head -c 20000 "$1" 2>/dev/null | head -n 100 | tr -d '\r' | sed 's/\\t/ /g' | awk '
+  timeout 5 head -c 20000 "$1" 2>/dev/null | head -n 100 | tr -d '\r' | LC_ALL=C sed 's/\\t/ /g; s/\xe2[\x94\x95][\x80-\xbf]/|/g' | awk '
 BEGIN { n = split("pen notebook stapler ruler backpack lamp mug headset calculator scissors", a, " "); for (i = 1; i <= n; i++) known[a[i]] = 1 }
 {
-  gsub(/"/, "")
+  gsub(/"/, ""); gsub(/[\047()]/, ""); gsub(/\[|\]/, "")
+  if ($0 ~ /^[-+|=: \t]*$/ && $0 !~ /^[ \t]*$/) next
   m = split($0, t, /[|,;\t ]+/)
   cnt = 0; hit = ""
   for (i = 1; i <= m; i++) if (t[i] in known) { cnt++; hit = t[i] }
@@ -71,12 +77,12 @@ else
   elif [ "$got" = "$CHEAP" ]; then
     pass 2; ok2=1
   else
-    miss=; extra=
-    for n in $CHEAP; do case " $got " in *" $n "*) ;; *) miss="$miss $n" ;; esac; done
-    for n in $got; do case " $CHEAP " in *" $n "*) ;; *) extra="$extra $n" ;; esac; done
+    miss=0; extra=0
+    for n in $CHEAP; do case " $got " in *" $n "*) ;; *) miss=$((miss + 1)) ;; esac; done
+    for n in $got; do case " $CHEAP " in *" $n "*) ;; *) extra=$((extra + 1)) ;; esac; done
     msg="the file must list exactly the 7 products that cost LESS than 50, each once"
-    [ -n "$miss" ] && msg="$msg; missing:$miss"
-    [ -n "$extra" ] && msg="$msg; should not be there:$extra (a price of exactly 50 is not less than 50)"
+    [ "$miss" != 0 ] && msg="$msg; $miss missing"
+    [ "$extra" != 0 ] && msg="$msg; $extra should not be there (a price of exactly 50 is not less than 50)"
     fail 2 "$msg"
   fi
   if [ "$ok2" != 1 ]; then
