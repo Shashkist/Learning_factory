@@ -2169,3 +2169,12 @@ in force · factory · 2026-11-29 · revertible
 **Why.** Same shape as D196 and the #689 re-sequence: an exam mistake is fixed in an exam-only commit before code.
 **Alternatives.** Make the check tolerate lazy iteration (impossible: the resulting tree is wrong); drop the alternative (loosens nothing but removes a case for no reason).
 **Revert.** Restore the lazy-scandir alternative (CI under gVisor then fails it).
+
+## D216 · A factory-gate hold read from a superseded run on the same head does not block a merge
+in force · factory · 2026-11-29 · revertible
+
+**Context.** #763 (head d5df686) was closed and reopened so CI ran on the new `ci.yml` of #761. The first run on that head, 46298806241, was cancelled; run 46299836373 on the same head is green on every job (docker shards 1-4, the `docker` gate, images). LF's `scripts/merge_gate.py` prints `MERGE`. The factory gate (v0.2.0) holds on the cancelled jobs of 46298806241 and on the matrix-name line (D210), the stale-run reading D206 decided once for #726.
+**Decision.** A PR merges when LF's gate prints `MERGE` and every factory-gate hold is either the D210 matrix-name line or a job of an older run on the same head SHA whose newest run has that job green. The manager names both run ids in the merge evidence. Any other hold still blocks.
+**Why.** Same reason as D206: each hold is cleared by evidence from the newer run on the very commit being merged; re-running CI would not remove the old check runs.
+**Alternatives.** Push an empty commit to get a head with one run only (one more ~35-minute CI wait per PR, and the commit says nothing).
+**Revert.** Drop this entry once the factory gate orders runs by id (factory follow-up of D206); until then a stale hold needs a new head.
