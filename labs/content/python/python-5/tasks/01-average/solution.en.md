@@ -1,14 +1,22 @@
 # Solution
 
-```bash
-python3 -c '
+Write the script `~/avg.py`:
+
+```python
 import csv
 
 with open("sales.csv", newline="") as f:
     amounts = [float(row["amount"]) for row in csv.DictReader(f)]
 print(sum(amounts) / len(amounts))
-' > ~/avg.txt
 ```
+
+Run it from your home folder:
+
+```bash
+python3 avg.py > ~/avg.txt
+```
+
+The script reads its input by its plain file name, so the check can run it on another file in another folder.
 
 Why the `csv` module and not `line.split(",")`? Open the file with `cat ~/sales.csv` and you will see two things that a simple loop gets wrong:
 

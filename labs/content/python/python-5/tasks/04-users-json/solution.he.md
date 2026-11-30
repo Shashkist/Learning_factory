@@ -1,7 +1,8 @@
 # פתרון
 
-```bash
-python3 -c '
+כתבו את הסקריפט `~/users.py`:
+
+```python
 import csv
 import json
 
@@ -9,9 +10,16 @@ with open("users.csv", newline="") as f:
     users = list(csv.DictReader(f))
 with open("users.json", "w") as f:
     json.dump(users, f, indent=2)
-'
+```
+
+הריצו אותו מתיקיית הבית:
+
+```bash
+python3 users.py
 cat ~/users.json
 ```
+
+הסקריפט קורא את הקלט בשם הפשוט שלו, ולכן הבדיקה יכולה להריץ אותו על קובץ אחר בתיקייה אחרת.
 
 `csv.DictReader` קורא את שורת הכותרת פעם אחת ואז נותן כל שורה כ-dict שהמפתחות שלו הם שמות העמודות, ולכן `list(...)` שלו היא רשימה של dicts, וזה בדיוק הצורה של רשימת JSON של אובייקטים. `json.dump` כותב אותה לקובץ, ו-`indent=2` הופך אותה לקריאה.
 

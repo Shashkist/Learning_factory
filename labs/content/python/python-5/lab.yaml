@@ -23,6 +23,10 @@ tasks:
     he: יש בו מספר אחד פשוט ושום דבר אחר
   - en: The number is the average of the amount column of sales.csv
     he: המספר הוא הממוצע של עמודת ‎amount‎ בקובץ ‎sales.csv‎
+  - en: The script ~/avg.py exists
+    he: הסקריפט ‎~/avg.py‎ קיים
+  - en: The script gives the right answer on a hidden input
+    he: הסקריפט נותן תשובה נכונה על קלט נסתר
 - id: 02-big-rows
   kind: hands-on
   checklist:
@@ -32,6 +36,10 @@ tasks:
     he: הוא מתחיל בשורת הכותרת של ‎sales.csv‎
   - en: It holds exactly the rows with an amount over 100, in the original order and with every cell unchanged
     he: יש בו בדיוק את השורות עם ‎amount‎ מעל ‎100‎, בסדר המקורי ובלי לשנות אף תא
+  - en: The script ~/big.py exists
+    he: הסקריפט ‎~/big.py‎ קיים
+  - en: The script gives the right answer on a hidden input
+    he: הסקריפט נותן תשובה נכונה על קלט נסתר
 - id: 03-config-json
   kind: hands-on
   checklist:
@@ -54,6 +62,10 @@ tasks:
     he: הוא רשימה עם אובייקט אחד לכל שורה ב-‎users.csv‎, ושמות העמודות הם המפתחות
   - en: Every value is the value of its cell
     he: כל ערך הוא הערך של התא שלו
+  - en: The script ~/users.py exists
+    he: הסקריפט ‎~/users.py‎ קיים
+  - en: The script gives the right answer on a hidden input
+    he: הסקריפט נותן תשובה נכונה על קלט נסתר
 - id: 05-warn-count
   kind: hands-on
   checklist:
@@ -63,6 +75,10 @@ tasks:
     he: יש בו מספר שלם אחד ושום דבר אחר
   - en: The number is how many lines of log.txt contain WARN
     he: המספר הוא כמה שורות ב-‎log.txt‎ מכילות ‎WARN‎
+  - en: The script ~/warn_count.py exists
+    he: הסקריפט ‎~/warn_count.py‎ קיים
+  - en: The script gives the right answer on a hidden input
+    he: הסקריפט נותן תשובה נכונה על קלט נסתר
 - id: 06-mode-quiz
   kind: quiz
   question:
