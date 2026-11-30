@@ -5,6 +5,8 @@
 ## Now
 **Owner directive (D225, 2026-11-30): finish in-flight PRs, then take NEW claims only from `scripts/factory_pick.py`. Factory p1 first: factory#139, #138, #129, #141, #131, #133, #147, #151 closed; **#161** exam pushed. No new lab issue until the factory p1 list is closed or in flight. **#796** (p1, O33 prerequisite, unblocks #739 and the migration): step 2 PR #800 in flight. Keep this line until they are.**
 
+**Pass lf-n6t2 (laptop, from 23:26 UTC 2026-11-30) in flight:** incident **#802** closed with evidence (run 46522381412 green on attempt 2; main CI + Deploy green on 48771a7; live health ok). Claims: factory **#161** (PR #189 review round 1), factory **#140** (implementer, one code commit on c36bb46 in `C:\projects\factory-140-2`), LF **#739** (exam-only `f/739-client1-cleanup-exam` in `C:\projects\lf-739-exam`; code 6a12a89 on `f/739-client1-cleanup-2` in `C:\projects\lf-739`; CI filters 007b0fa on `f/739-dashboard-ci-filters` in `C:\projects\lf-739-ci`; order: exam PR, code PR, CI PR).
+
 **Pass lf-w4b9 (laptop, 21:56-23:20 UTC 2026-11-30) stopped at 3 merges:**
 - LF **#800** (9e1ffb0, #796 step 2). Main CI 46522381412 is green on attempt 2; attempt 1 lost docker shard 7 to the ttyd download, curl exit 22. Its Deploy skipped by design because main had moved to the owner's #795. **#796 closed with evidence.**
 - factory **#182** (73f8659, #166). Re-sequenced from #181 under factory **D68**, approved in round 2, factory main CI 46531240221 green. **factory#166 closed with evidence.** Follow-up **factory#184** (p2).
