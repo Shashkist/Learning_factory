@@ -557,7 +557,7 @@ describe("check reason", () => {
           passed: false,
           attempts: 1,
           reason,
-          checklist: [{ n: 1, passed: false, hint: "h" }],
+          checklist: [{ n: 1, text: { en: "Exists", he: "קיים" }, passed: false, hint: "h" }],
         }),
       });
       await open();
