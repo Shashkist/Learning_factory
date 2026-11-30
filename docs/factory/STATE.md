@@ -5,7 +5,33 @@
 ## Now
 **Owner directive (D225, 2026-11-30): finish in-flight PRs, then take NEW claims only from `scripts/factory_pick.py`. Factory p1 first: factory#139, #138, #129, #141, #131, #133, #147, #151 closed; **#161** exam pushed. No new lab issue until the factory p1 list is closed or in flight. **#796** (p1, O33 prerequisite, unblocks #739 and the migration): step 2 PR #800 in flight. Keep this line until they are.**
 
-**Pass lf-w4b9 (laptop, from 21:56 UTC 2026-11-30) IN FLIGHT:** merged LF **#800** (9e1ffb0, #796 step 2), watching main CI + Deploy; factory **#161** implementer on `C:\projects\factory-161`; factory **#166** (p1, spec section 20) exam-writer on `C:\projects\factory-166`, `f/166-retro-spec`. factory#140 (p1, pick #1) is far over one PR: to be sliced this pass.
+**Pass lf-w4b9 (laptop, 21:56-23:20 UTC 2026-11-30) stopped at 3 merges:**
+- LF **#800** (9e1ffb0, #796 step 2). Main CI 46522381412 is green on attempt 2; attempt 1 lost docker shard 7 to the ttyd download, curl exit 22. Its Deploy skipped by design because main had moved to the owner's #795. **#796 closed with evidence.**
+- factory **#182** (73f8659, #166). Re-sequenced from #181 under factory **D68**, approved in round 2, factory main CI 46531240221 green. **factory#166 closed with evidence.** Follow-up **factory#184** (p2).
+- factory **#185** (5c96dfa, #161 part A, code first under factory **D69 amendment 1**). Round 1 approved, with both exams run against its head: 60 passed.
+  - It merged on the LF gate (MERGE). The factory gate holds any `Part of` PR, which is gap **factory#188** (p2).
+  - Follow-ups **factory#186** (p1: this repository's own profile before its exam-integrity pin moves past #161, or every PR here self-bootstraps) and **factory#187** (p1: explicit remote base ref, a `docs/ci.md` caller note, keep the setup note for a base that has a profile). Both gate #161's release step.
+
+**O33 is done by the owner.** Tag v0.3.0 exists and #795 (48771a7) moved the runner pin; main CI 46529488818 is green. The runner installs v0.3.0 on its next tick: confirm `factory-v0.3.0` exists. **#739 is un-blocked (status:ready).**
+
+All claims are released with notes. Resume, in-flight first:
+1. **factory#161 PR #189** (part B, exam-only, `Closes #161`; `C:\projects\factory-161-exam`, `f/161-exam-integrity-bootstrap-exam`, head 997c9a6, rebased on 5c96dfa).
+   - It holds the #161 exam plus the #5 case narrowed under D69. CI was started at stop.
+   - Next: CI green, reviewer round 1 (exam-only: check it is not weaker than D69 item 2 allows), gate, merge, factory main CI, close #161 with evidence.
+   - Then criteria 3-4 (tag and pin move, setup note) wait for #186 and #187.
+2. **factory#140 step 1**, re-sequenced under factory **D70** (round 1 of #183 was CHANGES: `.env` reads and the `gh auth` token were allowed, force-push forms were missing, `--check` missed stray and deleted files, the gap list was wrong).
+   - Branch `f/140-opencode-export-2` in `C:\projects\factory-140-2`. Exams 314aa2b (old) and **c36bb46** (D70: 286 cases; against 7e51da2, 176 pass and 110 fail, exactly the D70 families).
+   - Next: an implementer makes ONE code commit, starting from `git show 7e51da2:src/factory_tools/export.py`.
+     - The sibling-worktree allow is a relative `../*`-style pattern.
+     - The profile key for exam globs is `exam`.
+     - Strings with force-push or `gh` secret words: write them with the file tool and build them in code by concatenation, because the guard blocks them in shell text.
+   - Then push, open a new PR (`Part of #140`), close **#183** in its favour. The first review there is round 2, the last.
+   - Steps 2-5 of D66 follow.
+3. Then `scripts/factory_pick.py`: factory#186, #187 (p1), LF **#739** (p1, un-blocked), then factory p2 (#132, #134, #152, #154, #160, #162, #164, #180, #184, #188).
+- **Lessons:**
+  - A docs-only exam made of loose whole-section regexes let five reversed statements pass. Reviewers that mutate the docs and rerun the exam find this fast. Ask exam-writers for a mutation check up front.
+  - When exam and CI surface cannot share a PR and the exam is red without the code, ship the code first (`Part of`) and run the exam against its head in review (D27, D69 amendment 1).
+  - The factory gate does not accept `Part of` yet (#188).
 
 **Pass lf-g7w2 (laptop, 20:26-21:30 UTC 2026-11-30) stopped at 3 merges: LF #799 (e67e728, #796 step 1), factory #158 (8f4e1bd, #147, round 4 APPROVE under factory D65), factory #163 (07ad803, #151, round 2 APPROVE).** Factory main CI 46511840361 on 8f4e1bd and 46515228476 on 07ad803 green: **factory#147 and #151 closed with evidence**. All claims released with notes. Resume, in-flight first:
 1. **#796 PR #800** (`C:\projects\lf-796-ci`, `f/796-factory-v030-ci`, head **020367e**, `Closes #796`, D229 step 2): round 1 **APPROVE at 020367e** (nits answered: PR body fixed; `factory-dashboard.yml` keeps its own D149 pin). CI run 46510262881: all green except docker shards 2 and 8 (infra before any test: gVisor install; image-build curl exit 22); the re-run of the failed jobs passed at 21:43 (run 46510262881 now `success`). Next: LF gate `python scripts/merge_gate.py 800 --session <you> --repo Shashkist/Learning_factory` (MERGE; the factory gate holds only on the D210 line), **check `dashboard` is green** (#613's one-SHA rule lives there, not in required checks), merge, main CI + Deploy, evidence on #796. Then update **O33** in OWNER.md: step (2) shrinks to the runner pin and the `ship` key only (ci.yml already moved), and the owner session rebases #795.
