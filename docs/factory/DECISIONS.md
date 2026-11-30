@@ -2288,10 +2288,11 @@ The lab PRs already open (#786 and the #774 shard work) finish as planned. The r
 
 ## D226 · #791: docker shard budget 26 -> 40 minutes (job limit 33 -> 47), carried by PR #788
 in force · factory · 2026-11-30 · revertible
-Decides: #791 fix, #788 round 3
+Decides: #788 round 3 (incident #791 fix)
 
 **Context.** Main CI is red (incident #791): a docker shard was cut at the 26-minute budget with 0 failed tests. PR #788 (time-packed shards, D223, round 2 APPROVE at 0152cc7) planned 8 equal loads of ~1145 s, but its own run took 17:17 to 27:20 per job (shard 4 cut): runner speed varies ~1.6x, so packing alone cannot keep a 26-minute budget. The earlier note that the budget is "pinned by older exams" was wrong: #243 allows a `docker` job `timeout-minutes` of 20..69, and #727 only requires budget + 5 <= job limit. No exam pins 26 or 33.
 **Decision.** One code commit on #788: `timeout ... 40m` in front of the shard pytest, `timeout-minutes: 47` on job `docker` (and its comments). No exam change. A fresh reviewer verifies that commit as round 3 (the D221 shape); #788 merges on its APPROVE and a green run, and #791 closes after the first green main CI + Deploy.
 **Why.** 40 minutes is ~2.1x the planned 19-minute load, above the observed 1.6x spread, and still inside every exam bound. The shards still finish in ~20 minutes on a normal runner, so wall time only grows on a slow runner instead of turning red.
 **Alternatives.** Nine or more shards (exam #727 pins 8; an exam-only round trip first, more runner queueing); split slow lab exam files (every lab pays).
 **Revert.** Set the budget back to 26m and the job limit to 33.
+**D226 amendment 1 (merge of #788).** Round 3 verified a new code commit (39432e0) that came after the round-2 APPROVE, not a fix after CHANGES. Both gates then hold only on that decided round and on the known D210 line (`docker shard ${{ matrix.shard }}`, fixed by factory#139); every required check and the `docker` gate are green on 39432e0 (run 46378233402; slowest shard 27:28, which the old 26-minute budget would have cut). The manager merges on these holds, as with #726 (D203) and #777 (D221).
