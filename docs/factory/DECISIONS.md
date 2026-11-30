@@ -2233,3 +2233,13 @@ Decides: #777 round 3
 **Why.** The must-fix breaks the most common way through the lab; the fix is contained to the lab's own scripts, and the exam stays as it is.
 **Alternatives.** Merge as is and fix later (ships a lab that fails for the common workflow); restart the PR (no gain).
 **Revert.** Revert the fix commit; the lab works for students who reopen sqlite3 after Next.
+
+## D222 · #692: SUM(DISTINCT total) on the join trap is an accepted gap of PR #782, closed by a follow-up exam change
+in force · factory · 2026-11-30 · revertible
+Decides: #782 round 1 finding 2
+
+**Context.** Round 1 of PR #782 (sql-2) found that `SELECT SUM(DISTINCT o.total) FROM orders o LEFT JOIN items i ...` passes task 08 (the JOIN trap), only because the ten pinned order totals all differ. Closing it means a duplicated total in the data, and the exam pins `ORDERS` and `TOTAL`, so it is an exam change; after the code commit that forces a re-sequence (D215) for a wrong fix that still writes the right number.
+**Decision.** PR #782 ships with this gap. A p3 follow-up issue asks the exam-writer to give two orders the same total (exam-only commit first), then the lab's data follows. Must-fix 1 (the checklist and task give the answer away) is fixed in code now; with it, a student who meets the trap must still join `items` before `SUM(DISTINCT)` can occur to them.
+**Why.** The gap lets one specific wrong idea pass with the right total; the lab still teaches the trap. A re-sequence costs a full exam round trip and a review round.
+**Alternatives.** Re-sequence to `f/692-sql-2-lab-2` now (one more CI and review cycle); leave the gap with no follow-up (it would be forgotten).
+**Revert.** Land the follow-up issue's exam and data change.
