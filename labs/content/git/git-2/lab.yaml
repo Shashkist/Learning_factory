@@ -1,0 +1,107 @@
+id: git-2
+title:
+  en: "Git 2: merge conflicts, revert and reset"
+  he: "Git 2: merge conflicts, ‎revert‎ ו-‎reset‎"
+description:
+  en: Resolve a merge conflict, undo a bad commit with git revert, redo a commit with git reset --soft, recover a lost commit with git reflog, stash work and bring it back, and move a commit that was made on the wrong branch.
+  he: פותרים merge conflict, מבטלים commit רע עם ‎git revert‎, עושים commit מחדש עם ‎git reset --soft‎, משחזרים commit אבוד עם ‎git reflog‎, מניחים עבודה ב-stash ומחזירים אותה, ומעבירים commit שנעשה על ה-branch הלא נכון.
+image: term
+time_limit_min: 45
+internet: false
+allow_domains: []
+sudo: false
+status: published
+module: 4
+lesson: 35
+tasks:
+  - id: 01-merge-conflict
+    kind: hands-on
+    checklist:
+      - en: "main is checked out and no merge is waiting to be finished"
+        he: "‎main‎ הוא ה-branch הנוכחי ואין merge שממתין לסיום"
+      - en: "The last commit of main is a merge commit of main and feature"
+        he: "ה-commit האחרון של ‎main‎ הוא merge commit של ‎main‎ ו-‎feature‎"
+      - en: "notes.txt in that commit has no conflict markers"
+        he: "ב-‎notes.txt‎ באותו commit אין סימני conflict"
+      - en: "notes.txt holds both status lines, each once"
+        he: "‎notes.txt‎ מכיל את שתי שורות ה-‎status‎, כל אחת פעם אחת"
+      - en: "The title and footer lines stay once each"
+        he: "שורות ה-‎title‎ וה-‎footer‎ נשארו, כל אחת פעם אחת"
+  - id: 02-revert-bad-commit
+    kind: hands-on
+    checklist:
+      - en: "The history grew: main has a new commit on top of the old ones"
+        he: "ההיסטוריה גדלה: ב-‎main‎ יש commit חדש מעל הישנים"
+      - en: "The commit Enable debug mode is still in the history"
+        he: "ה-commit ‎Enable debug mode‎ עדיין בהיסטוריה"
+      - en: "app.py is exactly as it was before that commit"
+        he: "‎app.py‎ זהה בדיוק למה שהיה לפני ה-commit הזה"
+      - en: "tests.py from the later commit is still there, unchanged"
+        he: "‎tests.py‎ מה-commit המאוחר עדיין שם, ללא שינוי"
+      - en: "The working folder is clean"
+        he: "תיקיית העבודה נקייה"
+  - id: 03-soft-reset-recommit
+    kind: hands-on
+    checklist:
+      - en: "The last commit has exactly the message Add login page"
+        he: "ל-commit האחרון יש בדיוק את ההודעה ‎Add login page‎"
+      - en: "It sits directly on the commit Add app.py"
+        he: "הוא יושב ישר על ה-commit ‎Add app.py‎"
+      - en: "The history has three commits and wip stuff is gone"
+        he: "בהיסטוריה שלושה commits וה-commit ‎wip stuff‎ נעלם"
+      - en: "The commit holds the login.py of the old commit, unchanged"
+        he: "ה-commit מכיל את ‎login.py‎ של ה-commit הישן, ללא שינוי"
+      - en: "The working folder and the index are clean"
+        he: "תיקיית העבודה וה-index נקיים"
+  - id: 04-reflog-recover
+    kind: hands-on
+    checklist:
+      - en: "main is the checked out branch"
+        he: "‎main‎ הוא ה-branch הנוכחי"
+      - en: "The lost commit Add payment module is in the history of main"
+        he: "ה-commit האבוד ‎Add payment module‎ נמצא בהיסטוריה של ‎main‎"
+      - en: "main has pay.py"
+        he: "ב-‎main‎ יש ‎pay.py‎"
+      - en: "pay.py in the working folder is the version of that commit"
+        he: "‎pay.py‎ בתיקיית העבודה הוא הגרסה של ה-commit הזה"
+      - en: "The working folder is clean"
+        he: "תיקיית העבודה נקייה"
+  - id: 05-stash-pop
+    kind: hands-on
+    checklist:
+      - en: "hotfix has a new commit Fix typo on top of its old history"
+        he: "ב-‎hotfix‎ יש commit חדש ‎Fix typo‎ מעל ההיסטוריה הישנה"
+      - en: "README.md on hotfix has the line Hello from the demo and no Helo"
+        he: "ב-‎README.md‎ על ‎hotfix‎ יש את השורה ‎Hello from the demo‎ ואין ‎Helo‎"
+      - en: "main is checked out and its tip is unchanged"
+        he: "‎main‎ הוא ה-branch הנוכחי והקצה שלו לא השתנה"
+      - en: "todo.txt on main has the third line again, exactly as it was"
+        he: "ב-‎todo.txt‎ על ‎main‎ שוב יש את השורה השלישית, בדיוק כמו שהייתה"
+      - en: "The stash list is empty"
+        he: "רשימת ה-stash ריקה"
+  - id: 06-wrong-branch
+    kind: hands-on
+    checklist:
+      - en: "feature has the commit Add search that adds the original search.py"
+        he: "ב-‎feature‎ יש את ה-commit ‎Add search‎ שמוסיף את ‎search.py‎ המקורי"
+      - en: "feature still has the first two commits"
+        he: "ל-‎feature‎ עדיין יש את שני ה-commits הראשונים"
+      - en: "The last commit of main is Add app.py again"
+        he: "ה-commit האחרון של ‎main‎ הוא שוב ‎Add app.py‎"
+      - en: "The working folder and the index are clean"
+        he: "תיקיית העבודה וה-index נקיים"
+  - id: 07-revert-reset-quiz
+    kind: quiz
+    question:
+      en: "A teammate pushed a commit with a bug to the shared branch main, and other people have already pulled it. You must undo it for everybody. What do you do?"
+      he: "חבר צוות עשה push של commit עם באג ל-branch המשותף ‎main‎, ואחרים כבר משכו אותו. צריך לבטל אותו עבור כולם. מה עושים?"
+    options:
+      - en: "Run git reset --hard to the commit before it and force the branch to match: this is the safest way, because the bad commit simply disappears for everybody"
+        he: "מריצים ‎git reset --hard‎ ל-commit שלפניו ומכריחים את ה-branch להתאים: זו הדרך הבטוחה ביותר, כי ה-commit הרע פשוט נעלם אצל כולם"
+      - en: "Run git revert on the commit: it deletes the bad commit from the history, so nobody can see it any more"
+        he: "מריצים ‎git revert‎ על ה-commit: הוא מוחק את ה-commit הרע מההיסטוריה, ואף אחד כבר לא יכול לראות אותו"
+      - en: "Run git revert on the commit: it adds a new commit that undoes the bad one and keeps the history, so nobody has to rewrite theirs"
+        he: "מריצים ‎git revert‎ על ה-commit: הוא מוסיף commit חדש שמבטל את הרע ושומר על ההיסטוריה, כך שאף אחד לא צריך לשכתב את שלו"
+      - en: "It makes no difference: git revert and git reset do the same thing, so either one is fine"
+        he: "אין הבדל: ‎git revert‎ ו-‎git reset‎ עושים את אותו הדבר, ולכן כל אחד מהם מתאים"
+    correct: 2
