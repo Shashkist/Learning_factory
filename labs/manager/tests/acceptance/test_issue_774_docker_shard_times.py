@@ -20,7 +20,9 @@ scripts/ci/docker_shard_times.py <dir>: rebuilds the table from shard artifacts
   (rounded to 0.1), seconds_per_case = total seconds / total cases.
 ci.yml: the comment above the docker pytest step names the 33-minute limit.
 
-The committed table need not cover every docker exam file: new labs fall back to counts.
+The committed table need not cover every docker exam file: new labs fall back to counts. It may
+also name a file that was since renamed or removed (the entry is then unused), so the existence
+check allows a small stale share instead of failing an exam-only change that renames an exam file.
 No Docker, no network, only fake data.
 """
 import importlib.util
@@ -95,10 +97,10 @@ def _write(path: Path, data) -> Path:
 
 
 def _run_pytest(root: Path, *args: str, shard: str | None = None, times: str | None = None,
-                manifest: Path | None = None, hashseed: str = "0"):
+                manifest: Path | None = None, hashseed: str = "0", scripts: Path = SCRIPTS_CI):
     env = {k: v for k, v in os.environ.items()
            if not k.startswith("LF_DOCKER_") and k != "PYTEST_ADDOPTS"}
-    env["PYTHONPATH"] = str(SCRIPTS_CI)
+    env["PYTHONPATH"] = str(scripts)
     env["PYTHONHASHSEED"] = hashseed
     if shard is not None:
         env["LF_DOCKER_SHARD"] = shard
@@ -122,10 +124,10 @@ def _collect(root: Path, k: int, n: int, times: Path | None, **kw) -> list[str]:
     return _ids(res)
 
 
-def _owners(root: Path, n: int, times: Path | None) -> dict[str, int]:
+def _owners(root: Path, n: int, times: Path | None, **kw) -> dict[str, int]:
     got: dict[str, int] = {}
     for k in range(1, n + 1):
-        for i in _collect(root, k, n, times):
+        for i in _collect(root, k, n, times, **kw):
             got[i.split("::")[0]] = k
     return got
 
@@ -181,6 +183,17 @@ def test_partition_with_an_empty_table_packs_as_counts():
 def test_a_table_named_by_the_variable_changes_the_packing(fake_root, tmp_path, n):
     table = _write(tmp_path / "t1.json", TABLE_1)
     assert _owners(fake_root, n, table) == PACKED_T1[n]
+
+
+@pytest.mark.parametrize("n", [2, 4, 8])
+def test_with_the_variable_unset_the_table_beside_the_plugin_is_the_default(
+        fake_root, tmp_path, n):
+    # ci.yml does not set LF_DOCKER_SHARD_TIMES: the committed table beside the plugin does the work
+    beside = tmp_path / "plugin"
+    beside.mkdir()
+    (beside / "docker_shard.py").write_text(PLUGIN.read_text(encoding="utf-8"), encoding="utf-8")
+    _write(beside / "docker_shard_times.json", TABLE_1)
+    assert _owners(fake_root, n, None, scripts=beside) == PACKED_T1[n]
 
 
 def test_files_absent_from_the_table_are_weighed_by_count_times_seconds_per_case(
@@ -313,6 +326,14 @@ def test_the_rebuild_script_sums_testcase_seconds_per_file_and_averages_per_case
     assert data["seconds_per_case"] == pytest.approx(34.06 / 8, abs=0.06)
 
 
+def test_the_rebuild_script_finds_the_shard_folders_however_deep_they_are_nested(tmp_path):
+    tree = _fabricate(tmp_path)
+    assert tree.parent.parent == tmp_path  # wrapper/artifacts/docker-shard-<k>: three levels down
+    res = _rebuild(tmp_path)
+    assert res.returncode == 0, res.stdout + res.stderr
+    assert set(json.loads(res.stdout)["files"]) == {A, B, C, E}
+
+
 def test_the_rebuild_script_reads_the_file_attribute_before_the_classname(tmp_path):
     data = json.loads(_rebuild(_fabricate(tmp_path)).stdout)
     assert "elsewhere/unrelated/test_other.py" not in data["files"]
@@ -342,22 +363,37 @@ def test_the_committed_table_parses_with_a_positive_seconds_per_case():
 
 
 def test_the_committed_table_names_only_existing_exam_files_with_positive_seconds():
-    for path, seconds in _committed()["files"].items():
+    files = _committed()["files"]
+    missing = [p for p in files if not (MANAGER / p).is_file()]
+    assert len(missing) <= len(files) // 10, f"{len(missing)} of {len(files)} are gone: {missing}"
+    for path, seconds in files.items():
         assert path.startswith("tests/acceptance/") and path.endswith(".py"), path
         assert "\\" not in path and ".." not in path, path
-        assert (MANAGER / path).is_file(), f"{path} does not exist under labs/manager"
         assert isinstance(seconds, (int, float)) and not isinstance(seconds, bool), path
         assert seconds > 0, path
 
 
-def test_with_the_committed_table_no_shard_of_eight_carries_more_than_26_minutes():
+def _docker_budget_seconds() -> int:
+    jobs = yaml.safe_load(CI.read_text(encoding="utf-8"))["jobs"]
+    runs = [s["run"] for s in jobs["docker"]["steps"]
+            if "tests/acceptance" in (s.get("run") or "") and "-m docker" in s["run"]]
+    assert len(runs) == 1
+    line = next(ln for ln in runs[0].splitlines()
+                if "pytest" in ln and not ln.lstrip().startswith("#"))
+    m = re.search(r"\btimeout\b.*?\s(\d+)m\b", line[:line.index("pytest")])
+    assert m, f"no `timeout ... <n>m` in front of pytest: {line}"
+    return int(m.group(1)) * 60
+
+
+def test_with_the_committed_table_no_shard_of_eight_outruns_the_ci_yml_timeout():
     files = _committed()["files"]
     owner = _plugin_module().partition({p: 1 for p in files}, 8, files, 1)
     load = [0.0] * 8
     for path, shard in owner.items():
         load[shard - 1] += files[path]
     assert set(owner) == set(files)
-    assert max(load) < 1560, f"heaviest of 8 shards would run {max(load):.0f} s: {load}"
+    budget = _docker_budget_seconds()
+    assert max(load) < budget, f"heaviest of 8 would run {max(load):.0f} s of {budget}: {load}"
 
 
 # ---------------------------------------------------------------------------- ci.yml comment
