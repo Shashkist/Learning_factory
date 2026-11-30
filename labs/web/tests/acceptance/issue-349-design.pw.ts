@@ -42,7 +42,7 @@ async function openLab(page: Page, lang: Lang, width: number, height: number, en
   const { unmocked } = await fakeBackend(page);
   seen = unmocked;
   await page.route("**/api/sessions/s-e2e/tasks/*/check", (route) =>
-    json(route, { passed: true, attempts: 1, reason: null, checklist: [{ n: 1, passed: true, hint: null }] }),
+    json(route, { passed: true, attempts: 1, reason: null, checklist: [{ n: 1, text: { en: "Done", he: "בוצע" }, passed: true, hint: null }] }),
   );
   await page.route("**/api/sessions/s-e2e/tasks", (route) =>
     json(route, {

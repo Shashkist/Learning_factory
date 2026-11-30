@@ -119,9 +119,9 @@ test("a check result is matched to the manager-shaped items by position (n = 1..
       attempts: 1,
       reason: null,
       checklist: [
-        { n: 1, passed: true, hint: null },
-        { n: 2, passed: false, hint: "css is missing" },
-        { n: 3, passed: true, hint: null },
+        { n: 1, text: { en: "Step 1", he: "שלב 1" }, passed: true, hint: null },
+        { n: 2, text: { en: "Step 2", he: "שלב 2" }, passed: false, hint: "css is missing" },
+        { n: 3, text: { en: "Step 3", he: "שלב 3" }, passed: true, hint: null },
       ],
     }),
   });

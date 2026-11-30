@@ -188,7 +188,7 @@ describe.each(LANGS)("lab screen design contract (%s)", (lang) => {
     backend({
       [`POST ${API}/tasks/${TASK_ID}/check`]: ok({
         passed: false, attempts: 1, reason: null,
-        checklist: [{ n: 1, passed: false, hint: "Run touch first" }],
+        checklist: [{ n: 1, text: { en: "Create the file", he: "יוצרים את הקובץ" }, passed: false, hint: "Run touch first" }],
       }),
     });
     await open(lang);

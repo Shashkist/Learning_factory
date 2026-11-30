@@ -159,7 +159,7 @@ describe.each(LANGS)("AC2: full-pane end states (%s)", (lang) => {
 
   test("AC2: lab complete is a message with the next action (Back to My labs), End lab stays in the top bar", async () => {
     const calls = backend({
-      [`POST ${API}/tasks/04-last/check`]: ok({ passed: true, attempts: 1, reason: null, checklist: [{ n: 1, passed: true, hint: null }] }),
+      [`POST ${API}/tasks/04-last/check`]: ok({ passed: true, attempts: 1, reason: null, checklist: [{ n: 1, text: { en: "Done", he: "בוצע" }, passed: true, hint: null }] }),
       [`POST ${API}/tasks/current/next`]: err(409, "no_next_task"),
       [`GET ${API}/tasks`]: ok(PASSED_LIST),
     });
