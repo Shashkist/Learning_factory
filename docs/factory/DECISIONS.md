@@ -2253,3 +2253,13 @@ Decides: #774 priority and sequencing
 **Why.** Time packing is the follow-up the review of #771 already asked for; more shards or a bigger budget only move the wall and cost runner minutes.
 **Alternatives.** Raise the per-shard budget (pinned by older exams, and main still drifts toward it); nine or more shards (the exam pins 8); slow labs split into two exam files (every lab pays).
 **Revert.** Drop the table; `partition()` falls back to case counts for every file.
+
+## D224 · #693 and #436: round-1 findings that need new exam cases re-sequence to `-2` branches
+in force · factory · 2026-11-30 · revertible
+Decides: #786 round 1, #787 round 1
+
+**Context.** Round 1 of PR #786 (flask-1, CHANGES at 0e1efbc) found that a student loop that keeps restarting a look-alike server on port 5000 wins the bind against Flask's import and forges PASS on tasks 01, 02 and 07 (the exam's look-alike case uses one server that does not restart), and that the worst-case check (alarm 13 s, final stop up to 8 s, wait 2 s) can outlive the manager's 20 s `CHECK_TIMEOUT_S`. CI also failed on the validator's "setup.sh reads stdin" warning. Round 1 of PR #787 (#436, CHANGES at 420d6b6) found that a fault followed by a move into a valid open-tasks list keeps the alert (the boundary key ignores the open-tasks view). Both fixes need new exam cases, and both branches already hold code.
+**Decision.** As D215: `f/693-flask-1-lab-2` = exam 1cab163 cherry-picked unchanged, ONE exam-only commit (a restarting look-alike on 5000 for 01 and 07 must FAIL item 1; a hang case with a restarting student process must still answer inside 20 s), then ONE code commit = 0e1efbc + the stdin fix + round-1 fixes 1-4 (the listener must belong to the launched process; a busy port after stop fails item 1 with a hint; budget alarm 10 s, final stop 4 s, wait 1 s; nits). `f/436-pane-fault-restart-2` = exam 2ede3c8 unchanged, ONE exam-only commit (a faulted view, then a valid open-tasks list renders the list, from the task view and from the list), then the code (the counter also moves on the open-tasks branch; comment fixed) and the style commit. New PRs; #786 and #787 close in their favour; each new PR's review is round 2, the last. The #693 PR waits for the #774 code PR (D223) before its CI matters.
+**Why.** New exam cases come before the code they judge; no older case is loosened.
+**Alternatives.** Fix the code now and leave the exam cases to follow-ups (D222's shape): the forged-PASS hole is a must-fix of a student-facing check, so its exam case should ship with it.
+**Revert.** Close the `-2` PRs and reopen #786 and #787.
