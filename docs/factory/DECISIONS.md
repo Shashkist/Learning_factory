@@ -2296,3 +2296,12 @@ Decides: #788 round 3 (incident #791 fix)
 **Alternatives.** Nine or more shards (exam #727 pins 8; an exam-only round trip first, more runner queueing); split slow lab exam files (every lab pays).
 **Revert.** Set the budget back to 26m and the job limit to 33.
 **D226 amendment 1 (merge of #788).** Round 3 verified a new code commit (39432e0) that came after the round-2 APPROVE, not a fix after CHANGES. Both gates then hold only on that decided round and on the known D210 line (`docker shard ${{ matrix.shard }}`, fixed by factory#139); every required check and the `docker` gate are green on 39432e0 (run 46378233402; slowest shard 27:28, which the old 26-minute budget would have cut). The manager merges on these holds, as with #726 (D203) and #777 (D221).
+
+## D227 · Move the factory pin to v0.3.0 (12d69b4) in one owner commit with the `ship` key
+in force · 2026-11-30 · revertible
+
+**Context.** #739 (p1) is blocked until the runner pins a factory release that holds the gate's matrix-name fix (factory 7df438b, factory#139). Factory main 12d69b4 holds it plus `deploy-status`/`wait-budget` (factory#149), repository connect (#153) and `factory-tools pick` (#155). The plugin at that commit calls `deploy-status` in step 6, which reads the profile's `ship` key; without it CI alone decides, so a pass would treat green CI as shipped (factory#148's note). The older tools refuse the `ship` key, and this repository's CI checks the profile with factory v0.1.0 (`ci.yml`).
+**Decision.** One owner item (O33): the owner tags factory 12d69b4 as `v0.3.0`, then one commit here changes the runner pin (owner infrastructure), the CI profile-check pin (`ci.yml`) to 12d69b4, and adds `ship: {ci: CI, deploy: Deploy}` to `.factory/factory.yaml`, so no pass runs between the two states. Known gap accepted until factory#151: a Deploy run that skipped its deploy step still ends `success` and may count as deployed; passes still watch `deploy.yml` to the end and run the smoke check before closing (CLAUDE.md "Deploy watch"). factory#148 then measures criterion 5.
+**Why.** Unblocks #739 and brings the pick order (D225) into the plugin, with the smallest owner step.
+**Alternatives.** Wait for factory#151 first (keeps #739 blocked another pass or more); bump without the `ship` key (green CI counted as shipped).
+**Revert.** Revert the owner commit (the marker file for the v0.2.0 SHA still exists, so the runner reuses the old install).
