@@ -3,6 +3,8 @@
 **This is the resume point.** Any session that runs the factory reads this first and rewrites it as it works. Keep it short: it is a dashboard, not a log (the log is git history and the issues).
 
 ## Now
+**Pass lf-p8r1 (laptop, from 02:26 UTC 2026-11-30) in flight:** #692 PR #782 CI + reviewer round 1; **#693** claimed (`f/693-flask-1-lab`, `C:\projects\lf-693`, exam being written); **#695** claimed (`f/695-git-2-lab`, `C:\projects\lf-695`, exam being written).
+
 **Pass lf-h5c2 (laptop, 00:56-02:25 UTC 2026-11-30) stopped at 3 merges and the time limit: #781 (1a96a57, #758), #777 (82ecbf9, #691, round 3 APPROVE under D221), #778 (0b0d893, #694, round 2 APPROVE).** Main CI 46333268397 on 0b0d893 green; Deploy 46337317381 `deployed lf-manager:0b0d893...; all checks passed`, smoke green. **#758, #691, #694 closed with evidence**, worktrees pruned. Resume in this order:
 1. **#692 PR #782** (`f/692-sql-2-lab`, `C:\projects\lf-692`): exam ac73127 (157 cases, 90 docker), lab **8c55576** (local run under runc: 157 passed, 0 skipped; locked-DB cases 4/4; longest hint ~200). Claim released; CI was starting at stop. Next: CI (0 skipped), reviewer **round 1** (ask it to play the student: open `sqlite3` shell across Next, uncommitted transactions, `-separator '\t'` writes a literal backslash-t, CSV quoting, the JOIN trap answered with DISTINCT or a subquery). Generator scripts outside the repo: `C:\projects\lf-692-gen` (delete after merge). Hebrew text not reviewed by a native speaker.
 2. Then #693 (flask-1), #695 (git-2) (p2), then p3 follow-ups (this pass added items to **#728** python-5 random hidden inputs, **#759**, **#779**, **#780**).
