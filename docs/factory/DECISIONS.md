@@ -2315,3 +2315,12 @@ in force · 2026-11-30 · revertible
 **Why.** Keeps exam and code in separate PRs, keeps main green between them, and keeps the O29 checks.
 **Alternatives.** Retire the O29 diff cases (weaker); move the pin without touching the exam (red dashboard CI).
 **Revert.** Revert the exam PR, after reverting the O33 commit.
+
+## D229 · #796: every factory CI reference moves to v0.3.0 together, transitional exam first
+in force · 2026-11-30 · revertible
+
+**Context.** O33's PR #795 moved only the profile-check SHA to v0.3.0 (12d69b4), so `ci.yml` held two factory SHAs and the #613 and #364 one-SHA rules went red. Moving every reference is a CI-surface change: `exam-integrity.yml` at 12d69b4 reads an exam-commit marker from PR comments and needs `pull-requests: read` on the calling job; `junit-gate.yml` and `incident.yml` add a fail-closed step; the #1 and #229 exams pin `TOOLING_PIN = 95753bb`.
+**Decision.** Two PRs, as D217/D228. (1) Exam-only PR (`f/796-factory-v030-exam`): every exam that pins the factory tooling SHA accepts 95753bb (v0.1.0) or 12d69b4 (v0.3.0), and the one-SHA rules still require ONE SHA across all references (never a mix); no case is retired. (2) CI-surface PR: all references in `ci.yml` and `incident.yml` on 12d69b4 `# v0.3.0`, `pull-requests: read` on the exam-integrity calling job, no `ship` key yet (O33's #795 adds it with the runner pin). A later exam-only PR may pin 12d69b4 alone once O33 has shipped.
+**Why.** Keeps exam and CI surface in separate PRs and main green between them; keeps both one-SHA rules.
+**Alternatives.** Move only the runner pin (v0.3.0's `deploy-status` without `ship` counts green CI as shipped, the gap D227 rejected); retire the pin cases (weaker).
+**Revert.** Revert the CI-surface PR, then the exam PR.
