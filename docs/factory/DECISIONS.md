@@ -2263,3 +2263,25 @@ Decides: #786 round 1, #787 round 1
 **Why.** New exam cases come before the code they judge; no older case is loosened.
 **Alternatives.** Fix the code now and leave the exam cases to follow-ups (D222's shape): the forged-PASS hole is a must-fix of a student-facing check, so its exam case should ship with it.
 **Revert.** Close the `-2` PRs and reopen #786 and #787.
+
+## D225
+
+**Context (owner, 2026-11-30).** The owner reported that the factory repository looks idle. The record agrees:
+- No Shashkist/factory issue has closed since 2026-11-27 (factory#120).
+- Every pass since 2026-11-29 08:16 claimed only Learning Factory lab issues (#680 to #695, all p2) and their follow-ups.
+- Meanwhile `scripts/factory_pick.py` puts six p1 issues of Shashkist/factory first: factory#129, #131, #133, #138, #139, #140.
+
+The cause is the resume list in `STATE.md`. Each pass writes "Resume in this order" with the next lab issues, and the next pass follows it, so the pick order of skill step 3 is never consulted. factory#139 is on the critical path of the v0 migration (it unblocks #739, then #740, #615, factory#7 and the epic factory#8). It has waited since 2026-11-29.
+
+**Decision.** Resume work that is already in flight (an open PR, a pushed branch with a claim note), but take **new** claims strictly from `factory_pick.py`, not from the previous pass's resume list. Until the six factory p1 issues are closed or in flight, a pass does not claim a new lab issue. Order:
+1. factory#139 (merge gate, matrix job names): it unblocks the migration, and the pinned tool moves to a tag that holds it.
+2. factory#138 (no CI or Deploy waits past the time budget): about half of the passes end at the limit.
+3. factory#129, then #131, #133, #140 (the connect flow and the OpenCode trial the owner asked for).
+
+The lab PRs already open (#786 and the #774 shard work) finish as planned. The remaining lab issues wait until this list is done. `STATE.md` "Resume in this order" lists only in-flight work, never new picks.
+
+**Why.** The owner set these priorities (p1). The pick order is the factory's own rule (skill step 3), and the resume list was meant for unfinished work, not as a queue.
+
+**Alternatives.** Lower the lab issues to p3 (rejected: they are wanted, only later). Run a second runner for the factory repository (rejected: one laptop is already loaded).
+
+**Revert.** Remove this entry. Passes then follow the resume list again.
