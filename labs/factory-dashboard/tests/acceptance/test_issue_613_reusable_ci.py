@@ -1,7 +1,7 @@
 """Exam for #613 (D165): Learning Factory's CI calls the factory's reusable workflows.
 
 OFFLINE and static. Reads .github/workflows/*.yml, .factory/factory.yaml and `git ls-files`,
-and drives scripts/merge_gate.py through its `main(argv, run=fake_gh)` entry point.
+(the default-gate cases went with scripts/merge_gate.py, D208).
 
 The factory's matcher (Shashkist/factory docs/ci.md) is written here from its description, not
 imported: `exam-paths` globs are fnmatch style against the repo-relative path, `*` crosses `/`,
@@ -9,7 +9,6 @@ and conftest.py, pytest.ini, .pytest.ini, tox.ini and setup.cfg always count as 
 inside a `tests/unit/` directory. Its verdict must equal scripts/ci/exam_integrity.py::_is_exam.
 """
 
-import importlib.util
 import json
 import posixpath
 import re
@@ -38,16 +37,6 @@ PIN_LINE = re.compile(
 PR_IF = "github.event_name == 'pull_request'"
 
 
-def _load(name):
-    spec = importlib.util.spec_from_file_location(name, ROOT / "scripts" / (name + ".py"))
-    mod = importlib.util.module_from_spec(spec)
-    sys.modules[name] = mod
-    spec.loader.exec_module(mod)
-    return mod
-
-
-issue_lock = _load("issue_lock")
-merge_gate = _load("merge_gate")
 import exam_integrity  # noqa: E402
 
 
@@ -385,90 +374,7 @@ def test_tooling_job_lints_and_tests_the_ci_scripts():
     assert not IGNORES_CI.search(runs), "the pytest run must not ignore or deselect scripts/ci"
 
 
-# 7. merge gate default exam gate
-
-SESSION = "lf-pass-1"
-HEAD = "a1b2c3d4e5f60718293a4b5c6d7e8f9012345678"
 NEW_GATE = "manager-exam / gate"
-WRITES = {"merge", "comment", "review", "edit", "close", "reopen", "ready"}
-
-
-def check(name, conclusion="SUCCESS", status="COMPLETED"):
-    return {"__typename": "CheckRun", "name": name, "status": status, "conclusion": conclusion}
-
-
-def rollup(*exam_checks):
-    base = [check("manager"), check("web"), check("tooling"), check("changes"),
-            check("docker", "SKIPPED"), check("exam-integrity / exam-integrity")]
-    return base + list(exam_checks)
-
-
-class Gh:
-    def __init__(self, checks):
-        now = issue_lock.now()
-        claim = issue_lock.render({"session": SESSION, "branch": "f/5-x", "worktree": "C:/wt",
-                                   "claimed": now, "heartbeat": now, "step": "ship"})
-        self.claim = {"body": claim, "url": "https://github.com/o/r/issues/5#issuecomment-77"}
-        self.files = ["labs/manager/app/thing.py"]
-        self.pr = {
-            "author": {"login": "Shashkist"},
-            "body": "What.\n\nCloses #5\n",
-            "headRefOid": HEAD,
-            "commits": [{"oid": HEAD}],
-            "statusCheckRollup": checks,
-            "files": [{"path": f} for f in self.files],
-            "comments": [{"author": {"login": "Shashkist"},
-                          "body": "Review round 1: APPROVE at " + HEAD + "\n\nOk.",
-                          "createdAt": "2026-11-24T10:00:00Z"}],
-        }
-
-    def __call__(self, argv):
-        assert argv[0] not in WRITES and argv[:2] != ["pr", "merge"], "gate must be read-only"
-        if argv[:2] == ["pr", "view"]:
-            return json.dumps(self.pr)
-        if argv[:2] == ["pr", "diff"]:
-            return "\n".join(self.files) + "\n"
-        if argv[0] == "api":
-            path = next((a for a in argv[1:] if a.startswith("repos/")), "").split("?")[0]
-            if path.endswith("/pulls/9"):
-                return json.dumps({"commits": 1})
-            if path.endswith("/pulls/9/commits"):
-                page = [{"sha": HEAD}]
-                return json.dumps([page]) if "--slurp" in argv else json.dumps(page)
-            files = [{"filename": f, "status": "modified"} for f in self.files]
-            return json.dumps({"files": files})
-        if argv[:2] == ["issue", "view"]:
-            return json.dumps({"comments": [self.claim]})
-        return ""
-
-
-def gate(capsys, checks):
-    code = merge_gate.main(["9", "--session", SESSION], run=Gh(checks))
-    lines = [ln for ln in capsys.readouterr().out.splitlines() if ln.strip()]
-    return code, lines
-
-
-def test_default_gate_merges_with_manager_exam_gate_and_reusable_exam_integrity(capsys):
-    assert gate(capsys, rollup(check("manager-exam / exam"), check(NEW_GATE))) == (0, ["MERGE"])
-
-
-@pytest.mark.parametrize("state", ["SKIPPED", "FAILURE"])
-def test_default_gate_holds_when_manager_exam_gate_is_not_success(capsys, state):
-    code, lines = gate(capsys, rollup(check("manager-exam / exam"), check(NEW_GATE, state)))
-    assert code == 1 and "MERGE" not in lines, lines
-    assert any(ln.startswith("HOLD: ") and NEW_GATE in ln for ln in lines), lines
-
-
-def test_default_gate_holds_when_manager_exam_gate_is_missing(capsys):
-    code, lines = gate(capsys, rollup(check("manager-exam / exam")))
-    assert code == 1 and "MERGE" not in lines, lines
-    assert any(ln.startswith("HOLD: ") and NEW_GATE in ln for ln in lines), lines
-
-
-def test_default_gate_holds_for_a_bare_manager_exam_check(capsys):
-    code, lines = gate(capsys, rollup(check("manager-exam")))
-    assert code == 1 and "MERGE" not in lines, lines
-    assert any(ln.startswith("HOLD: ") and NEW_GATE in ln for ln in lines), lines
 
 
 # 8. profile
