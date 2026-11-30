@@ -70,8 +70,12 @@ def _wf() -> dict:
     return data
 
 
-# the tooling pin #364's exam requires (the `tooling` job's profile check uses it too)
-TOOLING_PIN = "95753bb72e9c5d885376311efea91db7272f9d16"
+# the tooling pin #364's exam requires (the `tooling` job's profile check uses it too).
+# Transitional (#796): the v0.1.0 pin or the v0.3.0 pin, never anything else.
+TOOLING_PIN = (
+    "(?:95753bb72e9c5d885376311efea91db7272f9d16"
+    "|12d69b40ce450ec79ab05b2f9d4b9cbfd38316a6)"
+)
 
 
 def _pinned_incident_calls() -> dict:
