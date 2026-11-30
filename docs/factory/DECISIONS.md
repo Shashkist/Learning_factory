@@ -2222,6 +2222,7 @@ in force · factory · 2026-11-30 · revertible
 **Why.** Keeps the trap exactly as the issue asks; the contradiction is inside one new exam, no older exam is touched.
 **Revert.** Restore the `ls-files` assertion (and no lab can pass task 02's setup case).
 **Amendment 1.** A second impossible case, found with the lab built: `test_04_setup_leaves_one_uncommitted_line_that_differs_between_runs` compares stripped output with `" M settings.conf"` (leading space). Same treatment: one more exam-only commit before the code commit, pinning "unstaged change to settings.conf, nothing staged" without the stripped space; other whitespace-edged expected values are checked too.
+**Amendment 2 (from #778 round 1).** 5607f57 also added `test_setup_leaves_every_file_in_the_home_folder_owned_by_student` (stricter) and repaired the quoting of the hostile-config probe's `alias.status` (the single-quoted form broke the probe script under `set -e`). Neither weakens the exam. The round-1 forgeries (a negated `.gitignore` rule, `.git/info/grafts`, an edited commit-graph) are fixed in code on #778; their exam near-misses go to a p3 follow-up, because an exam change after the code commit would force a re-sequence.
 
 ## D221 · #691: after round 2's CHANGES, one fix commit and a fresh reviewer decide PR #777
 in force · factory · 2026-11-30 · revertible
