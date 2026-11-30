@@ -1,0 +1,114 @@
+id: sql-1
+title:
+  en: 'SQL 1: queries and tables with SQLite'
+  he: 'SQL 1: שאילתות וטבלאות עם SQLite'
+description:
+  en: Work with a small shop database in SQLite. Count rows, filter and sort with WHERE and ORDER BY, count per city with GROUP BY, create a table, insert rows, update a price, and learn why an UPDATE needs care.
+  he: עובדים עם מסד נתונים קטן של חנות ב-SQLite. סופרים שורות, מסננים וממיינים עם WHERE ו-ORDER BY, סופרים לפי עיר עם GROUP BY, יוצרים טבלה, מוסיפים שורות, מעדכנים מחיר, ולומדים למה צריך להיזהר עם UPDATE.
+image: term
+time_limit_min: 45
+internet: false
+allow_domains: []
+sudo: false
+status: published
+module: 3
+lesson: 28
+tasks:
+- id: 01-count-customers
+  kind: hands-on
+  checklist:
+  - en: 'The file ~/count.txt exists'
+    he: 'הקובץ ‎~/count.txt‎ קיים'
+  - en: '~/count.txt holds the number of customers'
+    he: 'בקובץ ‎~/count.txt‎ יש את מספר הלקוחות'
+  - en: 'shop.db still holds the original data'
+    he: 'הקובץ ‎shop.db‎ עדיין מכיל את הנתונים המקוריים'
+- id: 02-cheap-products
+  kind: hands-on
+  checklist:
+  - en: 'The file ~/out1.txt exists'
+    he: 'הקובץ ‎~/out1.txt‎ קיים'
+  - en: 'It lists exactly the products that cost less than 50'
+    he: 'הוא מפרט בדיוק את המוצרים שעולים פחות מ-‎50‎'
+  - en: 'The products come cheapest first'
+    he: 'המוצרים מסודרים מהזול ביותר'
+  - en: 'shop.db still holds the original data'
+    he: 'הקובץ ‎shop.db‎ עדיין מכיל את הנתונים המקוריים'
+- id: 03-orders-per-city
+  kind: hands-on
+  checklist:
+  - en: 'The file ~/out2.txt exists'
+    he: 'הקובץ ‎~/out2.txt‎ קיים'
+  - en: 'It has one line for each city'
+    he: 'יש בו שורה אחת לכל עיר'
+  - en: 'Each city has the right number of orders'
+    he: 'לכל עיר יש מספר ההזמנות הנכון'
+  - en: 'shop.db still holds the original data'
+    he: 'הקובץ ‎shop.db‎ עדיין מכיל את הנתונים המקוריים'
+- id: 04-create-suppliers
+  kind: hands-on
+  checklist:
+  - en: 'The table suppliers exists in ~/shop.db'
+    he: 'הטבלה ‎suppliers‎ קיימת ב-‎~/shop.db‎'
+  - en: 'It has exactly the columns id, name and city'
+    he: 'יש לה בדיוק את העמודות ‎id‎, ‎name‎ ו-‎city‎'
+  - en: 'id is the primary key'
+    he: '‎id‎ הוא המפתח הראשי'
+  - en: 'The other tables stay as they were'
+    he: 'שאר הטבלאות נשארו כמו שהיו'
+- id: 05-insert-suppliers
+  kind: hands-on
+  checklist:
+  - en: 'The table suppliers holds exactly 2 rows'
+    he: 'בטבלה ‎suppliers‎ יש בדיוק 2 שורות'
+  - en: 'The rows are (1, Gal Paper, Haifa) and (2, Blue Ink, Eilat)'
+    he: 'השורות הן ‎(1, Gal Paper, Haifa)‎ ו-‎(2, Blue Ink, Eilat)‎'
+  - en: 'The other tables stay as they were'
+    he: 'שאר הטבלאות נשארו כמו שהיו'
+- id: 06-update-price
+  kind: hands-on
+  checklist:
+  - en: 'The price of the stapler is 21'
+    he: 'המחיר של ‎stapler‎ הוא ‎21‎'
+  - en: 'The products table still has its 10 rows'
+    he: 'בטבלה ‎products‎ עדיין יש 10 שורות'
+  - en: 'Nothing else changed: the other products, the customers and the orders are as they were'
+    he: 'שום דבר אחר לא השתנה: שאר המוצרים, הלקוחות וההזמנות כמו שהיו'
+- id: 07-quiz-where-having
+  kind: quiz
+  question:
+    en: |-
+      A query counts the orders of each city:
+
+      ```sql
+      SELECT city, COUNT(*) FROM orders_by_city GROUP BY city;
+      ```
+
+      Which clause keeps only the groups that have more than 3 orders?
+    he: |-
+      שאילתה סופרת את ההזמנות של כל עיר:
+
+      ```sql
+      SELECT city, COUNT(*) FROM orders_by_city GROUP BY city;
+      ```
+
+      איזה סעיף משאיר רק את הקבוצות שיש בהן יותר מ-3 הזמנות?
+  options:
+  - en: WHERE COUNT(*) > 3, because WHERE filters the groups after GROUP BY
+    he: '‎WHERE COUNT(*) > 3‎, כי ‎WHERE‎ מסננת את הקבוצות אחרי ‎GROUP BY‎'
+  - en: ORDER BY COUNT(*) > 3, because ORDER BY removes the groups that are too small
+    he: '‎ORDER BY COUNT(*) > 3‎, כי ‎ORDER BY‎ מסירה קבוצות שקטנות מדי'
+  - en: HAVING COUNT(*) > 3, because HAVING filters the groups after GROUP BY
+    he: '‎HAVING COUNT(*) > 3‎, כי ‎HAVING‎ מסננת את הקבוצות אחרי ‎GROUP BY‎'
+  - en: LIMIT 3, because LIMIT keeps only the groups with more than 3 rows
+    he: '‎LIMIT 3‎, כי ‎LIMIT‎ משאירה רק קבוצות עם יותר מ-3 שורות'
+  correct: 2
+- id: 08-update-trap
+  kind: hands-on
+  checklist:
+  - en: 'The price of the mug is 30'
+    he: 'המחיר של ‎mug‎ הוא ‎30‎'
+  - en: 'The other products still have their original prices'
+    he: 'שאר המוצרים עדיין במחירים המקוריים שלהם'
+  - en: 'The list of products, the customers and the orders remain as they were'
+    he: 'רשימת המוצרים, הלקוחות וההזמנות נשארו כמו שהיו'
