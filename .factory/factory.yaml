@@ -87,6 +87,8 @@ models:
 smoke:
   workflow: server-smoke.yml
 
+ship: {ci: CI, deploy: Deploy}
+
 research_hints:
   - KodeKloud
   - Killercoda
