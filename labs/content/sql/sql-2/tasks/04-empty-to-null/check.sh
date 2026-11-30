@@ -53,7 +53,7 @@ k=$(num "SELECT (SELECT COUNT(*) FROM answers WHERE id IN (2, 4, 6) AND color IS
 if [ "$k" = 5 ]; then
   pass 2
 else
-  fail 2 "the 5 empty values (color of ids 2, 4, 6 and comment of ids 3, 6) must become real NULL, so that IS NULL is true; the text NULL, none or a space is not NULL (changes made in python need commit())"
+  fail 2 "the 5 empty values (color of ids 2, 4, 6 and comment of ids 3, 6) must become real NULL, so that IS NULL is true; the text NULL, none or a space is not NULL (an open transaction is not saved: COMMIT; in the sqlite3 shell after BEGIN, or commit() in python)"
 fi
 if [ -n "$n" ] && [ "$(q "SELECT quote(id), quote(name), quote(color), quote(comment) FROM answers ORDER BY id;")" = "$(r "SELECT quote(id), quote(name), quote(NULLIF(color, '')), quote(NULLIF(comment, '')) FROM answers ORDER BY id;")" ]; then
   pass 3

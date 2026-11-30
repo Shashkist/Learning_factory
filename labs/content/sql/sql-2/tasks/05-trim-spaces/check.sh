@@ -45,7 +45,7 @@ a=$(num "SELECT COUNT(*) FROM visitors WHERE name <> TRIM(name);")
 if [ "$a" = 0 ] && [ -n "$n" ] && [ "$n" != 0 ]; then
   pass 1
 elif [ -n "$a" ] && [ "$a" != 0 ]; then
-  fail 1 "$a name(s) in visitors still have a space at the start or at the end; TRIM(name) removes the spaces from both ends of every row (changes made in python need commit())"
+  fail 1 "$a name(s) in visitors still have a space at the start or at the end; TRIM(name) removes the spaces from both ends of every row (an open transaction is not saved: COMMIT; in the sqlite3 shell after BEGIN, or commit() in python)"
 else
   fail 1 "the table visitors is empty or cannot be read in ~/shop.db; restart the task to get the rows back"
 fi

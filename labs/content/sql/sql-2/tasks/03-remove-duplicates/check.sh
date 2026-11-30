@@ -44,7 +44,7 @@ c=$(num "SELECT COUNT(*) FROM contacts;")
 if [ "$c" = 7 ]; then
   pass 1
 elif [ -n "$c" ]; then
-  fail 1 "contacts has $c rows, it needs exactly 7: 11 rows hold 7 people, so 4 rows are copies and must go (changes made in python need commit() to be saved)"
+  fail 1 "contacts has $c rows, it needs exactly 7: 11 rows hold 7 people, so 4 rows are copies and must go (an open transaction is not saved: COMMIT; in the sqlite3 shell after BEGIN, or commit() in python)"
 else
   fail 1 "the table contacts cannot be read in ~/shop.db; restart the task to get it back"
 fi

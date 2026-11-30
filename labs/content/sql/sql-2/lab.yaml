@@ -108,7 +108,7 @@ tasks:
   checklist:
   - en: 'The file ~/revenue.txt exists'
     he: 'הקובץ ‎~/revenue.txt‎ קיים'
-  - en: 'It holds the total value of all orders (the sum of total in orders)'
-    he: 'הוא מכיל את הערך הכולל של כל ההזמנות (סכום ‎total‎ ב-‎orders‎)'
+  - en: 'It holds the correct total value of all orders, to the cent'
+    he: 'הוא מכיל את הערך הכולל הנכון של כל ההזמנות, עד אגורה'
   - en: 'shop.db still holds the original data'
     he: 'הקובץ ‎shop.db‎ עדיין מכיל את הנתונים המקוריים'

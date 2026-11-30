@@ -80,6 +80,7 @@ if lines and not any(is_num(t) or NAME.fullmatch(t) for t in lines[0]):
 rows = Counter()
 bad = 0
 nonum = 0
+nonum_names = []
 for toks in lines:
     names = [t for t in toks if NAME.fullmatch(t)]
     nums = [t for t in toks if is_num(t)]
@@ -92,16 +93,18 @@ for toks in lines:
         bad += 1
         if names and not nums:
             nonum += 1
-print(len(lines), bad, nonum, 1 if rows == EXP and not bad else 0)
+            nonum_names.append(names[0])
+lj = 1 if nonum and not bad - nonum and sorted(nonum_names) == ["customer-03", "customer-06", "customer-08"] else 0
+print(len(lines), bad, nonum, 1 if rows == EXP and not bad else 0, lj)
 PY_EOF
   res=$(timeout 10 python3 -I "$w/p.py" <"$w/in.txt" 2>/dev/null | head -c 100 | tr -cd '0-9 ')
   set -- $res
-  n=${1:-x}; bad=${2:-x}; nonum=${3:-x}; match=${4:-0}
+  n=${1:-x}; bad=${2:-x}; nonum=${3:-x}; match=${4:-0}; lj=${5:-0}
   if [ "$n" = 10 ] && [ "$bad" = 0 ]; then
     pass 2
   elif [ "$n" = x ]; then
     fail 2 "~/report.txt could not be read as lines of text; write the plain output of your query into it"
-  elif [ "$nonum" != 0 ]; then
+  elif [ "$lj" = 1 ]; then
     fail 2 "a line has a customer name but no total: a LEFT JOIN also lists the customers without orders, with an empty total; use INNER JOIN to get one line for each order"
   elif [ "$bad" != 0 ]; then
     fail 2 "$bad line(s) of ~/report.txt are not a customer name with a total; each line needs exactly two fields, the name and the total of one order, plus at most one header line"
