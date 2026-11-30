@@ -1,0 +1,114 @@
+id: sql-2
+title:
+  en: 'SQL 2: joins, cleaning data and preparing it for AI'
+  he: 'SQL 2: חיבור טבלאות (JOIN), ניקוי נתונים והכנתם ל-AI'
+description:
+  en: 'Work with a small shop database in SQLite. Join customers and orders with INNER JOIN and LEFT JOIN, remove duplicate rows, turn empty strings into NULL, trim spaces, export a clean CSV for an AI tool, and meet a JOIN that gives a wrong total.'
+  he: 'עובדים עם מסד נתונים קטן של חנות ב-SQLite. מחברים לקוחות והזמנות עם INNER JOIN ו-LEFT JOIN, מסירים שורות כפולות, הופכים מחרוזות ריקות ל-NULL, מנקים רווחים, מייצאים CSV נקי לכלי AI, ופוגשים JOIN שנותן סכום שגוי.'
+image: term
+time_limit_min: 45
+internet: false
+allow_domains: []
+sudo: false
+status: published
+module: 3
+lesson: 29
+tasks:
+- id: 01-inner-join-report
+  kind: hands-on
+  checklist:
+  - en: 'The file ~/report.txt exists'
+    he: 'הקובץ ‎~/report.txt‎ קיים'
+  - en: 'It has one line for each of the 10 orders: a customer name and a total'
+    he: 'יש בו שורה אחת לכל אחת מ-10 ההזמנות: שם לקוח וסכום'
+  - en: 'Each line has the right customer and the right total'
+    he: 'בכל שורה יש את הלקוח הנכון ואת הסכום הנכון'
+  - en: 'shop.db still holds the original data'
+    he: 'הקובץ ‎shop.db‎ עדיין מכיל את הנתונים המקוריים'
+- id: 02-left-join-no-orders
+  kind: hands-on
+  checklist:
+  - en: 'The file ~/no_orders.txt exists'
+    he: 'הקובץ ‎~/no_orders.txt‎ קיים'
+  - en: 'It lists 3 customers, one name on each line'
+    he: 'הוא מפרט 3 לקוחות, שם אחד בכל שורה'
+  - en: 'The customers are customer-03, customer-06 and customer-08'
+    he: 'הלקוחות הם ‎customer-03‎, ‎customer-06‎ ו-‎customer-08‎'
+  - en: 'shop.db still holds the original data'
+    he: 'הקובץ ‎shop.db‎ עדיין מכיל את הנתונים המקוריים'
+- id: 03-remove-duplicates
+  kind: hands-on
+  checklist:
+  - en: 'The table contacts holds exactly 7 rows'
+    he: 'בטבלה ‎contacts‎ יש בדיוק 7 שורות'
+  - en: 'Every person is in contacts only once (emails are equal when you ignore case and spaces)'
+    he: 'כל אדם מופיע ב-‎contacts‎ פעם אחת בלבד (אימיילים שווים כשמתעלמים מאותיות ומרווחים)'
+  - en: 'The row with the lowest id of each person is kept, with its name'
+    he: 'נשארה השורה עם ה-‎id‎ הנמוך ביותר של כל אדם, עם השם שלה'
+- id: 04-empty-to-null
+  kind: hands-on
+  checklist:
+  - en: 'color and comment hold no empty string'
+    he: 'ב-‎color‎ וב-‎comment‎ לא נשארה מחרוזת ריקה'
+  - en: 'The empty values (color of ids 2, 4, 6 and comment of ids 3, 6) are real NULL'
+    he: 'הערכים הריקים (‎color‎ של ‎id‎ 2, 4, 6 ו-‎comment‎ של ‎id‎ 3, 6) הם ‎NULL‎ אמיתי'
+  - en: 'Nothing else changed: the NULL of id 9 stays and the other values and all 9 rows are as they were'
+    he: 'שום דבר אחר לא השתנה: ה-‎NULL‎ של ‎id‎ 9 נשאר, ושאר הערכים וכל 9 השורות כמו שהיו'
+- id: 05-trim-spaces
+  kind: hands-on
+  checklist:
+  - en: 'The name of every visitor has no space at the start or at the end'
+    he: 'בשם של כל מבקר אין רווח בתחילה או בסוף'
+  - en: 'The city of every visitor has no space at the start or at the end'
+    he: 'בעיר של כל מבקר אין רווח בתחילה או בסוף'
+  - en: 'The spaces inside a name stay (Lior Peretz), and the 8 rows keep their ids'
+    he: 'הרווחים בתוך שם נשארים (‎Lior Peretz‎), ו-8 השורות שומרות על ה-‎id‎ שלהן'
+- id: 06-export-clean-csv
+  kind: hands-on
+  checklist:
+  - en: 'The file ~/clean.csv exists'
+    he: 'הקובץ ‎~/clean.csv‎ קיים'
+  - en: 'The first line is the header id,name,email,city'
+    he: 'השורה הראשונה היא הכותרת ‎id,name,email,city‎'
+  - en: 'It has one clean row for each person: trimmed, lower case email, the lowest id, quotes where a value has a comma'
+    he: 'יש בו שורה נקייה אחת לכל אדם: בלי רווחים, אימייל באותיות קטנות, ה-‎id‎ הנמוך ביותר, וגרשיים איפה שבערך יש פסיק'
+  - en: 'The table signups is still in shop.db'
+    he: 'הטבלה ‎signups‎ עדיין נמצאת ב-‎shop.db‎'
+- id: 07-quiz-null-equals-null
+  kind: quiz
+  question:
+    en: |-
+      Look at this query:
+
+      ```sql
+      SELECT 'same' WHERE NULL = NULL;
+      ```
+
+      It returns no rows. Why is `NULL = NULL` not true?
+    he: |-
+      הסתכלו על השאילתה הזאת:
+
+      ```sql
+      SELECT 'same' WHERE NULL = NULL;
+      ```
+
+      היא לא מחזירה אף שורה. למה `NULL = NULL` אינו נכון?
+  options:
+  - en: 'NULL is an empty string, and SQLite never compares empty strings with ='
+    he: '‎NULL‎ הוא מחרוזת ריקה, ו-SQLite אף פעם לא משווה מחרוזות ריקות עם ‎=‎'
+  - en: 'NULL means an unknown value, so comparing two unknowns gives unknown, not true; to test for NULL use IS NULL'
+    he: '‎NULL‎ פירושו ערך לא ידוע, ולכן השוואה בין שני ערכים לא ידועים נותנת תוצאה לא ידועה ולא אמת; כדי לבדוק ‎NULL‎ משתמשים ב-‎IS NULL‎'
+  - en: 'NULL is zero, and SQLite refuses to compare zeros with ='
+    he: '‎NULL‎ הוא אפס, ו-SQLite מסרבת להשוות אפסים עם ‎=‎'
+  - en: 'NULL = NULL is true, but SELECT hides every row that holds NULL'
+    he: '‎NULL = NULL‎ נכון, אבל ‎SELECT‎ מסתיר כל שורה שיש בה ‎NULL‎'
+  correct: 1
+- id: 08-join-trap
+  kind: hands-on
+  checklist:
+  - en: 'The file ~/revenue.txt exists'
+    he: 'הקובץ ‎~/revenue.txt‎ קיים'
+  - en: 'It holds the total value of all orders (the sum of total in orders)'
+    he: 'הוא מכיל את הערך הכולל של כל ההזמנות (סכום ‎total‎ ב-‎orders‎)'
+  - en: 'shop.db still holds the original data'
+    he: 'הקובץ ‎shop.db‎ עדיין מכיל את הנתונים המקוריים'
