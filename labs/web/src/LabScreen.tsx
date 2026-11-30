@@ -165,6 +165,7 @@ export default function LabScreen({
   const [dragging, setDragging] = useState(false);
   const [pane, setPane] = useState<Pane>("tasks");
   const [done, setDone] = useState(false);
+  const [shown, setShown] = useState(0); // bumped on every move (show() or the open-tasks list): a restart of the same task id resets the pane boundary
   const [labTitle, setTitle] = useState<Bi | null>(null);
   const [pending, setPending] = useState(false);
   const [solutions, setSolutions] = useState<Record<string, Bi | null>>({}); // per task id, fetched once; null: locked
@@ -191,6 +192,7 @@ export default function LabScreen({
   }, []);
 
   const show = (next: Task) => {
+    setShown((n) => n + 1);
     setDone(false);
     setOpen(null);
     setTask(next);
@@ -455,6 +457,7 @@ export default function LabScreen({
         const rest = list.tasks.filter((x) => x.state !== "passed");
         if (rest.length) {
           setOpen(rest.map((x) => ({ id: x.id, title: x.title })));
+          setShown((n) => n + 1);
           setDone(false);
         } else {
           setOpen(null);
@@ -674,7 +677,7 @@ export default function LabScreen({
                 : ""}
           </p>
           <PaneBoundary
-            key={`${task.id}:${lang}`}
+            key={`${task.id}:${lang}:${shown}:${done ? "done" : tab}`}
             fallback={
               <p role="alert" className="alert danger">
                 {t("lab.error.render")}
