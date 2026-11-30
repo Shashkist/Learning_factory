@@ -684,108 +684,108 @@ export default function LabScreen({
             }
           >
             <Render>{() => (
-          <>
-          {open ? (
-              <ul className="lab-open">
-                {open.map((o) => (
-                  <li key={o.id}>
-                    <button
-                      type="button"
-                      disabled={pending}
-                      onClick={() =>
-                        run(async () => {
-                          const next = await call<Task>("POST", `${base}/${o.id}/show`);
-                          focusTask.current = true;
-                          show(next);
-                        }, "lab.error.show")
-                      }
-                    >
-                      {o.title[lang]}
-                    </button>
-                  </li>
-                ))}
-              </ul>
-          ) : done ? (
-            <p>{toLabs}</p>
-          ) : tab === "solution" ? (
-            solutions[task.id] ? (
-              <Text md={solutions[task.id]![lang]} title="" />
-            ) : task.solution_available && solutions[task.id] === undefined ? null : (
               <>
-                <p>{t("lab.solution.none")}</p>
-                {hands && (
+                {open ? (
+                    <ul className="lab-open">
+                      {open.map((o) => (
+                        <li key={o.id}>
+                          <button
+                            type="button"
+                            disabled={pending}
+                            onClick={() =>
+                              run(async () => {
+                                const next = await call<Task>("POST", `${base}/${o.id}/show`);
+                                focusTask.current = true;
+                                show(next);
+                              }, "lab.error.show")
+                            }
+                          >
+                            {o.title[lang]}
+                          </button>
+                        </li>
+                      ))}
+                    </ul>
+                ) : done ? (
+                  <p>{toLabs}</p>
+                ) : tab === "solution" ? (
+                  solutions[task.id] ? (
+                    <Text md={solutions[task.id]![lang]} title="" />
+                  ) : task.solution_available && solutions[task.id] === undefined ? null : (
+                    <>
+                      <p>{t("lab.solution.none")}</p>
+                      {hands && (
+                        <>
+                          <p>{t("lab.solution.hint")}</p>
+                          {checkButton}
+                        </>
+                      )}
+                    </>
+                  )
+                ) : (
                   <>
-                    <p>{t("lab.solution.hint")}</p>
-                    {checkButton}
+                    <h2 ref={heading} tabIndex={-1}>
+                      {task.title[lang]}
+                    </h2>
+                    {hands ? (
+                      <>
+                        {task.text && (
+                          <Text md={task.text[lang]} title={task.title[lang]} />
+                        )}
+                        <ul className="lab-checklist">
+                          {(task.checklist ?? []).map((text, i) => {
+                            const c = { n: i + 1, text };
+                            const r = rows?.[c.n];
+                            return (
+                              <li key={c.n} className={r ? (r.passed ? "ok" : "bad") : undefined}>
+                                {r && (r.passed ? "✓ " : "✗ ")}
+                                {c.text[lang]}
+                                {r && !r.passed && r.hint && (
+                                  <div className="alert danger">{r.hint}</div>
+                                )}
+                              </li>
+                            );
+                          })}
+                        </ul>
+                        {checkButton}
+                      </>
+                    ) : (
+                      <>
+                        <p>{task.question?.[lang]}</p>
+                        <div role="radiogroup" aria-label={task.question?.[lang]}>
+                          {(task.options ?? []).map((o, i) => (
+                            <label key={i}>
+                              <input
+                                type="radio"
+                                name="option"
+                                checked={choice === i}
+                                onChange={() => setChoice(i)}
+                              />
+                              {o[lang]}
+                            </label>
+                          ))}
+                        </div>
+                        <button
+                          className="primary"
+                          aria-busy={pending}
+                          onClick={answer}
+                          disabled={choice === null || pending}
+                        >
+                          {t("lab.answer")}
+                        </button>
+                      </>
+                    )}
+                    <div aria-live="polite">
+                      {verdictText && (
+                        <p
+                          className={`alert ${verdict === "correct" ? "success" : verdict === "incorrect" ? "danger" : "warning"}`}
+                        >
+                          {verdictText}
+                        </p>
+                      )}
+                    </div>
                   </>
                 )}
               </>
-            )
-          ) : (
-            <>
-              <h2 ref={heading} tabIndex={-1}>
-                {task.title[lang]}
-              </h2>
-              {hands ? (
-                <>
-                  {task.text && (
-                    <Text md={task.text[lang]} title={task.title[lang]} />
-                  )}
-                  <ul className="lab-checklist">
-                    {(task.checklist ?? []).map((text, i) => {
-                      const c = { n: i + 1, text };
-                      const r = rows?.[c.n];
-                      return (
-                        <li key={c.n} className={r ? (r.passed ? "ok" : "bad") : undefined}>
-                          {r && (r.passed ? "✓ " : "✗ ")}
-                          {c.text[lang]}
-                          {r && !r.passed && r.hint && (
-                            <div className="alert danger">{r.hint}</div>
-                          )}
-                        </li>
-                      );
-                    })}
-                  </ul>
-                  {checkButton}
-                </>
-              ) : (
-                <>
-                  <p>{task.question?.[lang]}</p>
-                  <div role="radiogroup" aria-label={task.question?.[lang]}>
-                    {(task.options ?? []).map((o, i) => (
-                      <label key={i}>
-                        <input
-                          type="radio"
-                          name="option"
-                          checked={choice === i}
-                          onChange={() => setChoice(i)}
-                        />
-                        {o[lang]}
-                      </label>
-                    ))}
-                  </div>
-                  <button
-                    className="primary"
-                    aria-busy={pending}
-                    onClick={answer}
-                    disabled={choice === null || pending}
-                  >
-                    {t("lab.answer")}
-                  </button>
-                </>
-              )}
-              <div aria-live="polite">
-                {verdictText && (
-                  <p
-                    className={`alert ${verdict === "correct" ? "success" : verdict === "incorrect" ? "danger" : "warning"}`}
-                  >
-                    {verdictText}
-                  </p>
-                )}
-              </div>
-            </>
-          )}
-          </>
             )}</Render>
           </PaneBoundary>
         </div>
