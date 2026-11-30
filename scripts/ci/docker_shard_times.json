@@ -42,7 +42,6 @@
   "tests/acceptance/test_issue_690_api_1_lab.py": 340.8,
   "tests/acceptance/test_issue_691_sql_1_lab.py": 255.7,
   "tests/acceptance/test_issue_692_sql_2_lab.py": 352.8,
-  "tests/acceptance/test_issue_693_flask_1_lab.py": 349.7,
   "tests/acceptance/test_issue_694_git_1_lab.py": 155.0,
   "tests/acceptance/test_issue_695_git_2_lab.py": 252.7,
   "tests/acceptance/test_issue_716_bash1_check_fixes.py": 45.8,

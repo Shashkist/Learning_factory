@@ -58,6 +58,44 @@ def test_load_times_reads_named_file_and_rejects_bad_ones(tmp_path, monkeypatch)
         docker_shard.load_times()
 
 
+def test_load_times_rejects_non_positive_or_non_finite_numbers(tmp_path, monkeypatch):
+    import docker_shard
+
+    bad = tmp_path / "t.json"
+    monkeypatch.setenv("LF_DOCKER_SHARD_TIMES", str(bad))
+    for text in (
+        '{"seconds_per_case": 0, "files": {}}',
+        '{"seconds_per_case": -1, "files": {}}',
+        '{"seconds_per_case": NaN, "files": {}}',
+        '{"seconds_per_case": Infinity, "files": {}}',
+        '{"seconds_per_case": 2, "files": {"a.py": -1}}',
+        '{"seconds_per_case": 2, "files": {"a.py": NaN}}',
+        '{"seconds_per_case": 2, "files": {"a.py": Infinity}}',
+    ):
+        bad.write_text(text, encoding="utf-8")
+        with pytest.raises(pytest.UsageError, match="LF_DOCKER_SHARD_TIMES.*t.json"):
+            docker_shard.load_times()
+
+
+def test_absent_files_pack_proportionally_to_counts_for_any_per_case():
+    counts = {f"f{i}.py": c for i, c in enumerate([7, 7, 5, 5, 5, 3, 3, 2, 2, 1, 1])}
+    for per_case in (4.0, 4.1, 4.2, 0.3, 3.7):
+        assert partition(counts, 3, {}, per_case) == partition(counts, 3)
+
+
+def test_times_script_takes_the_max_per_file_across_reports(tmp_path):
+    from docker_shard_times import build
+
+    for k, secs in ((1, (1.0, 1.0)), (2, (5.0,))):
+        d = tmp_path / f"docker-shard-{k}"
+        d.mkdir()
+        cases = "".join(f'<testcase classname="t.test_a" time="{s}"/>' for s in secs)
+        (d / "docker-acceptance.xml").write_text(
+            f"<testsuites><testsuite>{cases}</testsuite></testsuites>", encoding="utf-8"
+        )
+    assert build(tmp_path) == {"seconds_per_case": 5.0, "files": {"t/test_a.py": 5.0}}
+
+
 def test_times_script_sums_seconds_per_file_and_averages_per_case(tmp_path):
     from docker_shard_times import build
 
