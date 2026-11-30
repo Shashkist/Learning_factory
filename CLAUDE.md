@@ -2,7 +2,7 @@
 
 This repo is built by a **software factory**: an autonomous manager agent that picks GitHub issues, builds them with worker agents, ships them and closes them with evidence. Humans steer it. They don't do the work.
 
-**If you were asked to "continue the factory" (or "continue", "resume"), load the plugin skill `factory:factory` (the factory methodology plugin, pinned by the runner) and follow it, dispatching the plugin role agents `factory:exam-writer`, `factory:implementer`, `factory:reviewer` and `factory:researcher`.** A session not started by the laptop runner first starts Claude Code with the pinned plugin, `claude --plugin-dir "$env:LOCALAPPDATA\learning-factory\factory-v0.2.0\plugin"`, with `$env:LOCALAPPDATA\learning-factory\bin` first on PATH (where the runner installs the `factory-tools` shims). It starts from `docs/factory/STATE.md`; project facts come from `factory-tools methodology render`.
+**If you were asked to "continue the factory" (or "continue", "resume"), load the plugin skill `factory:factory` (the factory methodology plugin, pinned by the runner) and follow it, dispatching the plugin role agents `factory:exam-writer`, `factory:implementer`, `factory:reviewer` and `factory:researcher`.** A session not started by the laptop runner first starts Claude Code with the pinned plugin and the `factory-tools` shims (installed by the runner) first on PATH, in PowerShell: `$env:PATH = "$env:LOCALAPPDATA\learning-factory\bin;$env:PATH"; claude --plugin-dir "$env:LOCALAPPDATA\learning-factory\factory-v0.3.0\plugin"`. It starts from `docs/factory/STATE.md`; project facts come from `factory-tools methodology render`.
 
 Read first:
 - `docs/superpowers/specs/2026-11-14-lab-platform-design.md`: what we are building (the spec).
