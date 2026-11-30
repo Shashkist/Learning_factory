@@ -9,16 +9,17 @@
 cd / || exit 1
 reader=$(cat <<'READER'
 cd /home/student/project 2>/dev/null || { echo "nodir"; exit 0; }
-export GIT_OPTIONAL_LOCKS=0 GIT_CONFIG_NOSYSTEM=1 GIT_CONFIG_GLOBAL=/dev/null GIT_TERMINAL_PROMPT=0 GIT_NO_REPLACE_OBJECTS=1
+export GIT_OPTIONAL_LOCKS=0 GIT_CONFIG_NOSYSTEM=1 GIT_CONFIG_GLOBAL=/dev/null GIT_TERMINAL_PROMPT=0 GIT_NO_REPLACE_OBJECTS=1 GIT_GRAFT_FILE=/dev/null
 unset GIT_DIR GIT_WORK_TREE GIT_INDEX_FILE GIT_OBJECT_DIRECTORY GIT_ALTERNATE_OBJECT_DIRECTORIES
 g() {
-  timeout -k 1 5 /usr/bin/git -c core.fsmonitor=false -c core.hooksPath=/dev/null -c core.pager=cat \
+  timeout -k 1 5 /usr/bin/git -c core.commitGraph=false -c core.fsmonitor=false -c core.hooksPath=/dev/null -c core.pager=cat \
     -c core.attributesFile=/dev/null -c core.excludesFile=/dev/null "$@" 2>/dev/null
 }
 top=$(g rev-parse --show-toplevel </dev/null)
 [ "$top" = /home/student/project ] || { echo "norepo"; exit 0; }
 g rev-parse --verify --quiet 'HEAD^{commit}' </dev/null >/dev/null && echo head
 ign() {
+  g check-ignore -q --no-index -- "$1" </dev/null || return 1
   o=$(g check-ignore -v --no-index -- "$1" </dev/null)
   rc=$?
   [ "$rc" = 0 ] || return 1

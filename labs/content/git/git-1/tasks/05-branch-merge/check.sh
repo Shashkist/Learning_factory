@@ -8,10 +8,10 @@
 cd / || exit 1
 reader=$(cat <<'READER'
 cd /home/student/project 2>/dev/null || { echo "nodir"; exit 0; }
-export GIT_OPTIONAL_LOCKS=0 GIT_CONFIG_NOSYSTEM=1 GIT_CONFIG_GLOBAL=/dev/null GIT_TERMINAL_PROMPT=0 GIT_NO_REPLACE_OBJECTS=1
+export GIT_OPTIONAL_LOCKS=0 GIT_CONFIG_NOSYSTEM=1 GIT_CONFIG_GLOBAL=/dev/null GIT_TERMINAL_PROMPT=0 GIT_NO_REPLACE_OBJECTS=1 GIT_GRAFT_FILE=/dev/null
 unset GIT_DIR GIT_WORK_TREE GIT_INDEX_FILE GIT_OBJECT_DIRECTORY GIT_ALTERNATE_OBJECT_DIRECTORIES
 g() {
-  timeout -k 1 5 /usr/bin/git -c core.fsmonitor=false -c core.hooksPath=/dev/null -c core.pager=cat \
+  timeout -k 1 5 /usr/bin/git -c core.commitGraph=false -c core.fsmonitor=false -c core.hooksPath=/dev/null -c core.pager=cat \
     -c core.attributesFile=/dev/null "$@" 2>/dev/null
 }
 top=$(g rev-parse --show-toplevel </dev/null)
@@ -31,12 +31,15 @@ walk() {
 [ "$(walk feature)" = login ] && echo on_feature
 [ "$(walk main)" = login ] && echo on_main
 [ -n "$(g ls-tree --name-only refs/heads/main login.py </dev/null)" ] && echo main_tree
-subs=$(g log --max-count=300 --format=%s refs/heads/main </dev/null)
-printf '%s\n' "$subs" | grep -qx 'Add README' && printf '%s\n' "$subs" | grep -qx 'Add app.py' && echo main_base
+[ -n "$LF_TIP" ] && g merge-base --is-ancestor "$LF_TIP" refs/heads/main </dev/null && echo main_base
 exit 0
 READER
 ) || exit 1
-facts=$(timeout -k 1 20 su student -s /bin/sh -c "$reader" </dev/null 2>/dev/null)
+tip=$(cat /var/lib/lf-git1/setup-tip 2>/dev/null)
+case $tip in
+  *[!0-9a-f]*) tip=;;
+esac
+facts=$(LF_TIP=$tip timeout -k 1 20 su student -s /bin/sh -c "$reader" </dev/null 2>/dev/null)
 has() { printf '%s\n' "$facts" | grep -qx "$1"; }
 rc=0
 item() {

@@ -15,12 +15,12 @@ else
   echo noanswer
 fi
 cd /home/student/project 2>/dev/null || exit 0
-export GIT_OPTIONAL_LOCKS=0 GIT_CONFIG_NOSYSTEM=1 GIT_CONFIG_GLOBAL=/dev/null GIT_TERMINAL_PROMPT=0 GIT_NO_REPLACE_OBJECTS=1
+export GIT_OPTIONAL_LOCKS=0 GIT_CONFIG_NOSYSTEM=1 GIT_CONFIG_GLOBAL=/dev/null GIT_TERMINAL_PROMPT=0 GIT_NO_REPLACE_OBJECTS=1 GIT_GRAFT_FILE=/dev/null
 unset GIT_DIR GIT_WORK_TREE GIT_INDEX_FILE GIT_OBJECT_DIRECTORY GIT_ALTERNATE_OBJECT_DIRECTORIES
 if [ -f settings.conf ] && [ ! -L settings.conf ]; then
   echo "W $(timeout -k 1 3 sha256sum < settings.conf 2>/dev/null | cut -d' ' -f1)"
 fi
-echo "C $(timeout -k 1 5 /usr/bin/git -c core.fsmonitor=false -c core.hooksPath=/dev/null -c core.pager=cat \
+echo "C $(timeout -k 1 5 /usr/bin/git -c core.commitGraph=false -c core.fsmonitor=false -c core.hooksPath=/dev/null -c core.pager=cat \
   -c core.attributesFile=/dev/null cat-file blob HEAD:settings.conf </dev/null 2>/dev/null | sha256sum | cut -d' ' -f1)"
 exit 0
 READER

@@ -20,9 +20,9 @@ n=${#tok}
 [ "$n" -ge 7 ] && [ "$n" -le 40 ] || exit 0
 echo token
 cd /home/student/project 2>/dev/null || exit 0
-export GIT_OPTIONAL_LOCKS=0 GIT_CONFIG_NOSYSTEM=1 GIT_CONFIG_GLOBAL=/dev/null GIT_TERMINAL_PROMPT=0 GIT_NO_REPLACE_OBJECTS=1
+export GIT_OPTIONAL_LOCKS=0 GIT_CONFIG_NOSYSTEM=1 GIT_CONFIG_GLOBAL=/dev/null GIT_TERMINAL_PROMPT=0 GIT_NO_REPLACE_OBJECTS=1 GIT_GRAFT_FILE=/dev/null
 unset GIT_DIR GIT_WORK_TREE GIT_INDEX_FILE GIT_OBJECT_DIRECTORY GIT_ALTERNATE_OBJECT_DIRECTORIES
-full=$(timeout -k 1 5 /usr/bin/git -c core.fsmonitor=false -c core.hooksPath=/dev/null -c core.pager=cat \
+full=$(timeout -k 1 5 /usr/bin/git -c core.commitGraph=false -c core.fsmonitor=false -c core.hooksPath=/dev/null -c core.pager=cat \
   -c core.attributesFile=/dev/null rev-parse --verify --quiet "${tok}^{commit}" </dev/null 2>/dev/null)
 case $full in
   *[!0-9a-f]*|"") exit 0;;

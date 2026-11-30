@@ -9,14 +9,13 @@ mkdir -p "$S" || exit 1
 chmod 0700 "$S"
 rm -f -- "$S/config-commit"
 script=$(cat <<'BUILD'
+chmod u+rwx /home/student 2>/dev/null
 cd /home/student || exit 1
-chmod u+rwx . 2>/dev/null
-for d in project .config/git config-commit.txt; do
+for d in project .config/git .gitconfig config-commit.txt; do
   [ -e "$d" ] || [ -L "$d" ] || continue
   [ -L "$d" ] || chmod -R u+rwx -- "$d" 2>/dev/null
   rm -rf -- "$d"
 done
-rm -rf -- .gitconfig
 export GIT_CONFIG_NOSYSTEM=1 GIT_CONFIG_GLOBAL=/dev/null GIT_TERMINAL_PROMPT=0
 umask 022
 rnd() { od -An -N4 -tu4 /dev/urandom | tr -d ' \n'; }
