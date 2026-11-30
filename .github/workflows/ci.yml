@@ -388,7 +388,7 @@ jobs:
         .github/workflows/ci.yml
         scripts/ci/**
 
-  # Factory tooling tests (progress, crew, issue lock, guard). A job of their
+  # Factory tooling tests (progress, crew, guard). A job of their
   # own: code from the PR never runs before the exam-integrity check above, and
   # a failing tooling test cannot hide that check's verdict (#249).
   tooling:
