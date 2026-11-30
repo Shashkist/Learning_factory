@@ -53,8 +53,8 @@ async function openLab(page: Page, lang: Lang, width: number, height: number) {
     json(
       route,
       state.fail
-        ? { passed: false, attempts: 1, reason: null, checklist: [{ n: 1, passed: false, hint: HINT }] }
-        : { passed: true, attempts: 1, reason: null, checklist: [{ n: 1, passed: true, hint: null }] },
+        ? { passed: false, attempts: 1, reason: null, checklist: [{ n: 1, text: { en: "Done", he: "בוצע" }, passed: false, hint: HINT }] }
+        : { passed: true, attempts: 1, reason: null, checklist: [{ n: 1, text: { en: "Done", he: "בוצע" }, passed: true, hint: null }] },
     ),
   );
   await page.route("**/api/sessions/s-e2e/tasks", (route) =>
