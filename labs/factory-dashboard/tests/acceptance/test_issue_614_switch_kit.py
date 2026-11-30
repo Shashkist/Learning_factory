@@ -29,6 +29,9 @@ RUNNER_FILES = [POLL, HOOKS]
 
 TAG = "v0.2.0"
 SHA = "29a613e65389cbee2dc646cec25e71863d00064c"
+# Later pin moves the owner recorded after #614 (D227, O33; D228). In the scratch copy the exam
+# turns such a pin back into the #614 pin, so the #614 diff is still checked line by line.
+LATER_PINS = [("v0.3.0", "12d69b40ce450ec79ab05b2f9d4b9cbfd38316a6")]
 GUARD_COMMAND = 'python "C:/projects/Learning_factory/scripts/factory_guard.py"'
 PROGRESS_SUBCOMMANDS = ("pass-start", "pass-end", "runner-state", "publish")
 
@@ -99,7 +102,30 @@ def make_sandbox(base, files, source_root=ROOT):
         dst.parent.mkdir(parents=True, exist_ok=True)
         shutil.copyfile(source_root / rel, dst)
     _git(base, "init", "-q")
+    unpin_later(base)
     return base
+
+
+def pinned_pair(text):
+    """The (tag, sha) the runner text pins in `$FactoryTag = '...'` and `$FactorySha = '...'`."""
+    tag = re.search(r"^\$FactoryTag\s*=\s*'([^']+)'", text, re.M)
+    sha = re.search(r"^\$FactorySha\s*=\s*'([0-9a-f]{40})'", text, re.M)
+    return (tag.group(1) if tag else None, sha.group(1) if sha else None)
+
+
+def unpin_later(base):
+    """If the copied runner pins a later recorded pair, write the #614 pair back in its place."""
+    poll = base / POLL
+    if not poll.is_file():
+        return
+    text = poll.read_bytes().decode("utf-8")
+    for later_tag, later_sha in LATER_PINS:
+        if pinned_pair(text) == (later_tag, later_sha):
+            text = re.sub(r"^(\$FactoryTag\s*=\s*)'[^']+'", lambda m: f"{m.group(1)}'{TAG}'",
+                          text, count=1, flags=re.M)
+            text = re.sub(r"^(\$FactorySha\s*=\s*)'[0-9a-f]{40}'",
+                          lambda m: f"{m.group(1)}'{SHA}'", text, count=1, flags=re.M)
+            poll.write_bytes(text.encode("utf-8"))
 
 
 def classify(base, diff):
@@ -208,6 +234,13 @@ def test_runner_refuses_a_clone_whose_head_is_not_the_pinned_sha(result):
         or re.search(r"-(ne|eq|ceq|cne|notmatch)\b", ln) and any("$" + v in ln for v in sha_vars)
     ]
     assert compares, "HEAD from rev-parse must be compared with the pinned SHA variable"
+
+
+def test_real_runner_pins_the_614_pair_or_a_recorded_later_pair():
+    """The runner in the repository (not the scratch copy) pins a tag and its full SHA together,
+    and only a pair this exam knows: the #614 one or a later one recorded in a D-entry."""
+    pair = pinned_pair((ROOT / POLL).read_bytes().decode("utf-8"))
+    assert pair in [(TAG, SHA), *LATER_PINS], f"unknown runner pin {pair}"
 
 
 def test_runner_installs_factory_tools_from_the_clone_and_loads_the_plugin(result):
