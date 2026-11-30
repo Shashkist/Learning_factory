@@ -11,13 +11,13 @@ cd /home/student/project 2>/dev/null || { echo "nodir"; exit 0; }
 export GIT_OPTIONAL_LOCKS=0 GIT_CONFIG_NOSYSTEM=1 GIT_CONFIG_GLOBAL=/dev/null GIT_TERMINAL_PROMPT=0 GIT_NO_REPLACE_OBJECTS=1 GIT_GRAFT_FILE=/dev/null
 unset GIT_DIR GIT_WORK_TREE GIT_INDEX_FILE GIT_OBJECT_DIRECTORY GIT_ALTERNATE_OBJECT_DIRECTORIES
 g() {
-  timeout -k 1 5 /usr/bin/git -c core.commitGraph=false -c core.fsmonitor=false -c core.hooksPath=/dev/null -c core.pager=cat \
+  timeout -k 1 5 /usr/bin/git -c core.commitGraph=false -c core.fsmonitor=false -c core.hooksPath=/dev/null -c core.pager=cat -c log.showSignature=false \
     -c core.attributesFile=/dev/null "$@" 2>/dev/null
 }
 top=$(g rev-parse --show-toplevel </dev/null)
 [ "$top" = /home/student/project ] || { echo "norepo"; exit 0; }
 anc() { [ -n "$1" ] && g merge-base --is-ancestor "$1" "$2" </dev/null; }
-clean() { st=$(g status --porcelain </dev/null) && [ -z "$st" ]; }
+clean() { st=$(g status --porcelain --untracked-files=normal </dev/null) && [ -z "$st" ] && lv=$(g ls-files -v </dev/null) && ! printf '%s\n' "$lv" | grep -q '^[a-zS] '; }
 onmain() { [ "$(g symbolic-ref -q HEAD </dev/null)" = refs/heads/main ]; }
 found=$(g log --max-count=300 --format='%H %s' refs/heads/feature </dev/null | while IFS= read -r line; do
   h=${line%% *}
@@ -53,7 +53,7 @@ item 1 $st "feature has no commit Add search with the original search.py; that c
 st=no; has feature_base && st=ok
 item 2 $st "feature must still start with Add README and Add app.py; do not rebuild it, bring the Add search commit onto it"
 st=no; has main_back && st=ok
-item 3 $st "the last commit of main must be Add app.py again, without Add search; save the commit to feature first, then move main back. Check with git log --oneline main and git log --oneline feature"
+item 3 $st "the last commit of main must be Add app.py again, without Add search. Check with git log --oneline main and git log --oneline feature"
 st=no; has clean && st=ok
 item 4 $st "the working folder and the index must be clean: no staged, changed or untracked files such as search.py left over; check git status"
 exit $rc

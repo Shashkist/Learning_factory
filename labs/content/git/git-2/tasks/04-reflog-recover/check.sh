@@ -11,13 +11,13 @@ cd /home/student/project 2>/dev/null || { echo "nodir"; exit 0; }
 export GIT_OPTIONAL_LOCKS=0 GIT_CONFIG_NOSYSTEM=1 GIT_CONFIG_GLOBAL=/dev/null GIT_TERMINAL_PROMPT=0 GIT_NO_REPLACE_OBJECTS=1 GIT_GRAFT_FILE=/dev/null
 unset GIT_DIR GIT_WORK_TREE GIT_INDEX_FILE GIT_OBJECT_DIRECTORY GIT_ALTERNATE_OBJECT_DIRECTORIES
 g() {
-  timeout -k 1 5 /usr/bin/git -c core.commitGraph=false -c core.fsmonitor=false -c core.hooksPath=/dev/null -c core.pager=cat \
+  timeout -k 1 5 /usr/bin/git -c core.commitGraph=false -c core.fsmonitor=false -c core.hooksPath=/dev/null -c core.pager=cat -c log.showSignature=false \
     -c core.attributesFile=/dev/null "$@" 2>/dev/null
 }
 top=$(g rev-parse --show-toplevel </dev/null)
 [ "$top" = /home/student/project ] || { echo "norepo"; exit 0; }
 anc() { [ -n "$1" ] && g merge-base --is-ancestor "$1" "$2" </dev/null; }
-clean() { st=$(g status --porcelain </dev/null) && [ -z "$st" ]; }
+clean() { st=$(g status --porcelain --untracked-files=normal </dev/null) && [ -z "$st" ] && lv=$(g ls-files -v </dev/null) && ! printf '%s\n' "$lv" | grep -q '^[a-zS] '; }
 onmain() { [ "$(g symbolic-ref -q HEAD </dev/null)" = refs/heads/main ]; }
 onmain && echo on_main
 [ -n "$LF_LOST" ] && [ "$(g cat-file -t "$LF_LOST" </dev/null)" = commit ] && anc "$LF_LOST" refs/heads/main && echo has_lost
@@ -44,7 +44,7 @@ item() {
 st=no; has on_main && st=ok
 item 1 $st "the branch main must be checked out; run git switch main (a detached HEAD is not main)"
 st=no; has has_lost && st=ok
-item 2 $st "the commit Add payment module is not in the history of main; find its hash with git reflog, then bring main to it, for example git reset --hard HASH while main is checked out"
+item 2 $st "main must hold the original commit Add payment module, the hash that git reflog shows; a cherry-pick makes a copy with a new hash and does not count. With main checked out run git reset --hard HASH"
 st=no; has main_tree && st=ok
 item 3 $st "main has no pay.py; the lost commit Add payment module added it, so main must point at that commit again (git reflog shows it)"
 st=no; has file_ok && st=ok

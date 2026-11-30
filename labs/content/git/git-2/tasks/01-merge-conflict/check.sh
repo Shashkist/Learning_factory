@@ -11,17 +11,17 @@ cd /home/student/project 2>/dev/null || { echo "nodir"; exit 0; }
 export GIT_OPTIONAL_LOCKS=0 GIT_CONFIG_NOSYSTEM=1 GIT_CONFIG_GLOBAL=/dev/null GIT_TERMINAL_PROMPT=0 GIT_NO_REPLACE_OBJECTS=1 GIT_GRAFT_FILE=/dev/null
 unset GIT_DIR GIT_WORK_TREE GIT_INDEX_FILE GIT_OBJECT_DIRECTORY GIT_ALTERNATE_OBJECT_DIRECTORIES
 g() {
-  timeout -k 1 5 /usr/bin/git -c core.commitGraph=false -c core.fsmonitor=false -c core.hooksPath=/dev/null -c core.pager=cat \
+  timeout -k 1 5 /usr/bin/git -c core.commitGraph=false -c core.fsmonitor=false -c core.hooksPath=/dev/null -c core.pager=cat -c log.showSignature=false \
     -c core.attributesFile=/dev/null "$@" 2>/dev/null
 }
 top=$(g rev-parse --show-toplevel </dev/null)
 [ "$top" = /home/student/project ] || { echo "norepo"; exit 0; }
 anc() { [ -n "$1" ] && g merge-base --is-ancestor "$1" "$2" </dev/null; }
-clean() { st=$(g status --porcelain </dev/null) && [ -z "$st" ]; }
+clean() { st=$(g status --porcelain --untracked-files=normal </dev/null) && [ -z "$st" ] && lv=$(g ls-files -v </dev/null) && ! printf '%s\n' "$lv" | grep -q '^[a-zS] '; }
 onmain() { [ "$(g symbolic-ref -q HEAD </dev/null)" = refs/heads/main ]; }
 onmain && [ ! -e .git/MERGE_HEAD ] && echo on_main
 set -- $(g rev-list --parents -n1 refs/heads/main </dev/null)
-[ $# -eq 3 ] && [ -n "$LF_MAIN_TIP" ] && [ -n "$LF_FEATURE_TIP" ] && [ "$2" = "$LF_MAIN_TIP" ] && [ "$3" = "$LF_FEATURE_TIP" ] && echo merge
+[ $# -eq 3 ] && [ -n "$LF_MAIN_TIP" ] && [ -n "$LF_FEATURE_TIP" ] && { { [ "$2" = "$LF_MAIN_TIP" ] && [ "$3" = "$LF_FEATURE_TIP" ]; } || { [ "$2" = "$LF_FEATURE_TIP" ] && [ "$3" = "$LF_MAIN_TIP" ]; }; } && echo merge
 notes=$(g cat-file blob refs/heads/main:notes.txt </dev/null | head -c 20000)
 if [ -n "$notes" ] && ! printf '%s\n' "$notes" | grep -Eq '^(<<<<<<<|=======|>>>>>>>)'; then echo nomarkers; fi
 ms=$(g cat-file blob "$LF_MAIN_TIP:notes.txt" </dev/null | grep '^status:')

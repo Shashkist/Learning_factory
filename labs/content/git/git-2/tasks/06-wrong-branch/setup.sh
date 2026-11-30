@@ -12,7 +12,8 @@ script=$(cat <<'BUILD'
 chmod u+rwx /home/student 2>/dev/null
 cd /home/student || exit 1
 chmod u+rwx .config 2>/dev/null
-for d in project .git .gitconfig .config/git; do
+if [ -L project ] || { [ -e project ] && [ ! -d project ]; }; then rm -f -- project; fi
+for d in .git .gitconfig .config/git; do
   [ -e "$d" ] || [ -L "$d" ] || continue
   [ -L "$d" ] || chmod -R u+rwx -- "$d" 2>/dev/null
   rm -rf -- "$d"
@@ -27,7 +28,14 @@ c() {
   GIT_AUTHOR_DATE="$t +0000" GIT_COMMITTER_DATE="$t +0000" git commit -q -m "$1" </dev/null || exit 1
   t=$((t + 61))
 }
-mkdir project && cd project || exit 1
+# A shell kept open in ~/project must survive: rebuild a real folder in place, never delete it.
+if [ -d project ]; then
+  chmod -R u+rwx -- project 2>/dev/null
+  find project -mindepth 1 -delete || exit 1
+else
+  mkdir project || exit 1
+fi
+cd project || exit 1
 git init -q -b main </dev/null || exit 1
 git config user.name "Lab Student" || exit 1
 git config user.email "student@example.com" || exit 1
