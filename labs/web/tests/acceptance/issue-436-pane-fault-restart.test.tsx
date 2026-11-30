@@ -6,10 +6,16 @@
  * (open-tasks list, done view, Solution tab). Wanted: once the data is valid the pane shows it,
  * not the fallback alert. Still-bad data keeps showing the alert (the boundary stays).
  *
+ * Covered: Restart with valid data (open-tasks list fault and task view fault); a move from the
+ * faulted open-tasks list to the done view and to a valid open-tasks list; a move from a faulted
+ * task view to a valid open-tasks list; the Solution tab after a task view fault; still-bad data
+ * keeping the alert in each of these.
+ *
  * Reaching the faults (all by moves, so the terminal iframe exists first):
  *  - open-tasks list: a passed quiz, Next answers 409 no_next_task, GET /tasks lists a task whose
  *    title is null; the list throws while rendering.
- *  - task view: Next returns a hands-on task whose title is null.
+ *  - task view: Next returns a hands-on task whose title is null (or a passed quiz whose
+ *    options hold a null).
  */
 import { fireEvent, render, screen, within } from "@testing-library/react";
 
@@ -152,6 +158,21 @@ describe("a fault in the open-tasks list", () => {
     expect(alertIn(), "no fallback alert in the done view").toBeNull();
   });
 
+  test("a view change to a valid open-tasks list (Skip, same task still open, now valid) shows the list, not the alert", async () => {
+    let reads = 0;
+    faulty(ok(QUIZ), {
+      [`POST ${API}/tasks/current/skip`]: conflict("no_next_task"),
+      [`GET ${API}/tasks`]: () => ok(listOf(++reads === 1 ? null : HANDS.title)),
+    });
+    await openLab();
+    await pressNext();
+    await within(panel()).findByRole("alert");
+    press(en["lab.skip"]);
+    expect(await within(panel()).findByText(HANDS.title.en)).toBeTruthy();
+    expect(alertIn(), "no fallback alert over the valid list").toBeNull();
+    expect(screen.queryAllByRole("alert")).toHaveLength(0);
+  });
+
   test("a view change that keeps the bad list (Skip, task still open) keeps the fallback alert", async () => {
     faulty(ok(QUIZ), { [`POST ${API}/tasks/current/skip`]: conflict("no_next_task") });
     await openLab();
@@ -201,5 +222,22 @@ describe("a fault in the task view", () => {
     await screen.findByRole("button", { name: en["lab.restart"] });
     expect((await within(panel()).findByRole("alert")).textContent).toBe(ALERT);
     expect(screen.getAllByRole("alert")).toHaveLength(1);
+  });
+
+  test("a move into a valid open-tasks list (Next answers no_next_task) shows the list, not the alert", async () => {
+    const BAD_QUIZ = { ...QUIZ, options: [null] };
+    let nexts = 0;
+    backend({
+      [`GET ${API}/tasks/current`]: ok(QUIZ),
+      [`POST ${API}/tasks/current/next`]: () => (++nexts === 1 ? ok(BAD_QUIZ) : conflict("no_next_task")),
+      [`GET ${API}/tasks`]: ok(listOf(HANDS.title)),
+    });
+    await openLab();
+    await pressNext();
+    expect((await within(panel()).findByRole("alert")).textContent).toBe(ALERT);
+    await pressNext();
+    expect(await within(panel()).findByText(HANDS.title.en)).toBeTruthy();
+    expect(alertIn(), "no fallback alert over the valid list").toBeNull();
+    expect(screen.queryAllByRole("alert")).toHaveLength(0);
   });
 });
