@@ -48,21 +48,22 @@ parse() {
   timeout 5 head -c 20000 "$1" 2>/dev/null | head -n 100 | tr -d '\r' | LC_ALL=C sed 's/\\t/ /g; s/\xe2[\x94\x95][\x80-\xbf]/|/g' | awk '
 BEGIN { n = split("Haifa Eilat Jerusalem Netanya Ashdod", a, " "); for (i = 1; i <= n; i++) known[a[i]] = 1 }
 {
-  gsub(/"/, ""); gsub(/[\047()]/, ""); gsub(/\[|\]/, "")
+  gsub(/"/, ""); gsub(/[\047(){}]/, ""); gsub(/\[|\]/, "")
   if ($0 ~ /^[-+|=: \t]*$/ && $0 !~ /^[ \t]*$/) next
-  m = split($0, t, /[|,;\t ]+/)
+  m = split($0, t, /[|,;:=\t ]+/)
   cc = 0; nn = 0; city = ""; num = ""
   for (i = 1; i <= m; i++) {
     if (t[i] in known) { cc++; city = t[i] }
     else if (t[i] ~ /^[0-9]+$/) { nn++; num = t[i] }
   }
   if (cc == 0 && $0 ~ /^[ \t]*$/) next
+  if (cc > 1) multi = 1
   rows++
   if (cc == 1 && nn == 1) out = out " " city "=" num
   else if (cc == 0 && rows == 1) hdr = 1
   else bad++
 }
-END { printf "%d%s\n", bad + 0, out }' 2>/dev/null | head -c 2000
+END { printf "%d%s\n", bad + (multi ? 1000 : 0), out }' 2>/dev/null | head -c 2000
 }
 CITIES="Ashdod Eilat Haifa Jerusalem Netanya"
 EXPECT="Ashdod=4 Eilat=4 Haifa=5 Jerusalem=4 Netanya=3"
@@ -75,7 +76,9 @@ else
   bad=${list%% *}
   rest=$(printf '%s' "${list#"$bad"}" | sed 's/^ *//')
   names=$(for p in $rest; do printf '%s\n' "${p%%=*}"; done | sort | tr '\n' ' ' | sed 's/ $//')
-  if [ "$bad" != 0 ]; then
+  if [ "$bad" -ge 1000 ]; then
+    fail 2 "several rows are on one line of ~/out2.txt; write one city with its number per line (one print per row, or the default output of sqlite3)"
+  elif [ "$bad" != 0 ]; then
     fail 2 "~/out2.txt has lines that are not a city with its number of orders; one line per city (the city and the number), plus at most one header line"
   elif [ "$names" = "$CITIES" ]; then
     pass 2; ok2=1

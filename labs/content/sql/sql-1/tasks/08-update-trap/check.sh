@@ -47,7 +47,7 @@ m=$(q "SELECT COUNT(*) FROM products WHERE id = 7 AND name = 'mug' AND typeof(pr
 if [ "$m" = 1 ]; then
   pass 1
 else
-  fail 1 "the price of mug is not 30 yet; change it with UPDATE products SET price = 30 ... and make sure it is the number 30 (python: call commit() after the UPDATE)"
+  fail 1 "the price of mug is not 30 yet; change it with UPDATE products SET price = 30 ... and make sure it is the number 30 (python: call commit() after the UPDATE; if sqlite3 says readonly database, reopen ~/shop.db)"
 fi
 if same "SELECT id, name, price FROM products WHERE name <> 'mug' ORDER BY id;"; then
   pass 2

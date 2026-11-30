@@ -48,7 +48,7 @@ n=$(q "SELECT COUNT(*) FROM suppliers;" | tr -cd '0-9' | head -c 6)
 if [ "$n" = 2 ]; then
   pass 1
 elif [ -z "$n" ]; then
-  fail 1 "cannot read the table suppliers in ~/shop.db; use INSERT INTO suppliers ... on that file, and if you use python call commit() so the rows are saved"
+  fail 1 "cannot read the table suppliers in ~/shop.db; use INSERT INTO suppliers ... on that file, and if you use python call commit() so the rows are saved (if sqlite3 says readonly database, quit it and open ~/shop.db again)"
 else
   fail 1 "suppliers must hold exactly 2 rows, and now it holds $n; insert the two suppliers once each (INSERT INTO suppliers VALUES (...);)"
 fi

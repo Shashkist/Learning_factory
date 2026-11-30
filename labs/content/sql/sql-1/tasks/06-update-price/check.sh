@@ -51,8 +51,10 @@ else
   other=$(q "SELECT COUNT(*) FROM products WHERE name = 'stapler' AND id <> 3;" | tr -cd '0-9' | head -c 6)
   if [ -n "$other" ] && [ "$other" != 0 ]; then
     fail 1 "the stapler row must stay the row with id 3: change it with UPDATE, do not delete it and insert it again (restart the task to get the row back)"
+  elif [ "$(q "SELECT typeof(price) FROM products WHERE name = 'stapler';" | tr -cd 'a-z' | head -c 10)" = text ]; then
+    fail 1 "the price of stapler is stored as text; it must be the number 21 without quotes (SET price = 21, not '21')"
   elif [ -n "$cur" ]; then
-    fail 1 "the price of stapler is $cur, not 21; change it with UPDATE products SET price = 21 ... and choose the row by the name of the product (python: call commit() after the UPDATE)"
+    fail 1 "the price of stapler is $cur, not 21; change it with UPDATE products SET price = 21 ... and choose the row by the name of the product (python: call commit() after the UPDATE; if sqlite3 says readonly database, reopen ~/shop.db)"
   else
     fail 1 "the product stapler is gone or its price is not a number; the price must be the number 21 (restart the task if you deleted the row)"
   fi

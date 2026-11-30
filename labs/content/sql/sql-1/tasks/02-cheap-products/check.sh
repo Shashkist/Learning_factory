@@ -48,9 +48,9 @@ parse() {
   timeout 5 head -c 20000 "$1" 2>/dev/null | head -n 100 | tr -d '\r' | LC_ALL=C sed 's/\\t/ /g; s/\xe2[\x94\x95][\x80-\xbf]/|/g' | awk '
 BEGIN { n = split("pen notebook stapler ruler backpack lamp mug headset calculator scissors", a, " "); for (i = 1; i <= n; i++) known[a[i]] = 1 }
 {
-  gsub(/"/, ""); gsub(/[\047()]/, ""); gsub(/\[|\]/, "")
+  gsub(/"/, ""); gsub(/[\047(){}]/, ""); gsub(/\[|\]/, "")
   if ($0 ~ /^[-+|=: \t]*$/ && $0 !~ /^[ \t]*$/) next
-  m = split($0, t, /[|,;\t ]+/)
+  m = split($0, t, /[|,;:=\t ]+/)
   cnt = 0; hit = ""
   for (i = 1; i <= m; i++) if (t[i] in known) { cnt++; hit = t[i] }
   if (cnt == 0 && $0 ~ /^[ \t]*$/) next
