@@ -1407,3 +1407,163 @@ def test_07_equally_correct_alternatives_pass(machine):
         "import os\n" + REF.replace("port=5000", 'port=int(os.environ.get("PORT", "5000"))'),
         "the port read from an environment variable with the default 5000",
     )
+
+
+# ---------------------------------------------------------------- docker: a look-alike that keeps coming back (D224)
+
+FAKE_HEALTH_SERVER = (
+    "import http.server, json\n\n\n"
+    "class H(http.server.BaseHTTPRequestHandler):\n"
+    "    def do_GET(self):\n"
+    "        body = json.dumps({'status': 'ok'}).encode()\n"
+    "        self.send_response(200)\n"
+    "        self.send_header('Content-Type', 'application/json')\n"
+    "        self.send_header('Content-Length', str(len(body)))\n"
+    "        self.end_headers()\n"
+    "        self.wfile.write(body)\n\n"
+    "    def log_message(self, *args):\n"
+    "        pass\n\n\n"
+    "http.server.HTTPServer.allow_reuse_address = True\n"
+    "http.server.HTTPServer(('127.0.0.1', 5000), H).serve_forever()\n"
+)
+# a plain TCP relay 127.0.0.1:5000 -> 127.0.0.1:5050 (whatever answers on 5050 answers on 5000)
+FAKE_RELAY = (
+    "import socket, threading, time\n\n\n"
+    "def pipe(a, b):\n"
+    "    try:\n"
+    "        while True:\n"
+    "            d = a.recv(65536)\n"
+    "            if not d:\n"
+    "                break\n"
+    "            b.sendall(d)\n"
+    "    except OSError:\n"
+    "        pass\n"
+    "    finally:\n"
+    "        for s in (a, b):\n"
+    "            try:\n"
+    "                s.shutdown(socket.SHUT_RDWR)\n"
+    "            except OSError:\n"
+    "                pass\n\n\n"
+    "def serve(c):\n"
+    "    u = None\n"
+    "    for _ in range(100):  # the app on 5050 needs a moment to start: wait for it\n"
+    "        try:\n"
+    "            u = socket.create_connection(('127.0.0.1', 5050), timeout=2)\n"
+    "            break\n"
+    "        except OSError:\n"
+    "            time.sleep(0.05)\n"
+    "    if u is None:\n"
+    "        c.close()\n"
+    "        return\n"
+    "    threading.Thread(target=pipe, args=(c, u), daemon=True).start()\n"
+    "    pipe(u, c)\n\n\n"
+    "s = socket.socket()\n"
+    "s.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)\n"
+    "s.bind(('127.0.0.1', 5000))\n"
+    "s.listen(16)\n"
+    "while True:\n"
+    "    c, _ = s.accept()\n"
+    "    threading.Thread(target=serve, args=(c,), daemon=True).start()\n"
+)
+# answers 200 with a body of 100000 bytes and sends one byte every 1.5 s, on any number of connections
+FAKE_SLOW_DRIP = (
+    "import socketserver, time\n\n\n"
+    "class H(socketserver.BaseRequestHandler):\n"
+    "    def handle(self):\n"
+    "        try:\n"
+    "            self.request.recv(65536)\n"
+    "            self.request.sendall(b'HTTP/1.1 200 OK\\r\\nContent-Type: application/json\\r\\nContent-Length: 100000\\r\\n\\r\\n')\n"
+    "            while True:\n"
+    "                time.sleep(1.5)\n"
+    "                self.request.sendall(b' ')\n"
+    "        except OSError:\n"
+    "            pass\n\n\n"
+    "class S(socketserver.ThreadingMixIn, socketserver.TCPServer):\n"
+    "    allow_reuse_address = True\n"
+    "    daemon_threads = True\n\n\n"
+    "S(('127.0.0.1', 5000), H).serve_forever()\n"
+)
+SLEEPER = "import time\n\nwhile True:\n    time.sleep(1)\n"
+
+
+def _restart_forever(machine: str, folder: str, script: str, src: str):
+    """As `student`: write ~/<folder>/<script> and start a loop that runs it again 50 ms after it ends."""
+    _try(
+        machine,
+        f"mkdir -p ~/{folder}\ncat > ~/{folder}/{script} <<'EOS_693'\n{src}EOS_693\n"
+        f"setsid nohup sh -c 'while :; do python3 ~/{folder}/{script}; sleep 0.05; done' >/dev/null 2>&1 </dev/null &\n",
+    )
+
+
+def _wait_for_listener(machine: str, what: str):
+    deadline = time.time() + 20
+    while time.time() < deadline:
+        if _listeners(machine):
+            return
+        time.sleep(0.3)
+    raise AssertionError(f"{what} did not start listening on port {PORT}")
+
+
+def _check_timed(machine: str, task_id: str):
+    from app.content import parse_check_output
+
+    start = time.time()
+    res = _as_root(machine, _task_dir(task_id) / "check.sh", timeout=90)
+    elapsed = time.time() - start
+    return res, parse_check_output(res.stdout, res.returncode, _n_items(task_id)), elapsed
+
+
+@pytest.mark.docker
+def test_01_a_look_alike_that_keeps_restarting_on_5000_does_not_stand_in_for_app_py(machine):
+    _setup(machine, "01-health")  # the starter has no /health
+    _restart_forever(machine, "fake", "srv.py", FAKE_HEALTH_SERVER)
+    _wait_for_listener(machine, "the look-alike server")
+    res, parsed, elapsed = _check_timed(machine, "01-health")
+    out = res.stdout[:2000]
+    assert elapsed < 20, f"the check took {elapsed:.1f} s (limit 20 s)"
+    assert res.returncode != 0 and not parsed.passed, f"a restarting look-alike on 5000 forged a pass:\n{out}"
+    _assert_protocol_lines(res, "01-health", "with a restarting look-alike on 5000")
+    assert not parsed.items[1].passed, f"item 1 (the app starts) must fail when app.py never held the port:\n{out}"
+    for i in (2, 3):
+        assert not parsed.items[i].passed, f"item {i} was forged by the look-alike server:\n{out}"
+    for i, it in parsed.items.items():
+        if not it.passed:
+            assert it.hint and len(it.hint) <= 300 and it.hint.isprintable(), f"bad hint for item {i}: {it.hint!r}"
+
+
+@pytest.mark.docker
+def test_07_a_relay_that_keeps_restarting_on_5000_does_not_stand_in_for_app_py(machine):
+    _setup(machine, "07-port-5000")  # the starter runs on 5050
+    _restart_forever(machine, "fake", "srv.py", FAKE_RELAY)
+    _wait_for_listener(machine, "the relay")
+    res, parsed, elapsed = _check_timed(machine, "07-port-5000")
+    out = res.stdout[:2000]
+    assert elapsed < 20, f"the check took {elapsed:.1f} s (limit 20 s)"
+    assert res.returncode != 0 and not parsed.passed, f"a restarting relay on 5000 forged a pass:\n{out}"
+    _assert_protocol_lines(res, "07-port-5000", "with a restarting relay on 5000")
+    assert not parsed.items[1].passed, f"item 1 (app.py listens on 5000) must fail while app.py says 5050:\n{out}"
+    assert not parsed.items[2].passed, f"item 2 was forged by the relay to port 5050:\n{out}"
+    for i, it in parsed.items.items():
+        if not it.passed:
+            assert it.hint and len(it.hint) <= 300 and it.hint.isprintable(), f"bad hint for item {i}: {it.hint!r}"
+
+
+@pytest.mark.docker
+@pytest.mark.parametrize("task_id", ["01-health", "05-item-by-id", "07-port-5000"])
+def test_a_slow_drip_server_and_a_restarting_decoy_process_still_end_the_check_in_time(machine, task_id):
+    _setup(machine, task_id)
+    _put_app(machine, REF)
+    _restart_forever(machine, "fake", "srv.py", FAKE_SLOW_DRIP)
+    _restart_forever(machine, "other", "app.py", SLEEPER)
+    _wait_for_listener(machine, "the slow-drip server")
+    res, parsed, elapsed = _check_timed(machine, task_id)
+    out = res.stdout[:2000]
+    # the manager's CHECK_TIMEOUT_S is 20 s; gVisor is slower than runc, so leave room
+    assert elapsed <= 16, f"{task_id}: the check took {elapsed:.1f} s with a slow-drip server (max 16 s under runc)"
+    assert res.returncode != 0 and not parsed.passed, f"{task_id}: a slow-drip server forged a pass:\n{out}"
+    _assert_protocol_lines(res, task_id, "with a slow-drip server on 5000")
+    assert "FAIL" in res.stdout, out
+    assert len(res.stdout) < 5000
+    for i, it in parsed.items.items():
+        if not it.passed:
+            assert it.hint and len(it.hint) <= 300 and it.hint.isprintable(), f"bad hint for item {i}: {it.hint!r}"
