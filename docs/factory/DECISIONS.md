@@ -2305,3 +2305,12 @@ in force · 2026-11-30 · revertible
 **Why.** Unblocks #739 and brings the pick order (D225) into the plugin, with the smallest owner step.
 **Alternatives.** Wait for factory#151 first (keeps #739 blocked another pass or more); bump without the `ship` key (green CI counted as shipped).
 **Revert.** Revert the owner commit (the marker file for the v0.2.0 SHA still exists, so the runner reuses the old install).
+
+## D228 · The #614 exam follows a recorded pin move (O33 prerequisite)
+in force · 2026-11-30 · revertible
+
+**Context.** O33 (D227) moves the runner pin in `scripts/laptop/factory-poll.ps1` from v0.2.0 (29a613e) to v0.3.0 (12d69b4). The #614 exam (`labs/factory-dashboard/tests/acceptance/test_issue_614_switch_kit.py`) checks the O29 diff against the runner file as it is: with the new pin the diff neither applies nor reverses, so 1 case fails and 8 error. D227 did not name this.
+**Decision.** An exam-only PR comes first. The exam gets a list of later pins recorded in a D-entry (now only v0.3.0 / 12d69b4). In the scratch copy, a runner that pins a recorded later pair gets the #614 pair written back, so every O29 diff check still runs line by line. A new case checks that the real runner pins a tag and its full SHA together, and only the #614 pair or a recorded later pair (an unknown pin fails: checked by mutation). The O33 commit then follows as its own PR. No case is retired or weakened. A later pin move adds its pair to `LATER_PINS` in an exam-only PR first.
+**Why.** Keeps exam and code in separate PRs, keeps main green between them, and keeps the O29 checks.
+**Alternatives.** Retire the O29 diff cases (weaker); move the pin without touching the exam (red dashboard CI).
+**Revert.** Revert the exam PR, after reverting the O33 commit.
