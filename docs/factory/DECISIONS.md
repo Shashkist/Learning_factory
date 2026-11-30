@@ -2243,3 +2243,13 @@ Decides: #782 round 1 finding 2
 **Why.** The gap lets one specific wrong idea pass with the right total; the lab still teaches the trap. A re-sequence costs a full exam round trip and a review round.
 **Alternatives.** Re-sequence to `f/692-sql-2-lab-2` now (one more CI and review cycle); leave the gap with no follow-up (it would be forgotten).
 **Revert.** Land the follow-up issue's exam and data change.
+
+## D223 · #774: pack docker shards by measured seconds per file, raised to p1 because flask-1 overruns its shard
+in force · factory · 2026-11-30 · revertible
+Decides: #774 priority and sequencing
+
+**Context.** PR #786 (flask-1, #693) put its 90 docker cases (about 14 minutes alone) into shard 3 by case count; shard 3 hit the 26-minute budget at 279 passed and was cut (run 46349988042), while shards 2, 5, 6 finished in about 17 minutes. Main CI's shard 1 already runs about 26 minutes. Every new lab makes this worse, so the next heavy lab turns main red.
+**Decision.** #774 becomes p1 and goes before #693. `partition()` weighs each file by a committed table of measured seconds per docker exam file (built from the JUnit reports of the shard artifacts), and a file missing from the table by its case count times a fixed seconds-per-case constant. Every file absent from the table therefore packs exactly as before, so the #727 exam (fake files, count packing for 2, 4, 8 shards) stays as strict as it is. Two PRs, as D204: the code PR (`Part of #774`) first, then the exam-only PR (`Closes #774`). After the code PR merges, #786 is closed and reopened for a fresh run on the new main.
+**Why.** Time packing is the follow-up the review of #771 already asked for; more shards or a bigger budget only move the wall and cost runner minutes.
+**Alternatives.** Raise the per-shard budget (pinned by older exams, and main still drifts toward it); nine or more shards (the exam pins 8); slow labs split into two exam files (every lab pays).
+**Revert.** Drop the table; `partition()` falls back to case counts for every file.
