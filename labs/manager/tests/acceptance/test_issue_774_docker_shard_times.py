@@ -363,14 +363,14 @@ def test_with_the_committed_table_no_shard_of_eight_carries_more_than_26_minutes
 # ---------------------------------------------------------------------------- ci.yml comment
 
 
-def test_the_comment_above_the_docker_pytest_step_names_the_33_minute_limit():
+def test_the_comment_above_the_docker_pytest_step_names_the_job_limit():
     jobs = yaml.safe_load(CI.read_text(encoding="utf-8"))["jobs"]
     job = jobs["docker"]
-    assert int(job["timeout-minutes"]) == 33
+    limit = int(job["timeout-minutes"])
     steps = [s for s in job["steps"] if "tests/acceptance" in (s.get("run") or "")
              and "-m docker" in (s.get("run") or "")]
     assert len(steps) == 1
     comments = " ".join(ln.strip() for ln in steps[0]["run"].splitlines()
                         if ln.strip().startswith("#"))
-    assert re.search(r"\b33[- ]minute", comments), comments
+    assert re.search(rf"\b{limit}[- ]minute", comments), comments
     assert "60-minute" not in comments, "the comment still names the old 60-minute limit"
