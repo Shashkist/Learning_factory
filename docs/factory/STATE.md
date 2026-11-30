@@ -3,6 +3,8 @@
 **This is the resume point.** Any session that runs the factory reads this first and rewrites it as it works. Keep it short: it is a dashboard, not a log (the log is git history and the issues).
 
 ## Now
+**Owner directive (D225, 2026-11-30): finish in-flight PRs, then take NEW claims only from `scripts/factory_pick.py`. Factory p1 first: factory#139, factory#138, factory#129, #131, #133, #140. No new lab issue until those are closed or in flight. Keep this line until they are.**
+
 **Pass lf-t6v4 (laptop, from 04:26 UTC 2026-11-30) in flight.** Claims: #695 (merging/closing), #774, #693.
 - **#784 merged 87c31e2** (#695, round 2 APPROVE at f0280e4; LF gate MERGE, factory gate only the D210 line). Main CI 46353482411 running; then Deploy + smoke, evidence on #695.
 - **#774 raised to p1 (D223)**: PR #786's flask-1 exam (90 docker cases, ~14 min) overran docker shard 3's 26-minute budget by case-count packing. Code PR (`Part of #774`, `f/774-shard-time-packing`, `C:\projects\lf-774`) being built; exam-only PR (`f/774-shard-time-packing-exam`, `C:\projects\lf-774-exam`) written in parallel, pushed after the code merges.
