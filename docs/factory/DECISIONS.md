@@ -2222,3 +2222,13 @@ in force · factory · 2026-11-30 · revertible
 **Why.** Keeps the trap exactly as the issue asks; the contradiction is inside one new exam, no older exam is touched.
 **Revert.** Restore the `ls-files` assertion (and no lab can pass task 02's setup case).
 **Amendment 1.** A second impossible case, found with the lab built: `test_04_setup_leaves_one_uncommitted_line_that_differs_between_runs` compares stripped output with `" M settings.conf"` (leading space). Same treatment: one more exam-only commit before the code commit, pinning "unstaged change to settings.conf, nothing staged" without the stripped space; other whitespace-edged expected values are checked too.
+
+## D221 · #691: after round 2's CHANGES, one fix commit and a fresh reviewer decide PR #777
+in force · factory · 2026-11-30 · revertible
+Decides: #777 round 3
+
+**Context.** Round 2 (the last) of PR #777 found every round-1 finding fixed and one new must-fix: setup deletes and recreates `shop.db`, so a `sqlite3` shell kept open across Next writes into the deleted file (`readonly database`) and the check blames the student. Should-fix 2 (`:`/`=` separators) and nits 3-4 are small and local to the same files.
+**Decision.** As D212/D215 amendment 1: the implementer makes ONE code commit fixing must-fix 1 (in-place `.restore` as the student when `shop.db` is a readable SQLite file, delete-and-create only as fallback, readonly hint in 05/06/08), should-fix 2 and nits 3-4. A fresh reviewer verifies that commit as round 3; on its APPROVE the PR merges. Nits 5 (03 names the first wrong city) and 6 (`chmod 555 ~`) go to a p3 follow-up issue.
+**Why.** The must-fix breaks the most common way through the lab; the fix is contained to the lab's own scripts, and the exam stays as it is.
+**Alternatives.** Merge as is and fix later (ships a lab that fails for the common workflow); restart the PR (no gain).
+**Revert.** Revert the fix commit; the lab works for students who reopen sqlite3 after Next.
