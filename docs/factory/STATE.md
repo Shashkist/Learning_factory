@@ -3,7 +3,7 @@
 **This is the resume point.** Any session that runs the factory reads this first and rewrites it as it works. Keep it short: it is a dashboard, not a log (the log is git history and the issues).
 
 ## Now
-**Owner directive (D225, 2026-11-30): finish in-flight PRs, then take NEW claims only from `scripts/factory_pick.py`. Factory p1 first: factory#139, #138, #129, #141 closed; #131 in flight; then #133, #151, #147. No new lab issue until those are closed or in flight. Keep this line until they are.**
+**Owner directive (D225, 2026-11-30): finish in-flight PRs, then take NEW claims only from `scripts/factory_pick.py`. Factory p1 first: factory#139, #138, #129, #141 closed; #131 in flight; then #133, #151, #147. No new lab issue until those are closed or in flight. Then **#796** (p1, O33 prerequisite, unblocks #739 and the migration) before any other new claim. Keep this line until they are.**
 
 **Pass lf-r5d8 (laptop, from 13:26 UTC 2026-11-30) in flight:** factory#131 re-sequenced under **factory D58** to `f/131-setup-2` (`C:\projects\factory-131-2`; exam amendment being written; #156 to close in its favour); factory#133 exam being written (`C:\projects\factory-133`, `f/133-portable-runner`). LF PR #794 (`f/o33-exam-pin`, D228) belongs to another live session: leave it.
 

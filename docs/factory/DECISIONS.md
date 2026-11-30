@@ -2305,6 +2305,7 @@ in force · 2026-11-30 · revertible
 **Why.** Unblocks #739 and brings the pick order (D225) into the plugin, with the smallest owner step.
 **Alternatives.** Wait for factory#151 first (keeps #739 blocked another pass or more); bump without the `ship` key (green CI counted as shipped).
 **Revert.** Revert the owner commit (the marker file for the v0.2.0 SHA still exists, so the runner reuses the old install).
+**Amendment 1 (2026-11-30).** The single owner commit cannot carry the CI pin: #613 and #364 require one factory SHA across `ci.yml`, so moving only the profile check fails CI (#795). All factory CI references move to v0.3.0 together first, in #796 (exam-only PR, then the CI-surface PR, D181/D204). O33 then carries only the runner pin and the `ship` key. Moving the runner alone without `ship` is rejected: v0.3.0's `deploy-status` would count green CI as shipped.
 
 ## D228 · The #614 exam follows a recorded pin move (O33 prerequisite)
 in force · 2026-11-30 · revertible
