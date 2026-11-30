@@ -1,14 +1,22 @@
 # פתרון
 
-```bash
-python3 -c '
+כתבו את הסקריפט `~/avg.py`:
+
+```python
 import csv
 
 with open("sales.csv", newline="") as f:
     amounts = [float(row["amount"]) for row in csv.DictReader(f)]
 print(sum(amounts) / len(amounts))
-' > ~/avg.txt
 ```
+
+הריצו אותו מתיקיית הבית:
+
+```bash
+python3 avg.py > ~/avg.txt
+```
+
+הסקריפט קורא את הקלט בשם הפשוט שלו, ולכן הבדיקה יכולה להריץ אותו על קובץ אחר בתיקייה אחרת.
 
 למה מודול `csv` ולא `line.split(",")`? פתחו את הקובץ עם `cat ~/sales.csv` ותראו שני דברים שלולאה פשוטה טועה בהם:
 

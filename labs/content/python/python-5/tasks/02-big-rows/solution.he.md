@@ -1,7 +1,8 @@
 # פתרון
 
-```bash
-python3 -c '
+כתבו את הסקריפט `~/big.py`:
+
+```python
 import csv
 
 with open("sales.csv", newline="") as src, open("big.csv", "w", newline="") as out:
@@ -11,9 +12,16 @@ with open("sales.csv", newline="") as src, open("big.csv", "w", newline="") as o
     for row in reader:
         if float(row["amount"]) > 100:
             writer.writerow(row)
-'
+```
+
+הריצו אותו מתיקיית הבית:
+
+```bash
+python3 big.py
 cat ~/big.csv
 ```
+
+הסקריפט קורא את הקלט בשם הפשוט שלו, ולכן הבדיקה יכולה להריץ אותו על קובץ אחר בתיקייה אחרת.
 
 `csv.DictReader` קורא את הכותרת ונותן כל שורה כ-dict. `csv.DictWriter` עם `fieldnames=reader.fieldnames` כותב את אותן עמודות, `writeheader()` כותב את שורת הכותרת, ו-`writerow(row)` כותב שורה. ה-writer מוסיף מרכאות לבד איפה שתא צריך אותן, כמו שם המוצר שיש בו פסיק, ולכן הקובץ נשאר קובץ CSV תקין.
 

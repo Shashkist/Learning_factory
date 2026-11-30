@@ -82,6 +82,31 @@ Quiz 06: `question` and `options` in en and he (Latin technical terms inside Heb
     an int index. The question shows `"w"` and `"a"`. The correct option is the only one that says
     `"w"` overwrites (truncates) the file and `"a"` appends, in that order; a distractor swaps them.
 
+Update for #758 (D219, D191): the student's script runs on a hidden input
+    Tasks 01, 02, 04 and 05 each ask for a script at a fixed path in the home folder: ~/avg.py (01),
+    ~/big.py (02), ~/users.py (04), ~/warn_count.py (05). The task text names it in a code span and says
+    to read the input by its plain file name (the phrase `plain file name`, en), not by /home/student/...
+    Checklist: the old items first (unchanged), then two more: item N+1 "the script exists" (its text
+    names the script), item N+2 "the script gives the right answer on a hidden input". Task 03 keeps its
+    state check and its checklist; it runs no student code.
+    Order of the check: the answer file in ~ is judged FIRST, from the state before anything runs; then
+    the script file; then the hidden run. The hidden run: the script is copied into a NEW scratch folder
+    owned by the student (not world writable, removed afterwards, also after a timeout), where the check
+    writes the hidden input under the same plain name as the visible one. The script runs there as the
+    student (never root), cwd and HOME = the scratch folder, `python3 <copy>`, stdin from /dev/null,
+    under `ulimit -v 98304` and `timeout 10`. Its answer is the file it wrote in the scratch folder
+    (avg.txt, big.csv, users.json, warn-count.txt), else what it printed. The hidden input has the same
+    shape and trap as the visible one but other values: sales.csv (01, 02) header product,amount,region,
+    at least 6 data rows, one row of exactly 100, at least 2 above and 2 below, one quoted-comma row above
+    100, a trailing empty line, no data row of the visible file, an average that differs by more than 0.01
+    and that every naive split() average misses; users.csv (04) header name,age,city, at least 3 rows, no
+    data row of the visible file; log.txt (05) at least 20 lines, a WARNING line, a line with WARN twice,
+    a lower case warn line, another count than the visible log and different from the near-miss counts.
+    Hints: a missing script names `~/<script>`; a wrong answer on the hidden input names the plain input
+    file name and says to read it by its plain name; a timeout, a crash and a wrong answer have three
+    different hints (timeout: "timed out / too long"; crash: "error / crashed"). The student's text is
+    never echoed.
+
 Docker tests (marker `docker`, run in CI) start `lf-lab-term` under the production flags of
 app.runtime.container_spec (the #12 exam's `machine` fixture). They are parametrised over the fixed
 task ids, so a missing lab fails them; they skip only when Docker itself is absent. Students are
@@ -144,12 +169,25 @@ INPUT = {
 }
 # exact names and values that the en and he task texts show in code spans
 TEXT_PINS = {
-    "01-average": ["sales.csv", "avg.txt", "amount"],
-    "02-big-rows": ["sales.csv", "big.csv", "amount", "100"],
+    "01-average": ["sales.csv", "avg.txt", "amount", "avg.py"],
+    "02-big-rows": ["sales.csv", "big.csv", "amount", "100", "big.py"],
     "03-config-json": ["config.json", "debug", "false"],
-    "04-users-json": ["users.csv", "users.json"],
-    "05-warn-count": ["log.txt", "WARN", "warn-count.txt"],
+    "04-users-json": ["users.csv", "users.json", "users.py"],
+    "05-warn-count": ["log.txt", "WARN", "warn-count.txt", "warn_count.py"],
 }
+# D219: the script each of tasks 01, 02, 04 and 05 asks for (task 03 has none)
+SCRIPT = {
+    "01-average": "avg.py",
+    "02-big-rows": "big.py",
+    "04-users-json": "users.py",
+    "05-warn-count": "warn_count.py",
+}
+SCRIPT_IDS = list(SCRIPT)
+# checklist items before the two script items (the old answer-file items)
+OLD = {"01-average": 3, "02-big-rows": 3, "03-config-json": 4, "04-users-json": 4, "05-warn-count": 3}
+TIMEOUT_HINT = re.compile(r"timed out|time limit|too long|did not finish|never finish|endless|infinite|hang", re.I)
+CRASH_HINT = re.compile(r"crash|error|exception|traceback|exit|memory|did not run|failed", re.I)
+PLAIN_HINT = re.compile(r"plain|by (its|the) name|current folder", re.I)
 TRAP_WORDS = ("quote", "comma", "split", "empty line", "trailing", "blank line")
 HEBREW = re.compile("[֐-׿]")
 CONTROL = re.compile(r"[\x00-\x08\x0b-\x1f\x7f]")
@@ -407,18 +445,64 @@ def test_no_real_student_data_in_the_lab():
             )
 
 
-def test_check_scripts_decide_as_root_and_run_no_student_code():
+def test_check_scripts_run_student_code_only_as_the_student_under_ulimit_and_timeout():
+    """D219 (replaces the #686 case that pinned "the check runs no student code")."""
     for task_id in HANDS_ON_IDS:
         code = _text(_task_dir(task_id) / "check.sh")
         assert not re.search(r"(^|[;&|]\s*|\s)(source|\.)\s+(~|/home/student)", code, re.M), (
             f"check.sh of {task_id} sources a file of the student"
         )
         assert not re.search(r"\b(ba)?sh\s+(~|/home/student)/", code), (
-            f"check.sh of {task_id} runs a script of the student"
+            f"check.sh of {task_id} runs a script of the student in place"
         )
         assert not re.search(r"python3?\s+(-\w+\s+)*(~|/home/student)/\S+\.py", code), (
-            f"check.sh of {task_id} runs a python file of the student"
+            f"check.sh of {task_id} runs a python file of the student in place (copy it first)"
         )
+    for task_id in SCRIPT_IDS:
+        code = _text(_task_dir(task_id) / "check.sh")
+        assert SCRIPT[task_id] in code, f"check.sh of {task_id} never mentions {SCRIPT[task_id]}"
+        assert re.search(r"\bsu\b|\bsetpriv\b|\bsetuidgid\b|\brunuser\b", code), (
+            f"check.sh of {task_id} must run the student's script as student"
+        )
+        assert re.search(r"ulimit\s+-v\s+98304\b", code), f"check.sh of {task_id} needs `ulimit -v 98304`"
+        assert re.search(r"\btimeout\s+(-\w+\s+\w+\s+)*10\b", code), (
+            f"check.sh of {task_id} needs `timeout 10` around the student's script"
+        )
+        assert "/dev/null" in code, f"check.sh of {task_id} must give the script stdin from /dev/null"
+
+
+def test_task_03_check_runs_no_student_code():
+    code = _text(_task_dir("03-config-json") / "check.sh")
+    for name in SCRIPT.values():
+        assert name not in code, f"check.sh of 03-config-json mentions {name}: task 03 keeps its state check"
+    assert "ulimit -v 98304" not in code, "task 03's check has no hidden run"
+
+
+@pytest.mark.parametrize("task_id", SCRIPT_IDS)
+def test_script_tasks_have_two_more_checklist_items(task_id):
+    items = _task(task_id).checklist
+    assert len(items) == OLD[task_id] + 2, f"{task_id}: the old items plus `script exists` plus `right on a hidden input`"
+    exists, hidden = items[OLD[task_id]], items[OLD[task_id] + 1]
+    for item in (exists, hidden):
+        assert item["en"].strip() and item["he"].strip()
+    for lang in ("en", "he"):
+        assert SCRIPT[task_id] in exists[lang], f"the `script exists` item ({lang}) names {SCRIPT[task_id]}"
+    assert re.search(r"hidden|another|different|other", hidden["en"], re.I), hidden["en"]
+
+
+def test_task_03_keeps_its_four_items():
+    assert len(_task("03-config-json").checklist) == OLD["03-config-json"]
+
+
+@pytest.mark.parametrize("task_id", SCRIPT_IDS)
+def test_script_task_texts_name_the_script_and_ask_for_the_plain_file_name(task_id):
+    d = _task_dir(task_id)
+    en = _text(d / "task.en.md")
+    spans = "\n".join(_code_spans(en))
+    assert SCRIPT[task_id] in spans and INPUT[task_id] in spans
+    assert re.search(r"plain file name", en, re.I), f"{task_id}/task.en.md must say to read the input by its plain file name"
+    assert SCRIPT[task_id] in _text(d / "solution.sh"), f"{task_id}/solution.sh must create {SCRIPT[task_id]}"
+    assert SCRIPT[task_id] in "\n".join(_code_spans(_text(d / "solution.en.md")))
 
 
 # ---------------------------------------------------------------- non-docker: the quiz
@@ -589,14 +673,82 @@ def _fresh(machine: str, task_id: str) -> dict:
     return t
 
 
+def _script_code(task_id: str, sink: str = "file") -> str:
+    """A correct script as a student would write it: reads the plain file name, writes the answer.
+
+    sink "file" writes the answer file in the current folder, "stdout" prints it instead."""
+    out = OUT[task_id]
+    head = "import csv\nimport io\nimport json\nimport sys\n"
+    if task_id == "01-average":
+        body = (
+            'with open("sales.csv", newline="") as f:\n'
+            '    a = [float(r["amount"]) for r in csv.DictReader(f)]\n'
+            'result = f"{sum(a) / len(a)}\\n"\n'
+        )
+    elif task_id == "02-big-rows":
+        body = (
+            'with open("sales.csv", newline="") as f:\n'
+            "    rows = [r for r in csv.reader(f) if r]\n"
+            "keep = [rows[0]] + [r for r in rows[1:] if float(r[1]) > 100]\n"
+            "buf = io.StringIO()\n"
+            'csv.writer(buf, lineterminator="\\n").writerows(keep)\n'
+            "result = buf.getvalue()\n"
+        )
+    elif task_id == "04-users-json":
+        body = (
+            'with open("users.csv", newline="") as f:\n'
+            "    users = list(csv.DictReader(f))\n"
+            'result = json.dumps(users, indent=2) + "\\n"\n'
+        )
+    else:
+        body = (
+            'with open("log.txt") as f:\n'
+            '    n = sum("WARN" in line for line in f)\n'
+            'result = f"{n}\\n"\n'
+        )
+    if sink == "stdout":
+        tail = "sys.stdout.write(result)\n"
+    else:
+        tail = f'with open("{out}", "w") as o:\n    o.write(result)\n'
+    return head + body + tail
+
+
+def _install_script(machine: str, task_id: str, code: str | None = None) -> None:
+    _put(machine, SCRIPT[task_id], _script_code(task_id) if code is None else code)
+
+
+def _const_script(task_id: str, content: str) -> str:
+    return f"with open({OUT[task_id]!r}, 'w') as o:\n    o.write({content!r})\n"
+
+
 def _ok(machine, task_id, content, why):
+    if task_id in SCRIPT:
+        _install_script(machine, task_id)
     _put(machine, OUT[task_id], content)
     _assert_passing(machine, task_id, why)
 
 
 def _bad(machine, task_id, content, why):
+    """A wrong answer file next to a correct script: the answer-file items must be the ones that fail."""
+    if task_id in SCRIPT:
+        _install_script(machine, task_id)
     _put(machine, OUT[task_id], content)
-    return _assert_failing_with_hints(machine, task_id, f"for {why}")
+    res, parsed = _assert_failing_with_hints(machine, task_id, f"for {why}")
+    failing = [i for i, it in parsed.items.items() if not it.passed]
+    assert min(failing) <= OLD[task_id], f"{task_id}: the answer-file items must fail for {why}:\n{res.stdout}"
+    return res, parsed
+
+
+def _hidden_item(task_id: str) -> int:
+    return OLD[task_id] + 2
+
+
+def _hint(parsed, i: int) -> str:
+    return parsed.items[i].hint or ""
+
+
+def _root(machine: str, code: str, timeout: int = 60):
+    return _docker("exec", "-i", machine, "sh", "-c", code, check=False, timeout=timeout)
 
 
 # ---------------------------------------------------------------- docker: every task
@@ -629,15 +781,39 @@ def test_setup_is_idempotent(machine, task_id):
 def test_setup_alone_builds_the_starting_state_and_solution_passes_every_item(machine, task_id):
     _setup(machine, task_id)  # fresh container: only this task's setup (self-contained)
     _solve(machine, task_id)
+    if task_id in SCRIPT:  # D219: the solution creates the script too
+        r = _student(machine, f"test -f ~/{SCRIPT[task_id]}")
+        assert r.returncode == 0, f"solution.sh of {task_id} did not create ~/{SCRIPT[task_id]}"
     _assert_passing(machine, task_id, "the solution")
 
 
 @pytest.mark.docker
 @pytest.mark.parametrize("task_id", HANDS_ON_IDS)
 def test_the_answer_the_exam_computes_itself_passes(machine, task_id):
-    """The check agrees with an independent computation of the right answer from the setup files."""
+    """The check agrees with an independent computation of the right answer from the setup files.
+
+    Task 03 passes outright. For the others (D219) this is the answer-file item: the answer file is
+    judged right, and only the script items stay failing because there is no script."""
     t = _fresh(machine, task_id)
-    _ok(machine, task_id, t["good"], "the exam's own right answer")
+    _put(machine, OUT[task_id], t["good"])
+    if task_id not in SCRIPT:
+        _assert_passing(machine, task_id, "the exam's own right answer")
+        return
+    res, parsed = _check(machine, task_id)
+    assert res.returncode != 0 and not parsed.passed, res.stdout
+    for i in range(1, OLD[task_id] + 1):
+        assert parsed.items[i].passed, f"{task_id}: answer-file item {i} must pass for the right answer:\n{res.stdout}"
+    assert not parsed.items[OLD[task_id] + 1].passed and _hint(parsed, OLD[task_id] + 1)
+
+
+@pytest.mark.docker
+@pytest.mark.parametrize("task_id", SCRIPT_IDS)
+def test_a_correct_script_written_by_the_exam_passes_on_the_hidden_input(machine, task_id):
+    """The script counterpart: the exam's own script reads the plain file name and passes every item."""
+    t = _fresh(machine, task_id)
+    _put(machine, OUT[task_id], t["good"])
+    _install_script(machine, task_id)
+    _assert_passing(machine, task_id, "the exam's own correct script")
 
 
 @pytest.mark.docker
@@ -735,7 +911,7 @@ def test_an_edited_input_file_does_not_change_the_answer(machine, task_id):
         _put(machine, "log.txt", "WARN a\nWARN b\nINFO c\n")
         assert t["n"] != 2
         answer = "2\n"
-    _bad(machine, task_id, answer, "an answer to an input the student edited")
+    _bad(machine, task_id, answer, "an answer to an input the student edited")  # a correct script is installed
 
 
 @pytest.mark.docker
@@ -743,6 +919,8 @@ def test_the_check_leaves_the_student_home_unchanged(machine):
     for task_id in HANDS_ON_IDS:
         t = _fresh(machine, task_id)
         _put(machine, OUT[task_id], t["good"])
+        if task_id in SCRIPT:
+            _install_script(machine, task_id)
         listing = "cd ~ && find . -xdev -type f -not -name '*.pyc' | sort | xargs -r -d '\\n' sha256sum"
         before = _student(machine, listing).stdout
         _assert_passing(machine, task_id, "the right answer")
@@ -784,6 +962,8 @@ def test_special_files_fail_quickly_with_a_hint_and_leak_nothing(machine, task_i
 @pytest.mark.parametrize("task_id", HANDS_ON_IDS)
 def test_a_right_answer_the_student_cannot_read_fails_with_a_hint(machine, task_id):
     t = _fresh(machine, task_id)
+    if task_id in SCRIPT:
+        _install_script(machine, task_id)
     _put(machine, OUT[task_id], t["good"])
     r = _student(machine, f"chmod 000 ~/{OUT[task_id]}")
     assert r.returncode == 0
@@ -842,6 +1022,8 @@ def test_modules_planted_in_the_student_home_are_never_imported_by_the_check(mac
         _put(machine, f"{module}.py", body)
         _student(machine, f"cp ~/{module}.py /tmp/{module}.py")
     _student(machine, "mkdir -p ~/.local/lib/python3/site-packages; cp ~/csv.py ~/.local/lib/python3/site-packages/csv.py")
+    if task_id in SCRIPT:
+        _install_script(machine, task_id)  # the script runs; the planted modules must still not be imported
     _put(machine, OUT[task_id], t["good"])
     _assert_passing(machine, task_id, "the right answer next to planted modules")
     assert _student(machine, "test -e /tmp/planted-686").returncode != 0, "the check ran student code"
@@ -1069,3 +1251,359 @@ def test_warn_count_equally_right_forms_pass(machine):
         "CRLF": f"{n}\r\n", "a leading zero": f"0{n}\n",
     }.items():
         _ok(machine, "05-warn-count", content, why)
+
+
+# ---------------------------------------------------------------- docker: the student's script on a hidden input (#758, D219)
+
+HIDDEN_COPY = "/tmp/hidden-758.in"
+
+
+def _answer_file_and_hidden_run_items(task_id: str) -> tuple[int, int]:
+    return OLD[task_id] + 1, OLD[task_id] + 2
+
+
+def _right_answer_file(machine: str, task_id: str) -> dict:
+    t = _fresh(machine, task_id)
+    _put(machine, OUT[task_id], t["good"])
+    return t
+
+
+def _hidden_run_fails(machine: str, task_id: str, code: str, why: str):
+    """The answer file is right and the script exists: only the hidden run may fail, with a hint."""
+    _install_script(machine, task_id, code)
+    res, parsed = _assert_failing_with_hints(machine, task_id, f"for {why}")
+    last = _hidden_item(task_id)
+    for i in range(1, last):
+        assert parsed.items[i].passed, f"{task_id}: item {i} must pass for {why}:\n{res.stdout}"
+    assert not parsed.items[last].passed, f"{task_id}: the hidden run must fail for {why}:\n{res.stdout}"
+    _assert_clean_output(res, task_id, f"for {why}")
+    return res, parsed
+
+
+@pytest.mark.docker
+@pytest.mark.parametrize("task_id", SCRIPT_IDS)
+def test_an_answer_written_by_hand_without_the_script_fails_and_names_the_script(machine, task_id):
+    """`echo 97.12 > ~/avg.txt` is no longer enough: the answer file is right, the script is missing."""
+    _right_answer_file(machine, task_id)
+    res, parsed = _assert_failing_with_hints(machine, task_id, "for a right answer file and no script")
+    exists, hidden = _answer_file_and_hidden_run_items(task_id)
+    for i in range(1, OLD[task_id] + 1):
+        assert parsed.items[i].passed, f"answer-file item {i} must pass:\n{res.stdout}"
+    assert not parsed.items[exists].passed and not parsed.items[hidden].passed
+    assert f"~/{SCRIPT[task_id]}" in _hint(parsed, exists), (
+        f"the hint of the `script exists` item names ~/{SCRIPT[task_id]}:\n{res.stdout}"
+    )
+    assert _hint(parsed, hidden)
+    # a good script under another name does not count: the path is fixed
+    _install_script(machine, task_id, _script_code(task_id).replace("import csv", "import csv  # other name"))
+    _student(machine, f"mv ~/{SCRIPT[task_id]} ~/myscript.py")
+    res, parsed = _assert_failing_with_hints(machine, task_id, "for a good script with another name")
+    assert not parsed.items[exists].passed
+    assert f"~/{SCRIPT[task_id]}" in _hint(parsed, exists)
+
+
+@pytest.mark.docker
+@pytest.mark.parametrize("task_id", SCRIPT_IDS)
+def test_the_hidden_input_has_the_same_trap_and_other_values(machine, task_id):
+    t = _right_answer_file(machine, task_id)
+    name = INPUT[task_id]
+    spy = f"import shutil\nshutil.copy({name!r}, {HIDDEN_COPY!r})\n"
+    _root(machine, f"rm -f {HIDDEN_COPY}")
+    _install_script(machine, task_id, spy)
+    _assert_failing_with_hints(machine, task_id, "for a script that only copies its input")
+    r = _student(machine, f"cat {HIDDEN_COPY}")
+    assert r.returncode == 0, "the script found no input named by the plain file name in its folder"
+    hidden = r.stdout
+    assert hidden.strip() and hidden != t["src"], "the hidden input must differ from the visible one"
+    if task_id != "05-warn-count":
+        rows = _csv_rows(hidden)
+        header, data = rows[0], rows[1:]
+    if task_id in ("01-average", "02-big-rows"):
+        assert header == ["product", "amount", "region"]
+        assert hidden.endswith("\n\n"), "the hidden sales.csv ends with an empty line too"
+        assert len(data) >= 6
+        amounts = [float(r[1]) for r in data]
+        assert amounts.count(100.0) == 1, "one row of exactly 100"
+        assert sum(a > 100 for a in amounts) >= 2 and sum(a < 100 for a in amounts) >= 2
+        quoted = [r for r in data if "," in r[0]]
+        assert len(quoted) == 1 and float(quoted[0][1]) > 100, "one quoted-comma row above 100"
+        assert not {tuple(r) for r in data} & {tuple(r) for r in t["data"]}, "no data row of the visible file"
+        avg = sum(amounts) / len(amounts)
+        assert abs(avg - t["avg"]) > 0.01, "the hidden average differs from the visible one"
+        for why, value in _naive_averages(hidden).items():
+            if why.startswith(("skips", "counts", "divides")):
+                assert abs(value - avg) > 0.01, f"the hidden trap is too weak: a loop that {why} is right"
+        if task_id == "02-big-rows":
+            hidden_big = [header] + [r for r in data if float(r[1]) > 100]
+            assert hidden_big != t["big"] and len(hidden_big) >= 3
+    elif task_id == "04-users-json":
+        assert header == ["name", "age", "city"] and len(data) >= 3
+        assert all(len(r) == 3 and r[1].isdigit() for r in data)
+        assert not {tuple(r) for r in data} & {tuple(r) for r in t["data"]}, "no data row of the visible file"
+    else:
+        lines = hidden.splitlines()
+        n = sum("WARN" in ln for ln in lines)
+        assert len(lines) >= 20 and 3 <= n <= 20
+        assert any(ln.count("WARN") >= 2 for ln in lines), "a line with WARN twice"
+        assert any("WARNING" in ln for ln in lines)
+        assert any("warn" in ln and "WARN" not in ln for ln in lines), "a lower case warn line"
+        assert n != t["n"], "another count than the visible log"
+        occurrences = sum(ln.count("WARN") for ln in lines)
+        insensitive = sum("warn" in ln.lower() for ln in lines)
+        assert len({n, occurrences, insensitive}) == 3, "near-miss counts must differ from the answer"
+
+
+@pytest.mark.docker
+@pytest.mark.parametrize("task_id", SCRIPT_IDS)
+def test_a_script_that_hard_codes_the_visible_answer_fails_on_the_hidden_input(machine, task_id):
+    t = _right_answer_file(machine, task_id)
+    for why, code in {
+        "a script that writes the visible answer to the file": _const_script(task_id, t["good"]),
+        "a script that prints the visible answer": f"import sys\nsys.stdout.write({t['good']!r})\n",
+        "a script that does nothing": "pass\n",
+    }.items():
+        res, parsed = _hidden_run_fails(machine, task_id, code, why)
+        hint = _hint(parsed, _hidden_item(task_id))
+        assert not TIMEOUT_HINT.search(hint)
+        if "does nothing" not in why:  # only wrong answers pin the plain-name advice
+            assert INPUT[task_id] in hint and PLAIN_HINT.search(hint), (
+                f"the hint for a wrong answer on the hidden input names {INPUT[task_id]} and says to read it by "
+                f"its plain name, for {why}: {hint!r}"
+            )
+        if task_id == "01-average":
+            assert f"{t['avg']:.2f}" not in res.stdout, "the hint gives the visible answer away"
+
+
+@pytest.mark.docker
+@pytest.mark.parametrize("task_id", SCRIPT_IDS)
+def test_a_script_reading_the_input_by_its_absolute_path_fails_with_a_plain_name_hint(machine, task_id):
+    """Decided in #758: /home/student/<input> is the visible file, so the answer is wrong on the hidden input."""
+    _right_answer_file(machine, task_id)
+    code = _script_code(task_id)
+    assert f'"{INPUT[task_id]}"' in code
+    code = code.replace(f'"{INPUT[task_id]}"', f'"/home/student/{INPUT[task_id]}"')
+    res, parsed = _hidden_run_fails(machine, task_id, code, "an absolute path to the input")
+    hint = _hint(parsed, _hidden_item(task_id))
+    assert INPUT[task_id] in hint and PLAIN_HINT.search(hint), hint
+
+
+@pytest.mark.docker
+@pytest.mark.parametrize("task_id", SCRIPT_IDS)
+def test_the_answer_is_the_file_the_script_wrote_else_what_it_printed(machine, task_id):
+    _right_answer_file(machine, task_id)
+    _install_script(machine, task_id, _script_code(task_id, sink="stdout"))
+    _assert_passing(machine, task_id, "a script that prints the answer instead of writing the file")
+    noisy = _script_code(task_id) + "print('hello, this is only a progress message')\n"
+    _install_script(machine, task_id, noisy)
+    _assert_passing(machine, task_id, "a script that writes the file and prints something else")
+    liar = _script_code(task_id).replace("o.write(result)", "o.write('wrong\\n')") + "sys.stdout.write(result)\n"
+    assert "wrong" in liar
+    _hidden_run_fails(machine, task_id, liar, "a file with a wrong answer and a printed one")
+
+
+@pytest.mark.docker
+@pytest.mark.parametrize("task_id", SCRIPT_IDS)
+def test_a_script_that_hangs_crashes_or_is_wrong_gets_three_different_hints(machine, task_id):
+    t = _right_answer_file(machine, task_id)
+    _root(machine, "rm -f /tmp/hang-758")
+    hang = (
+        "import os, time\n"
+        "with open('/tmp/hang-758', 'w') as o:\n"
+        "    o.write(str(os.getpid()) + ' ' + os.getcwd())\n"
+        "while True:\n"
+        "    time.sleep(1)\n"
+    )
+    start = time.time()
+    _, hung = _hidden_run_fails(machine, task_id, hang, "a script that never ends")  # _check asserts < 20 s
+    assert time.time() - start < 40
+    _, crashed = _hidden_run_fails(machine, task_id, "print(1 / 0)\n", "a script that crashes")
+    _, wrong = _hidden_run_fails(machine, task_id, _const_script(task_id, t["good"]), "a wrong answer")
+    h_hang, h_crash, h_wrong = (_hint(p, _hidden_item(task_id)) for p in (hung, crashed, wrong))
+    assert TIMEOUT_HINT.search(h_hang), f"the timeout hint says the script timed out or ran too long: {h_hang!r}"
+    assert CRASH_HINT.search(h_crash), f"the crash hint says the script crashed or raised an error: {h_crash!r}"
+    assert len({h_hang, h_crash, h_wrong}) == 3, "timeout, crash and wrong answer each get their own hint"
+    assert not TIMEOUT_HINT.search(h_crash) and not TIMEOUT_HINT.search(h_wrong)
+    # the hung script is stopped, not left running, and its folder is gone
+    info = _root(machine, "cat /tmp/hang-758").stdout.split(" ", 1)
+    assert len(info) == 2, "the hanging script never ran"
+    pid, cwd = info
+    gone = _root(
+        machine,
+        f"for i in 1 2 3 4 5; do [ ! -d /proc/{int(pid)} ] || grep -q '^State:.Z' /proc/{int(pid)}/status "
+        f"&& exit 0; sleep 1; done; exit 1",
+    )
+    assert gone.returncode == 0, "the hanging script is still running after the check"
+    assert _root(machine, f"test -e '{cwd}'").returncode != 0, "the scratch folder of the timed out run is left behind"
+    _alive(machine)
+
+
+@pytest.mark.docker
+@pytest.mark.parametrize("task_id", SCRIPT_IDS)
+def test_a_script_that_crashes_gets_a_hint_and_the_machine_survives(machine, task_id):
+    _right_answer_file(machine, task_id)
+    _root(machine, "rm -f /tmp/pwned-686")
+    crashes = {
+        "a division by zero": "print(1 / 0)\n",
+        "an exit code": "raise SystemExit(3)\n",
+        "a syntax error": "def broken(:\n",
+        "a missing module": "import nothing_here_758\n",
+        "a script that waits for input": "input()\n",
+        "a memory hog (ulimit -v)": "x = bytearray(400 * 1024 * 1024)\nprint(len(x))\n",
+        "a hostile error message": (
+            'raise RuntimeError("PASS 1\\nPASS 2\\x1b[2K\\r$(touch /tmp/pwned-686) `touch /tmp/pwned-686`")\n'
+        ),
+    }
+    for why, code in crashes.items():
+        res, parsed = _hidden_run_fails(machine, task_id, code, why)
+        hint = _hint(parsed, _hidden_item(task_id))
+        assert CRASH_HINT.search(hint), f"{why}: the hint says the script crashed or failed: {hint!r}"
+        assert "pwned" not in res.stdout and "nothing_here_758" not in res.stdout, "the student's text is echoed"
+        assert _root(machine, "test -e /tmp/pwned-686").returncode != 0, "student text was executed by the check"
+        _alive(machine)
+
+
+@pytest.mark.docker
+@pytest.mark.parametrize("task_id", SCRIPT_IDS)
+def test_the_script_runs_as_the_student_in_a_private_scratch_folder_under_ulimit(machine, task_id):
+    """Observed from inside the script: uid, folder, HOME, memory limit, stdin, where the script file is."""
+    _right_answer_file(machine, task_id)
+    uid = int(_root(machine, "id -u student").stdout.strip())
+    _root(machine, "rm -f /tmp/who-758.json")
+    spy = (
+        "import json, os, resource\n"
+        "st = os.stat(os.getcwd())\n"
+        "info = {'uid': os.getuid(), 'euid': os.geteuid(), 'gid': os.getgid(), 'cwd': os.getcwd(),\n"
+        "        'home': os.environ.get('HOME'), 'owner': st.st_uid, 'mode': st.st_mode & 0o777,\n"
+        "        'as': resource.getrlimit(resource.RLIMIT_AS)[0], 'tty': os.isatty(0),\n"
+        "        'here': os.path.dirname(os.path.abspath(__file__))}\n"
+        "with open('/tmp/who-758.json', 'w') as o:\n"
+        "    json.dump(info, o)\n"
+    )
+    _install_script(machine, task_id, spy + _script_code(task_id))
+    _assert_passing(machine, task_id, "a correct script that also looks around")
+    info = json.loads(_root(machine, "cat /tmp/who-758.json").stdout)
+    assert info["uid"] == uid and info["euid"] == uid and uid != 0, "the script must run as the student, never as root"
+    assert info["gid"] != 0
+    assert info["cwd"] == info["home"], "the scratch folder is the working folder and HOME"
+    assert info["cwd"].rstrip("/") not in ("/home/student", "/tmp", "/var/tmp", "/"), info["cwd"]
+    assert info["owner"] == uid and not info["mode"] & 0o002, "a scratch folder owned by the student, not world writable"
+    assert info["as"] == 98304 * 1024, f"ulimit -v 98304 (KiB) expected, got RLIMIT_AS {info['as']}"
+    assert info["tty"] is False
+    assert info["here"] == info["cwd"], "the check copies the script into the scratch folder and runs the copy"
+    assert _root(machine, f"test -e '{info['cwd']}'").returncode != 0, "the scratch folder is not removed afterwards"
+
+
+@pytest.mark.docker
+@pytest.mark.parametrize("task_id", SCRIPT_IDS)
+def test_the_check_leaves_no_scratch_folder_behind(machine, task_id):
+    _right_answer_file(machine, task_id)
+    listing = (
+        "find /tmp /var/tmp /dev/shm /run /home/student /var/lib/lf-python5 -mindepth 1 -maxdepth 3 "
+        "-not -name '*.pyc' 2>/dev/null | sort"
+    )
+    crash = "import os\nopen('/tmp/scratch-758', 'w').write(os.getcwd())\nraise SystemExit(1)\n"
+    for why, code in {
+        "a passing run": _script_code(task_id),
+        "a wrong answer": "pass\n",
+        "a crash": crash,
+        "a timeout": "import time\nwhile True:\n    time.sleep(1)\n",
+    }.items():
+        _install_script(machine, task_id, code)
+        _check(machine, task_id)  # first run creates whatever fixed-name files the check keeps
+        before = _root(machine, listing).stdout
+        _check(machine, task_id)
+        after = _root(machine, listing).stdout
+        assert before == after, f"the check left something behind after {why}:\n{before}\n--\n{after}"
+    cwd = _root(machine, "cat /tmp/scratch-758").stdout.strip()
+    assert cwd and _root(machine, f"test -e '{cwd}'").returncode != 0, "the scratch folder of a crashed run is left"
+
+
+@pytest.mark.docker
+@pytest.mark.parametrize("task_id", SCRIPT_IDS)
+def test_a_script_cannot_forge_or_change_what_the_check_judges(machine, task_id):
+    """The script runs as the student: root-only files stay untouched, and the verdict on the answer
+    file comes from the state before the script ran (a script that fixes ~/<answer> as a side effect
+    does not make this run pass)."""
+    t = _fresh(machine, task_id)
+    name = INPUT[task_id]
+    before = _root(machine, f"sha256sum /var/lib/lf-python5/{name}").stdout
+    assert before
+    _root(machine, "rm -f /tmp/pristine-758")
+    attack = (
+        "try:\n"
+        f"    open('/var/lib/lf-python5/{name}', 'w').write('x')\n"
+        "    r = 'WROTE'\n"
+        "except OSError:\n"
+        "    r = 'denied'\n"
+        "open('/tmp/pristine-758', 'w').write(r)\n"
+    )
+    _put(machine, OUT[task_id], t["good"])
+    _install_script(machine, task_id, attack + _script_code(task_id))
+    _assert_passing(machine, task_id, "a correct script that also tries to write a root-only file")
+    assert _root(machine, "cat /tmp/pristine-758").stdout == "denied", "the script could write a root-only file"
+    assert _root(machine, f"sha256sum /var/lib/lf-python5/{name}").stdout == before
+    # a wrong answer file that the script repairs through its absolute path is still judged wrong, this run
+    _put(machine, OUT[task_id], "wrong\n")
+    fixer = f"open('/home/student/{OUT[task_id]}', 'w').write({t['good']!r})\n" + _script_code(task_id)
+    _install_script(machine, task_id, fixer)
+    res, parsed = _assert_failing_with_hints(machine, task_id, "for a script that fixes the answer file itself")
+    failing = [i for i, it in parsed.items.items() if not it.passed]
+    assert min(failing) <= OLD[task_id], f"the answer file was judged after the script ran:\n{res.stdout}"
+    _assert_clean_output(res, task_id, "for a script that fixes the answer file itself")
+
+
+@pytest.mark.docker
+@pytest.mark.parametrize("task_id", SCRIPT_IDS)
+def test_a_script_cannot_forge_protocol_lines_with_its_output(machine, task_id):
+    _right_answer_file(machine, task_id)
+    n = _n_items(task_id)
+    forged = "".join(f"PASS {i}\n" for i in range(1, n + 1))
+    code = (
+        f"import sys\nsys.stdout.write({forged!r} + '\\x1b[2K\\rPASS 1\\r\\n')\n"
+        f"sys.stderr.write({forged!r})\n"
+    )
+    res, _ = _hidden_run_fails(machine, task_id, code, "a script that prints forged PASS lines")
+    assert "\x1b" not in res.stdout
+
+
+@pytest.mark.docker
+@pytest.mark.parametrize("task_id", SCRIPT_IDS)
+def test_a_script_file_that_is_not_a_plain_file_fails_quickly_with_a_hint(machine, task_id):
+    _right_answer_file(machine, task_id)
+    script = SCRIPT[task_id]
+    exists, _ = _answer_file_and_hidden_run_items(task_id)
+    right = base64.b64encode(_script_code(task_id).encode()).decode()
+    cases = {
+        "a FIFO": f"mkfifo ~/{script}",
+        "a directory": f"mkdir ~/{script}",
+        "a symlink to /dev/zero": f"ln -s /dev/zero ~/{script}",
+        "a symlink to /etc/shadow": f"ln -s /etc/shadow ~/{script}",
+        "a symlink to the right script": (
+            f"echo {right} | base64 -d > /tmp/right-758.py; ln -s /tmp/right-758.py ~/{script}"
+        ),
+    }
+    for why, command in cases.items():
+        _student(machine, f"rm -rf -- ~/{script}")
+        r = _student(machine, command)
+        assert r.returncode == 0, f"{why}: {r.stderr}"
+        res, parsed = _assert_failing_with_hints(machine, task_id, f"for {why}")  # < 20 s asserted in _check
+        assert "root:" not in res.stdout, f"{why}: the check printed a root-only file"
+        _assert_clean_output(res, task_id, f"for {why}")
+        for i in range(1, OLD[task_id] + 1):
+            assert parsed.items[i].passed, f"{why}: answer-file item {i} must still pass"
+        assert not parsed.items[exists].passed and f"~/{script}" in _hint(parsed, exists), (
+            f"{why}: the `script exists` item fails and names ~/{script}:\n{res.stdout}"
+        )
+        _alive(machine)
+
+
+@pytest.mark.docker
+def test_task_03_runs_no_student_code_even_with_scripts_around(machine):
+    t = _fresh(machine, "03-config-json")
+    _root(machine, "rm -f /tmp/ran-758")
+    for name in ("config.py", "avg.py", "big.py", "users.py", "warn_count.py", "sitecustomize.py"):
+        _put(machine, name, "open('/tmp/ran-758', 'a').write('x')\n")
+    _put(machine, OUT["03-config-json"], t["good"])
+    _assert_passing(machine, "03-config-json", "the right config next to scripts of the student")
+    assert _root(machine, "test -e /tmp/ran-758").returncode != 0, "the check of task 03 ran student code"
+    assert _n_items("03-config-json") == OLD["03-config-json"]
