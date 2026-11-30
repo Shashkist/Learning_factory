@@ -52,7 +52,7 @@ jobs:
     permissions:
       contents: read
       issues: write
-    uses: Shashkist/factory/.github/workflows/incident.yml@95753bb72e9c5d885376311efea91db7272f9d16 # v0.1.0
+    uses: Shashkist/factory/.github/workflows/incident.yml@12d69b40ce450ec79ab05b2f9d4b9cbfd38316a6 # v0.3.0
     with:
       workflow-name: ${{ github.event.workflow_run.name }}
       run-url: ${{ github.event.workflow_run.html_url }}
