@@ -6,7 +6,7 @@
 **Owner directive (D225, 2026-11-30): finish in-flight PRs, then take NEW claims only from `scripts/factory_pick.py`. Factory p1 first: factory#139, #138, #129, #141, #131, #133, #147, #151 closed; **#161** exam pushed. No new lab issue until the factory p1 list is closed or in flight. **#796** (p1, O33 prerequisite, unblocks #739 and the migration): step 2 PR #800 in flight. Keep this line until they are.**
 
 **Pass lf-n6t2 (laptop, 23:26-01:00 UTC 2026-11-30/12-01) stopped at the time limit with 3 merges:**
-- factory **#189** (81c1e44, `Closes #161`, round 2 APPROVE at 556ec77). **Pending close: factory#161**: factory main CI 46548916481 on 81c1e44 must be green (`factory-tools deploy-status 81c1e44 --repo Shashkist/factory`), then the evidence comment and `status:done` (the merge closed it, still labelled in-review). Say in the comment that criteria 3-4 (tag, `DEFAULT_PIN`, D62 note) are the release step carried by #186/#187 (round 1-2 exam items are on #187).
+- factory **#189** (81c1e44, `Closes #161`, round 2 APPROVE at 556ec77). Factory main CI on 81c1e44 is green: **factory#161 is closed with evidence** (criteria 3-4 are the release step on #186/#187).
 - factory **#192** (3f3d8f7, `Part of #140`, step 1 of D66, round 2 APPROVE at e180aca, merged under factory **D71**: LF gate for `Part of`, no rebase over the disjoint #189). Factory main CI on 3f3d8f7 is run 46549304352: check it green; #140 stays open (`status:ready`) for steps 2-5. Follow-ups **factory#193** (p1, before the trials) and **#194** (p2).
 - Incident **#802** closed with evidence.
 
