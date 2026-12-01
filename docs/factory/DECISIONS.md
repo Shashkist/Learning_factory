@@ -2110,6 +2110,12 @@ No other exam changes. With and without the four scripts the dashboard acceptanc
 Where the behaviour is examined now (Shashkist/factory): claims and repositories in `tests/acceptance/ported/test_issue_lock*.py` and `test_issue_12_claims.py`; pick in `test_issue_141_pick_order.py`; prune, nested entries included, in `test_issue_47_worktree_prune*.py`; the gate in `ported/test_merge_gate.py`, `test_issue_35`, `_76` (skipped exam), `_86`, `_91`, `_139`. Two known gaps, accepted: the `Part of #n` claim rule of #590 is factory#188 (p2), and `unpark` has no `factory-tools` command (FACTORY.md now says: release the claim, `factory-tools stale` names the branch, relabel to `status:ready`).
 Revert: revert the #739 PRs in reverse order (CI filters, code, exam); the scripts and their exams come back together.
 
+**Amendment 4 (2026-12-01, pass lf-n6t2, `Decides: #803 round 1`).** Round 1 of #803 was CHANGES. (1) `test_issue_611_gate_docker_rename.py` is kept, trimmed to its criterion-3 section (`ci_paths` counts both sides of a rename, two cases); it only failed through its import of the #608 exam, and `ci_paths.py` stays until #740. Amendment 3's list is corrected: 11 whole files, 4 trimmed. (2) More behaviour of the retired scripts has no counterpart in `factory-tools` 0.3.0 than amendment 3 said. Each is accepted as a gap with a follow-up in Shashkist/factory:
+- the docker rule on a workflow change (#608, #611, #645): **factory#190** (p1). The live gate here is already `factory-tools merge-gate` since the v0.3.0 pin (#795, #800), so this gap exists whether or not the old exams stay; until #190 is in the pinned tool, the manager checks it by hand before merging a PR that changes `.github/workflows/`: every `docker shard` leg SUCCESS, or SKIPPED with `changes` SUCCESS (FACTORY.md step 9, in #739's code PR);
+- the newest run of a same-named check (#674; fails closed, D216), the over-100-commits hold (#611), stale claims on in-review, needs-owner and blocked issues (#592, #595), and `unpark`: **factory#191** (p2). Until then, a pass also reads the claim comments of in-review and parked issues at orient.
+**Why.** The old exams examine code that no longer judges anything here; keeping them keeps dead code. The gaps are recorded where they get fixed, and the one with a safety cost gets a manual check now.
+**Revert.** As amendment 3.
+
 ## D209 · #680: the net-diag exam's `sudo ss` alternative is corrected exam-only; the branch is re-sequenced to `-2`
 in force · factory · 2026-11-29 · revertible
 
