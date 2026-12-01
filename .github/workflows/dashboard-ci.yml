@@ -9,8 +9,6 @@ on:
       - ".github/workflows/*.yml"
       - ".github/workflows/*.yaml"
       - "scripts/ci/junit_gate.py"
-      - "scripts/factory_progress.py"
-      - "scripts/_hook_io.py"
       # The #631 exam loads this by file path.
       - "scripts/dashboard_server_stats.py"
       # The #569 exam reads CLAUDE.md (D151).
@@ -27,8 +25,6 @@ on:
       - ".github/workflows/*.yml"
       - ".github/workflows/*.yaml"
       - "scripts/ci/junit_gate.py"
-      - "scripts/factory_progress.py"
-      - "scripts/_hook_io.py"
       # The #631 exam loads this by file path.
       - "scripts/dashboard_server_stats.py"
       # The #569 exam reads CLAUDE.md (D151).
