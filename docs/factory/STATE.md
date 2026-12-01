@@ -5,6 +5,11 @@
 ## Now
 **Owner directive (D225, 2026-11-30): finish in-flight PRs, then take NEW claims only from `factory-tools pick`. Factory p1 first: factory#139, #138, #129, #141, #131, #133, #147, #151 closed; **#161** exam pushed. No new lab issue until the factory p1 list is closed or in flight. **#796** (p1, O33 prerequisite, unblocks #739 and the migration): step 2 PR #800 in flight. Keep this line until they are.**
 
+**Pass lf-m7q2 (laptop, from 22:26 UTC 2026-12-01), in flight:**
+- factory **#215 PR #228**: round 1 fixes being built in `C:\projects\factory-215`.
+- factory **#190**: rebuilt as **`f/190-gate-workflow-heavy-3`** on e9e83f5 (`C:\projects\factory-190-3`; exam commits cherry-picked, exam fix for the wrapped-base64 case being written, then D83 and code).
+- factory **#170** (p1, deps #167/#168/#169 closed): exam being written on `f/170-retro-role` (`C:\projects\factory-170`). Pick #1 #140 still cannot be built (owner trials).
+
 **Pass lf-r8k3 (laptop, 20:56-22:25 UTC 2026-12-01) stopped at the time limit with 1 merge. All claims released with notes; factory#169 closed with evidence.**
 - factory **#224** merged as **e9e83f5** (`Closes #169`, replaces draft #221: rebuilt exam-first under factory **D85**, job durations from the newest 50 runs, `gh` calls in a pool of 8). Criterion 3 measured: 105 s on LF history (was over 10 min). Round 1 APPROVE. Main CI 46752987627 green: **#169 closed with evidence**. Follow-ups factory **#225** (listing caps, widened to issue/pr lists), **#226** (review leftovers, before #170's first real retro).
 - factory **#190**: contract decided as factory **D83** (the gate reads `.factory/factory.yaml` of `--repo` at the PR's base branch through the contents API; 404 = no rule, other failures hold; `--profile` wins). Rebuilt exam-first on **`f/190-gate-workflow-heavy-2`** (`C:\projects\factory-190`, head **33e10c6**: exam 48a5417, 60f5f12, 7774c1f, D83 f3e8371, old code 4413ed0, D83 code 33e10c6). No PR yet; #219 still open (round 1 CHANGES there). Follow-ups factory **#222** (100+ commits, paged files) and **#223** (bind the heavy check to `ship.ci`).
