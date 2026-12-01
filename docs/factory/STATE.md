@@ -5,6 +5,11 @@
 ## Now
 **Owner directive (D225, 2026-11-30): finish in-flight PRs, then take NEW claims only from `factory-tools pick`. Factory p1 first: factory#139, #138, #129, #141, #131, #133, #147, #151 closed; **#161** exam pushed. No new lab issue until the factory p1 list is closed or in flight. **#796** (p1, O33 prerequisite, unblocks #739 and the migration): step 2 PR #800 in flight. Keep this line until they are.**
 
+**Pass lf-h7d4 (laptop, from 13:26 UTC 2026-12-01), in flight.** factory#187 closed with evidence (main CI 46650117636 on fd1023d). Claims (session lf-h7d4):
+- factory **#186**: PR **#207** (`f/186-own-profile-2`, `C:\projects\factory-186-2`, exam d3267d9 + code e038360; replaces draft #196, closed). Review is round 2, the last. CI running.
+- factory **#140** step 4 (live lane): decision factory **D79** on `f/140-live-lanes` (`C:\projects\factory-140-live`, 7bae2f6); exam being written.
+- factory **#206**: `f/206-siblings-home-parent` (`C:\projects\factory-206`); exam being written.
+
 **Pass lf-q3m8 (laptop, 11:26-12:55 UTC 2026-12-01) stopped at 3 merges and the wait budget. All claims released with notes.** Pass lf-k2x7 (from 06:56 UTC) had been stopped on timeout at 11:22 UTC with three pushed branches and no PR; its claims were taken over.
 - factory **#201** merged as **8f93bad** (`Part of #140`, step 2: OpenCode runner on Linux, systemd or cron, never as root). Round 1 CHANGES at fdf4cb9 (cron line not escaped for `%` and line breaks), round 2 APPROVE at 666bf28; merged under factory **D75**. Factory main CI 46647606857 green. #140 stays open (`status:ready`) for D66 steps 4-5.
 - factory **#202** merged as **f3e96a0** (`Closes #193`). Round 1 CHANGES at 4cd61ab (`--siblings` with `--out` in the home folder opened `.ssh`/`.aws`), fixed under factory **D77 amendment 1**, round 2 APPROVE at c90f46d. Factory main CI 46648451928 green. **#193 closed with evidence.**
