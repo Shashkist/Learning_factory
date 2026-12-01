@@ -5,11 +5,24 @@
 ## Now
 **Owner directive (D225, 2026-11-30): finish in-flight PRs, then take NEW claims only from `scripts/factory_pick.py`. Factory p1 first: factory#139, #138, #129, #141, #131, #133, #147, #151 closed; **#161** exam pushed. No new lab issue until the factory p1 list is closed or in flight. **#796** (p1, O33 prerequisite, unblocks #739 and the migration): step 2 PR #800 in flight. Keep this line until they are.**
 
-**Pass lf-n6t2 (laptop, from 23:26 UTC 2026-11-30) in flight (00:45):** incident **#802** closed with evidence (run 46522381412 green on attempt 2; main CI + Deploy green on 48771a7; live health ok). Claims held by lf-n6t2:
-- factory **#161** PR **#189** (exam-only, `C:\projectsactory-161-exam`): round 1 CHANGES at 997c9a6 (job-level env and step `if:` invisible to the harness); exam fix 556ec77, CI green; **round 2 (last) reviewer running**.
-- factory **#140** PR **#192** (`Part of #140`, `C:\projectsactory-140-2`, rebased head e180aca; #183 closed in its favour): CI green, #140 + #14/#27/#28/#29/#129 exams 534 passed locally; **round 2 (last) reviewer running**.
-- LF **#739** (D208 amendments 3-4): exam-only PR **#803** (`C:\projects\lf-739-exam`, head 400856e): round 1 CHANGES (a `ci_paths` rename exam swept out; unrecorded gaps), fixed, CI green; **round 2 (last) reviewer running**. Then the code PR from 7894756 (`f/739-client1-cleanup-2`, `C:\projects\lf-739`, not pushed; rebase on main after #803 merges), then the CI-filter PR from 007b0fa (`f/739-dashboard-ci-filters`, `C:\projects\lf-739-ci`, not pushed).
-- New follow-ups from #803 round 1: **factory#190** (p1, gate docker rule on a workflow change; LF checks it by hand until then, D208 a4), **factory#191** (p2, claims/gate parity with LF's retired scripts).
+**Pass lf-n6t2 (laptop, 23:26-01:00 UTC 2026-11-30/12-01) stopped at the time limit with 2 merges:**
+- factory **#189** (81c1e44, `Closes #161`, round 2 APPROVE at 556ec77). **Pending close: factory#161**: factory main CI 46548916481 on 81c1e44 must be green (`factory-tools deploy-status 81c1e44 --repo Shashkist/factory`), then the evidence comment and `status:done` (the merge closed it, still labelled in-review). Say in the comment that criteria 3-4 (tag, `DEFAULT_PIN`, D62 note) are the release step carried by #186/#187 (round 1-2 exam items are on #187).
+- factory **#192** (3f3d8f7, `Part of #140`, step 1 of D66, round 2 APPROVE at e180aca, merged under factory **D71**: LF gate for `Part of`, no rebase over the disjoint #189). Factory main CI on 3f3d8f7 is run 46549304352: check it green; #140 stays open (`status:ready`) for steps 2-5. Follow-ups **factory#193** (p1, before the trials) and **#194** (p2).
+- Incident **#802** closed with evidence.
+
+Resume, in-flight first:
+1. **LF #739**, D208 amendments 3-4. Claim released with a note.
+   - Step 1, exam-only PR **#803** (`C:\projects\lf-739-exam`, head 400856e, CI green). Round 1 was CHANGES and is fixed. Round 2 (the last) was running at stop: read its verdict on #803.
+     - On APPROVE: run `factory-tools merge-gate 803 --session <you> --exam-gate "manager-exam / gate"`. It holds on `Part of` (factory#188); the LF gate `python scripts/merge_gate.py 803 --session <you>` accepts it, as D71 did. Then merge.
+     - On CHANGES: decide with a D-entry.
+   - Step 2, code: commit 7894756 on `f/739-client1-cleanup-2` (`C:\projects\lf-739`, NOT pushed). It deletes the four scripts and their unit tests, switches FACTORY.md and CLAUDE.md to `factory-tools`, and adds the by-hand docker check to step 9.
+     - Rebase it on main after #803 merges, push, and open the PR with `Closes #739`. The LF gate script is deleted by this PR, so gate it with `factory-tools merge-gate`, which accepts `Closes`.
+     - Then run the reviewer, merge, and wait for CI + Deploy (CLAUDE.md, a root `.md`, counts as code). Smoke: health ok.
+   - Step 3, CI filters: commit 007b0fa on `f/739-dashboard-ci-filters` (`C:\projects\lf-739-ci`, NOT pushed).
+     - Push it as its own PR (`Part of #739`, D181/D204), after the code PR.
+     - It changes `.github/workflows/`, so check by hand that the docker legs are SUCCESS, or SKIPPED with `changes` SUCCESS (D208 a4).
+2. Then `factory-tools pick`: factory **#190** (p1, gate docker rule; it closes the by-hand check), **#193** (p1), #167, #168, #169 (p1), #186/#187 (p1, once their dependency is closed), then the p2 items.
+- **Lessons:** a removed exam file takes along every case that imports from it. Check what each removed case depends on, not only whether it fails at collection. "The new tool examines the same behaviour" is a claim: read the tool's source before writing it into a decision. One merge with the docker rule missing would have shipped unnoticed. Write the full head SHA into a verdict: a mistyped short SHA made the gate hold.
 
 **Pass lf-w4b9 (laptop, 21:56-23:20 UTC 2026-11-30) stopped at 3 merges:**
 - LF **#800** (9e1ffb0, #796 step 2). Main CI 46522381412 is green on attempt 2; attempt 1 lost docker shard 7 to the ttyd download, curl exit 22. Its Deploy skipped by design because main had moved to the owner's #795. **#796 closed with evidence.**
