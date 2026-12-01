@@ -2346,3 +2346,12 @@ in force · 2026-11-30 · revertible
 **Why.** Keeps exam and CI surface in separate PRs and main green between them; keeps both one-SHA rules.
 **Alternatives.** Move only the runner pin (v0.3.0's `deploy-status` without `ship` counts green CI as shipped, the gap D227 rejected); retire the pin cases (weaker).
 **Revert.** Revert the CI-surface PR, then the exam PR.
+
+## D230 · #808 (Shashkist/factory#167 PR 2): two last-round findings in the lessons ledger fixed by the manager
+in force · factory · 2026-12-01 · revertible
+Decides: #808 round 3
+
+**Context.** Review round 2 (the last) of PR #808 returned CHANGES at 94b515b with two blocking findings, both in the L1 text added in round 2: the D187 sentence claimed a decision-first refusal that D187 does not record, and the rule named the local `scripts/ci/exam_integrity.py` as the detector, although it counts only `labs/` paths as code and cannot see a decision commit before an exam commit (CI's `exam-integrity` job runs the pinned reusable check, where every non-exam path is code).
+**Decision.** The manager fixes both in one docs commit: L1 cites Shashkist/factory#211 for the decision-first refusal and says what D187 amendment 2 records (exam commits after bootstrap code); the rule says to check the order by hand because the local script misses the decisions file; the detector is the pinned CI check; L1's status becomes `open` (detected after the fact, and `--orient` lists open entries first). Non-blocking items taken: L8 also cites #687, L5 names the pinned check with `ci-paths`. A fresh reviewer verifies the fix as round 3.
+**Alternatives.** Drop the decisions-file sentence from L1 entirely (loses the newest lesson); open a third PR (no new information).
+**Revert.** Revert the fix commit on the branch, or the merged PR.
