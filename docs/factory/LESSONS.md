@@ -8,11 +8,11 @@ Migrated on 2026-12-01 from the "Lessons" lines of `docs/factory/STATE.md` and f
 date: 2026-12-01
 cause: exam-commit-after-code
 root cause: The exam-integrity check refuses any exam change that comes after non-test code on a branch, and a review round that needs new exam cases is stacked on the old branch. The check counts `docs/factory/DECISIONS.md` as code, so an exam commit that comes after a decision commit trips it too.
-what happened: Review rounds on several PRs added exam commits on top of code commits. The check went red each time and the PR was rebuilt as a `-2` branch with the exam first. D187 records the same refusal for a decision written first, where the fix was a fresh branch with the exam commits cherry-picked first.
-links: #499, #505, D187, D198
-rule: When a review needs a new exam case, start the `-2` branch at once: exam commits first (and exam corrections), then decision and code commits. Run `scripts/ci/exam_integrity.py origin/main HEAD` before pushing.
-enforced by: detected by scripts/ci/exam_integrity.py (CI job exam-integrity), which refuses the order after the fact
-status: enforced
+what happened: Review rounds on several PRs added exam commits on top of code commits. The check went red each time and the PR was rebuilt as a `-2` branch with the exam first. D187 amendment 2 records the same refusal for exam commits that landed after bootstrap code. In Shashkist/factory#211 a decision commit written before an exam commit was refused the same way; the branch was rebuilt exam commits first, then decisions, then code.
+links: #499, #505, D187, D198, Shashkist/factory#211
+rule: When a review needs a new exam case, start the `-2` branch at once: exam commits first (and exam corrections), then decision and code commits. Before pushing, check the order by hand: the local `scripts/ci/exam_integrity.py` counts only `labs/` paths as code, so it does not see a decision commit before an exam commit.
+enforced by: detected by the pinned reusable exam-integrity check in CI (job exam-integrity, every non-exam path counts as code), after the fact; the local script misses the decisions file
+status: open
 count: 6
 
 ## L2 · A fake that differs from the real thing makes a green exam worthless
@@ -55,7 +55,7 @@ root cause: Exam integrity keeps the exam and the CI scripts apart so one PR can
 what happened: The shard-count change needed a transitional exam that accepts 4 or 8. The incident-gate script had to move out of `scripts/ci/`.
 links: D181, D204, D217
 rule: Plan two PRs from the start for `ci.yml` and `scripts/ci` changes: the CI change first, then its exam. Use a transitional exam for a pinned number.
-enforced by: detected by scripts/ci/exam_integrity.py, which refuses the mixed PR; the two-PR plan itself is prose
+enforced by: detected by the pinned reusable exam-integrity check in CI with `ci-paths`, which refuses the mixed PR; the two-PR plan itself is prose
 status: enforced
 count: 3
 
@@ -86,7 +86,7 @@ date: 2026-12-01
 cause: gvisor-differs-from-runc
 root cause: Local docker runs use runc; student python hitting memory limits, directory renames and root capabilities behave differently under gVisor.
 what happened: Student python writing 200 MB took a check down under a 256 MB container. A lazy directory scan saw its own renames. A `ss -p` alternative failed because the lab root has no ptrace capability.
-links: #688, #765, D209
+links: #687, #688, #765, D209
 rule: Local runc green is not evidence for these. Cap student python with `ulimit -v 98304`, collect directory listings before changing them, and only offer exam alternatives the lab's real root can do.
 enforced by: prose only
 status: open
