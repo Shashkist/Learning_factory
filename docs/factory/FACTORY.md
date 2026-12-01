@@ -17,27 +17,27 @@ The factory turns the spec into a running lab platform at `labs.shashkist.com` w
 
 ## The loop (one manager run)
 
-1. **Load memory.** Read `STATE.md`, `gh issue list --state open`, the open PRs and the latest CI and deploy runs, for every repository in `repos.yaml` (`gh ... -R <repo>`). Release stale claims (`scripts/issue_lock.py stale`). An open Dependabot PR is handled before picking an issue (see "Dependabot PRs" below).
+1. **Load memory.** Read `STATE.md`, `gh issue list --state open`, the open PRs and the latest CI and deploy runs, for every repository in `repos.yaml` (`gh ... -R <repo>`). Release stale claims (`factory-tools stale`). An open Dependabot PR is handled before picking an issue (see "Dependabot PRs" below).
 2. **Fix the line first.** A red `main`, a failed deploy or a failed smoke test goes to the top: open or reopen an issue `type:incident` and work it now.
 3. **Plan.** If fewer than 5 issues are `status:ready`, slice more from the spec or the next phase (the planner hat) and label them.
-4. **Pick** the highest-priority `status:ready` issue whose dependencies (`Depends on #n`) are closed, in any repository of `repos.yaml`: `python scripts/factory_pick.py` prints the order: incident p0, p0, p1, p2, p3, oldest first (`--repo <owner/name>` limits it). **Claim** it (`issue_lock.py claim`, with `--repo` for another repository), label it `status:in-progress`, and write the step to `STATE.md`.
+4. **Pick** the highest-priority `status:ready` issue whose dependencies (`Depends on #n`) are closed, in any repository of `repos.yaml`: `factory-tools pick` prints the order: incident p0, p0, p1, p2, p3, oldest first. **Claim** it (`factory-tools claim <n> --repo <owner/name> --session <you> --branch f/<n>-<slug>`), label it `status:in-progress`, and write the step to `STATE.md`.
 5. **Decide.** Any open design question gets researched (researcher), decided, and recorded in `DECISIONS.md` (D-number, revertible). Only owner-only blockers go to `OWNER.md` (then label `status:needs-owner` and return to step 4).
 6. **Exam.** The exam writer adds acceptance tests on the branch. Commit. **A contradiction in the exams is the factory's to settle, not the owner's (O23 lesson).** When an issue's criteria contradict each other or an older exam (for example a new name check against older exact-name checks), the manager picks the option that keeps every older exam as strict as it is, records it as a D-entry, and dispatches the exam writer to correct only the new exam: an exam-only commit before any code, on a fresh `f/<n>-<slug>-2` branch if code was already committed (D103). The reviewer checks that no exam got weaker. Loosening an older exam is allowed only when the issue's spec section requires it, and the D-entry names each loosened case. The manager never edits an exam itself, and such an issue is never parked on the owner.
 7. **Build.** The implementer works in a worktree until unit tests, lint, types and the exam pass locally. Commit and push, then open the PR (body: what, why, how verified, `Closes #n`).
 8. **Check.** Wait for CI (integration tests with Docker + gVisor, exam integrity, second opinion). Then the reviewer. Fix loop: at most 5 rounds; after that, record what is left and split it into a follow-up issue.
-9. **Ship.** `python scripts/merge_gate.py <pr> --session <you>` must print `MERGE` (D148); a Shashkist/factory PR that changes `.github/workflows/` also needs that repository's own `merge-gate` to print `MERGE` (D177 amendment 1); then squash-merge with `--match-head-commit <the head the gate checked>`. The deploy workflow ships `main`. The smoke workflow runs against the live server.
+9. **Ship.** `factory-tools merge-gate <pr> --session <you> --exam-gate "manager-exam / gate"` must print `MERGE` (D148). Until Shashkist/factory#190 is in the pinned tool, a PR that changes `.github/workflows/` also needs, checked by hand, the `docker` job and every `docker shard` leg concluded SUCCESS; SKIPPED does not count, because `.github/workflows/` is a heavy path, so a skipped docker job means the PR changed the heavy decision itself (D163, D208 amendment 4); a Shashkist/factory PR that changes `.github/workflows/` also needs that repository's own `merge-gate` to print `MERGE` (D177 amendment 1); then squash-merge with `--match-head-commit <the head the gate checked>`. The deploy workflow ships `main`. The smoke workflow runs against the live server.
 10. **Close** with evidence (PR, deploy run, smoke output), set `status:done`, release the claim, update `STATE.md`, and append a line to `history.md` if something was learned.
 11. **Repeat** from step 2 until the run's budget is used (see Cadence), then write the resume point in `STATE.md` and stop cleanly.
 
-**Two repositories (D143).** Up to 3 issues in flight, counted across both. Work on `Shashkist/factory` happens in a worktree of its clone (`C:\projects\factory-<n>`); `gh` calls pass `-R`, `issue_lock.py` calls pass `--repo`, and that repository's own `CLAUDE.md`, `DECISIONS.md` and `OWNER.md` apply. Shipped there means what the `ship:` field of `repos.yaml` says (for `main-ci`: green CI on its `main` after the merge). `STATE.md` → Now names the repository of each in-flight issue.
+**Two repositories (D143).** Up to 3 issues in flight, counted across both. Work on `Shashkist/factory` happens in a worktree of its clone (`C:\projects\factory-<n>`); `gh` calls pass `-R`, `factory-tools` calls pass `--repo`, and that repository's own `CLAUDE.md`, `DECISIONS.md` and `OWNER.md` apply. Shipped there means what the `ship:` field of `repos.yaml` says (for `main-ci`: green CI on its `main` after the merge). `STATE.md` → Now names the repository of each in-flight issue.
 
-**Heartbeat:** at every step, update the claim's step (`issue_lock.py heartbeat`) and the `Now` section of `STATE.md`. A session that dies leaves its last step behind for the next one.
+**Heartbeat:** at every step, update the claim's step (`factory-tools heartbeat`) and the `Now` section of `STATE.md`. A session that dies leaves its last step behind for the next one.
 
 ## Triggers
 
 | Trigger | What happens |
 |---|---|
-| **Ilia says "continue the factory"** in a Claude Code session started with the pinned plugin (in PowerShell: `$env:PATH = "$env:LOCALAPPDATA\learning-factory\bin;$env:PATH"; claude --plugin-dir "$env:LOCALAPPDATA\learning-factory\factory-v0.2.0\plugin"`; the `$env:` form is PowerShell only) | the same run, locally, with SSH available |
+| **Ilia says "continue the factory"** in a Claude Code session started with the pinned plugin (in PowerShell: `$env:PATH = "$env:LOCALAPPDATA\learning-factory\bin;$env:PATH"; claude --plugin-dir "$env:LOCALAPPDATA\learning-factory\factory-v0.3.0\plugin"`; the `$env:` form is PowerShell only) | the same run, locally, with SSH available |
 | **CI red on `main`, a failed deploy, or a failed smoke test** | a workflow opens an issue `type:incident` with `priority:p0`; the next run takes it first |
 | **Nightly at 02:00 Israel time** | a smoke workflow starts and ends 30 lab sessions and checks that memory and disk returned to baseline (the cleanup guarantee) |
 
@@ -53,7 +53,7 @@ A full CI run (on a PR or on a push to main) costs about **29 billable minutes**
 
 ## Labels
 
-- Un-park a `status:needs-owner` or `status:blocked` issue with `python scripts/issue_lock.py unpark <n> --session <you>`: it releases the held claim, names the branch to continue, and relabels to `status:ready`.
+- Un-park a `status:needs-owner` or `status:blocked` issue by reading the branch to continue from its claim comment, then releasing the held claim (`factory-tools release <n> --repo <owner/name> --session <you> --reason unparked`) and relabelling it to `status:ready` (`factory-tools stale` does not list parked issues yet, Shashkist/factory#191).
 - `status:ready` · `status:in-progress` · `status:in-review` · `status:needs-owner` · `status:blocked` · `status:done` · `status:superseded`
 - `type:feature` · `type:infra` · `type:bug` · `type:incident` · `type:content` (lab content) · `type:research` · `type:epic`
 - `priority:p0` (line down) · `priority:p1` · `priority:p2` · `priority:p3`
@@ -64,7 +64,7 @@ A full CI run (on a PR or on a push to main) costs about **29 billable minutes**
 | File / place | Holds | Written |
 |---|---|---|
 | `docs/factory/STATE.md` | **Now** (issue, step, branch), **Next** (ordered), **Recently done**, **Health** | at every step, committed straight to `main` |
-| issue claim comments | who holds the issue, branch, last step | by `issue_lock.py` |
+| issue claim comments | who holds the issue, branch, last step | by `factory-tools claim` |
 | `docs/factory/DECISIONS.md` | decisions and assumptions, each revertible | when decided |
 | `docs/factory/OWNER.md` | owner actions and questions | when needed; the owner ticks them |
 | `history.md` | insights for Ilia's POC presentation | after notable events |
