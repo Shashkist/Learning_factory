@@ -5,7 +5,11 @@
 ## Now
 **Owner directive (D225, 2026-11-30): finish in-flight PRs, then take NEW claims only from `factory-tools pick`. Factory p1 first: factory#139, #138, #129, #141, #131, #133, #147, #151 closed; **#161** exam pushed. No new lab issue until the factory p1 list is closed or in flight. **#796** (p1, O33 prerequisite, unblocks #739 and the migration): step 2 PR #800 in flight. Keep this line until they are.**
 
-**Pass lf-q3m8 (laptop, from 11:26 UTC 2026-12-01) in flight.** Pass lf-k2x7 (from 06:56 UTC) was stopped on timeout at 11:22 UTC with all three branches pushed and no PR; its claims were taken over. Factory main CI on 2db2c2c green (46583601855). PRs: factory **#201** (`Part of #140`, step 2 runner, exam bb9320e + code fdf4cb9), **#202** (`Closes #193`, exam 55731f4 + 21b6217, code 4cd61ab), **#203** (`Part of #187`, code 1a4ba27; exam PR follows from 39b71c2). Targeted exams green locally (42, 67, 414 passed); CI running.
+**Pass lf-q3m8 (laptop, from 11:26 UTC 2026-12-01) in flight.** Pass lf-k2x7 (from 06:56 UTC) was stopped on timeout at 11:22 UTC with all three branches pushed and no PR; its claims were taken over. Factory main CI on 2db2c2c green (46583601855). PRs:
+- factory **#201** (`Part of #140`, step 2 runner): round 1 CHANGES at fdf4cb9 (cron line not escaped for `%`/newlines), fixed in 666bf28; CI green; round 2 (last) running.
+- factory **#202** (`Closes #193`): round 1 CHANGES at 4cd61ab (`--siblings` with `--out` in the home folder opened `.ssh`/`.aws`), fixed in c90f46d under factory **D77 amendment 1**; round 2 (last) running.
+- factory **#205** (`Closes #187`, branch `f/187-bootstrap-followups-2`, `C:\projects\factory-187-2`): replaces **#203** (closed). The code alone turned 12 older cases red (#67 pins, #5 clone pattern, #161 fresh note); factory **D78** corrects them exam-first (5a01b17), then code 852f487. CI green; round 1 running.
+- Follow-up factory **#204** (p2): nested `tests/unit` pytest config, LF's character-class exam globs block an OpenCode export into LF, dead exam helper, cron re-install case.
 
 **Pass lf-v5q1 (laptop, from 04:56 UTC 2026-12-01), ended without a state note.** Factory main CI on 07fae66 green (46578490973). Claims: factory **#140** step 2 runner (`C:\projects\factory-140`, `f/140-opencode-runner`, exam being written), **#187** code PR (`C:\projects\factory-187`, `f/187-bootstrap-followups`, implementer against exam 39b71c2), **#193** (`C:\projects\factory-193`, `f/193-export-followups`, exam being written).
 
