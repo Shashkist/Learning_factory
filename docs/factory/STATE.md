@@ -12,7 +12,7 @@
 - factory **#152** (p2, claimed third: #140 waits for #198 and the owner trials; #132 overlaps #170's plugin/export files; #134 depends on #132): exam **a8e7a15** pushed on `f/152-connect-followups` (`C:\projects\factory-152`; 29 cases, 19 red for the right reason). Contract in its docstring: own list/profile PR or pushed branch is resumed; a comment equal to the newest one is skipped; title prefixes "Connect repository " / "Disconnect repository " count like the labels. Gap not pinned: the runner's `REQUESTS` work check still wakes only on the labels.
 
 Resume, in-flight first, then `factory-tools pick`:
-1. **factory#190 PR #229**: CI round 2 result (round 1 was red: 3 unit cases and the stale OpenCode copy, both fixed). Then review round 2 (the last; round 1 was on #219), gate (`--exam-gate "acceptance / gate"` is the factory default), merge, factory main CI, evidence. Then LF #740 part B can move its pin.
+1. **factory#190 PR #229**: CI round 2 (run 46772199602) **green** at 23:52 UTC (round 1 was red: 3 unit cases and the stale OpenCode copy, both fixed). Next: review round 2 (the last; round 1 was on #219), gate (`--exam-gate "acceptance / gate"` is the factory default), merge, factory main CI, evidence. Then LF #740 part B can move its pin.
 2. **factory#170 PR #230**: CI round 1 result, review round 1 (ask the reviewer to judge D86 and the two implementer additions), gate, merge, main CI, evidence. After it: #218 and #226 before the first real retro.
 3. **factory#152**: dispatch the implementer against exam a8e7a15 (D-entry for the item 2 and 3 choices if the code needs one), PR, CI, review.
 4. Pick at stop: factory **#140** (p1; waits for #198 and the owner trials), then p2 (#132, #134, #154, #160, ...).
