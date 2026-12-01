@@ -7,7 +7,7 @@
 
 **Pass lf-r8k3 (laptop, from 20:56 UTC 2026-12-01), in flight:**
 - factory **#190** PR #219: round 1 contract fix decided (factory D83: the gate reads `--repo`'s profile at the PR's base branch); branch being rebuilt exam-first in `C:\projects\factory-190` (local `f/190-rebuild`).
-- factory **#169** PR #221: batching the `gh` calls of `retro collect` for criterion 3 (`C:\projects\factory-169`).
+- factory **#224** merged as **e9e83f5** (`Closes #169`, replaces draft #221: rebuilt exam-first under factory **D85**, job durations from the newest 50 runs, `gh` calls in a pool of 8). Criterion 3 measured: 105 s on LF history (was over 10 min). Round 1 APPROVE. Main CI 46752987627 green: **#169 closed with evidence**. Follow-ups factory **#225** (listing caps), **#226** (review leftovers, before #170's first real retro).
 - factory **#215** (`f/215-feeds-followups`, `C:\projects\factory-215`): exam being written. Claimed instead of pick #1 factory#140 because #140 cannot be built now (step 5 waits for #198, #215 and the owner trials); #215 is its prerequisite.
 
 **Pass lf-n4b2 (laptop, 19:26-20:50 UTC 2026-12-01) stopped at 3 merges. All claims released with notes; factory#168 and #210 closed with evidence.**
