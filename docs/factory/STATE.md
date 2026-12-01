@@ -5,6 +5,11 @@
 ## Now
 **Owner directive (D225, 2026-11-30): finish in-flight PRs, then take NEW claims only from `factory-tools pick`. Factory p1 first: factory#139, #138, #129, #141, #131, #133, #147, #151 closed; **#161** exam pushed. No new lab issue until the factory p1 list is closed or in flight. **#796** (p1, O33 prerequisite, unblocks #739 and the migration): step 2 PR #800 in flight. Keep this line until they are.**
 
+**Pass lf-r8k3 (laptop, from 20:56 UTC 2026-12-01), in flight:**
+- factory **#190** PR #219: round 1 contract fix decided (factory D83: the gate reads `--repo`'s profile at the PR's base branch); branch being rebuilt exam-first in `C:\projects\factory-190` (local `f/190-rebuild`).
+- factory **#169** PR #221: batching the `gh` calls of `retro collect` for criterion 3 (`C:\projects\factory-169`).
+- factory **#215** (`f/215-feeds-followups`, `C:\projects\factory-215`): exam being written. Claimed instead of pick #1 factory#140 because #140 cannot be built now (step 5 waits for #198, #215 and the owner trials); #215 is its prerequisite.
+
 **Pass lf-n4b2 (laptop, 19:26-20:50 UTC 2026-12-01) stopped at 3 merges. All claims released with notes; factory#168 and #210 closed with evidence.**
 - LF **#810** merged as **e6959e3** (`Part of #740`, D75; docker shard 6 green after the re-run). Main CI 46729008506 + Deploy 46734577208 green, health ok. #740 `status:blocked` on factory#190 (part B).
 - factory **#216** merged as **d787966** (`Closes #168`). Round 1 CHANGES (clock never started, missing retro skill, multi-repository folder, errors read as "not due"), fixed with factory **D82**; round 2 APPROVE at 747d647. Main CI 46733202621 green: **#168 closed with evidence**. Follow-up factory **#218** (p2; items 1-2 before #170's first real retro).
