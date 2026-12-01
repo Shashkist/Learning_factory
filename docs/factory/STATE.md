@@ -5,6 +5,12 @@
 ## Now
 **Owner directive (D225, 2026-11-30): finish in-flight PRs, then take NEW claims only from `factory-tools pick`. Factory p1 first: factory#139, #138, #129, #141, #131, #133, #147, #151 closed; **#161** exam pushed. No new lab issue until the factory p1 list is closed or in flight. **#796** (p1, O33 prerequisite, unblocks #739 and the migration): step 2 PR #800 in flight. Keep this line until they are.**
 
+**Pass lf-w5c9 (laptop, from 15:26 UTC 2026-12-01), in flight:**
+- factory#206 closed with evidence at orient (main CI 46673242688 green on fee511e).
+- factory **#140** step 4: PR #211 (CI round 2 green at cc8ede2), reviewer round 1 running.
+- LF **#740** split by **D208 amendment 5**: part A (progress scripts) now, exam-only branch `f/740-progress-scripts-exam` (`C:\projects\lf-740`) being written; part B (`ci_paths`, `incident_gate`, `junit_gate`, `exam_integrity` copies) waits for factory#190 (scope extended: `ci-paths heavy` must count both sides of a rename) and a pin move.
+- factory **#167** PR 2: LF `docs/factory/LESSONS.md` migration on `f/167-lessons-ledger` (`C:\projects\lf-f167`), being written.
+
 **Pass lf-h7d4 (laptop, 13:26-14:59 UTC 2026-12-01) stopped at the time limit with 2 merges. All claims released with notes.**
 - factory#187 closed with evidence at orient (main CI 46650117636 on fd1023d).
 - factory **#207** merged as **fbff322** (`Closes #186`, round 2 APPROVE at e038360); main CI 46662492246 green: **#186 closed with evidence**. Follow-up **#209** (p2).
