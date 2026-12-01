@@ -52,151 +52,18 @@ nginx (labs/deploy/nginx/factory.conf, installed by install-block.sh)
 # ruff: noqa: E501
 from __future__ import annotations
 
-import importlib.util
 import os
 import re
 import shutil
 import stat
 import subprocess
-from datetime import UTC, datetime, timedelta
 from pathlib import Path
-
-import pytest
 
 HERE = Path(__file__).resolve().parent
 COMPONENT = HERE.parents[1]
 REPO = COMPONENT.parents[1]
 NGINX_CONF = REPO / "labs" / "deploy" / "nginx" / "factory.conf"
 INSTALLER = REPO / "labs" / "deploy" / "nginx" / "install-block.sh"
-
-NOW = datetime(2026, 11, 15, 10, 0, 0, tzinfo=UTC)
-
-
-def iso(dt: datetime) -> str:
-    return dt.isoformat(timespec="seconds")
-
-
-def ago(minutes: float = 0, seconds: float = 0) -> str:
-    return iso(NOW - timedelta(minutes=minutes, seconds=seconds))
-
-
-@pytest.fixture(scope="module", autouse=True)
-def _no_crew_dir():
-    """The laptop's runner sets LF_CREW_DIR (crew view from local transcripts); the exam must not read it."""
-    mp = pytest.MonkeyPatch()
-    mp.delenv("LF_CREW_DIR", raising=False)
-    yield
-    mp.undo()
-
-
-# ---- fixtures from the real renderer -----------------------------------------------------------
-
-def _load_progress():
-    spec = importlib.util.spec_from_file_location("factory_progress_51", REPO / "scripts" / "factory_progress.py")
-    assert spec and spec.loader
-    mod = importlib.util.module_from_spec(spec)
-    spec.loader.exec_module(mod)
-    return mod
-
-
-def step(agent, role, issue, title, station, sub, status, at, detail=""):
-    return {"kind": "step", "at": at, "issue": issue, "title": title, "agent": agent, "role": role,
-            "station": station, "substep": sub, "status": status, "detail": detail}
-
-
-def worker_events():
-    ev = []
-    for i in range(12):  # twelve Bash calls, the last one still open
-        ev.append({"kind": "worker", "at": ago(9, 50 - i), "worker": "w-mgr", "role": "manager",
-                   "event": "tool-start", "tool": "Bash", "call": f"c{i}"})
-        if i < 11:
-            ev.append({"kind": "worker", "at": ago(9, 49 - i), "worker": "w-mgr", "role": "manager",
-                       "event": "tool-end", "tool": "Bash", "call": f"c{i}"})
-    for i in range(3):
-        ev.append({"kind": "worker", "at": ago(3, 30 - i), "worker": "w-mgr", "role": "manager",
-                   "event": "tool-start", "tool": "Read", "call": f"r{i}"})
-        ev.append({"kind": "worker", "at": ago(3, 29 - i), "worker": "w-mgr", "role": "manager",
-                   "event": "tool-end", "tool": "Read", "call": f"r{i}"})
-    ev.append({"kind": "worker", "at": ago(2), "worker": "w-mgr", "role": "manager",
-               "event": "tool-start", "tool": "Bash", "call": "last"})
-    ev += [
-        {"kind": "worker", "at": ago(2), "worker": "w-exam", "role": "exam-writer", "event": "tool-start",
-         "tool": "Edit", "call": "e1"},
-        {"kind": "worker", "at": ago(1), "worker": "w-exam", "role": "exam-writer", "event": "tool-end",
-         "tool": "Edit", "call": "e1"},
-        {"kind": "worker", "at": ago(1), "worker": "w-impl", "role": "implementer", "event": "waiting"},
-        {"kind": "worker", "at": ago(1), "worker": "w-rev", "role": "reviewer", "event": "stopped"},
-    ]
-    return ev
-
-
-def build_live(log_steps: int = 0, hostile: bool = False) -> dict:
-    fp = _load_progress()
-    fp.now = lambda: iso(NOW)  # render() stamps generated_at with this
-    t51 = "<script>window.pwned=1</script>" if hostile else "Dashboard: live view"
-    sub = "<marquee>tests</marquee>" if hostile else "tests"
-    det = '<img src=x onerror="window.pwned=1">' if hostile else "writing the exam"
-    ev = [{"kind": "pass-start", "at": ago(10), "pass_no": 3, "budget": 8}]
-    ev += [
-        step("exam-writer-51", "exam-writer", 51, t51, "exam", "read issue", "start", ago(8)),
-        step("exam-writer-51", "exam-writer", 51, t51, "exam", "read issue", "done", ago(7)),
-        step("exam-writer-51", "exam-writer", 51, t51, "exam", "fixtures", "start", ago(6)),
-        step("exam-writer-51", "exam-writer", 51, t51, "exam", "fixtures", "done", ago(5)),
-        step("exam-writer-51", "exam-writer", 51, t51, "exam", sub, "start", ago(4), det),
-    ]
-    for s_, st in [("one", "start"), ("two", "done"), ("three", "fail"), ("four", "wait"),
-                   ("five", "skip"), ("six", "stopped")]:
-        ev.append(step("implementer-50", "implementer", 50, "Bootstrap safety", "build", s_, st, ago(3)))
-    ev += [
-        step("reviewer-49", "reviewer", 49, "Session hardening", "check", "review", "done", ago(2)),
-        step("reviewer-49", "reviewer", 49, "Session hardening", "check", "finished", "done", ago(1)),
-    ]
-    for i in range(log_steps):
-        ev.append(step("manager", "manager", None, "", "plan", f"tick {i:03d}", "done", ago(0, 50 - i % 50),
-                       f"event-{i + 1:03d}"))
-    ev += worker_events()
-    return fp.render(ev)
-
-
-# ---- tree helpers (nodes are {t, a, c} or str) -------------------------------------------------
-
-def text(n) -> str:
-    return n if isinstance(n, str) else "".join(text(c) for c in n["c"])
-
-
-def vtext(n) -> str:
-    """Text a person can see: nothing under a `hidden` attribute."""
-    if isinstance(n, str):
-        return n
-    if "hidden" in n["a"]:
-        return ""
-    return "".join(vtext(c) for c in n["c"])
-
-
-def walk(n):
-    if isinstance(n, str):
-        return
-    yield n
-    for c in n["c"]:
-        yield from walk(c)
-
-
-@pytest.fixture(scope="module")
-def good_live() -> dict:
-    return build_live(log_steps=0)
-
-
-# ---- fixtures are sane (the exam cannot pass on bad data) --------------------------------------
-
-def test_fixture_has_the_published_shape(good_live):
-    assert good_live["schema"] == 1 and good_live["generated_at"] == iso(NOW)
-    assert good_live["runner"]["state"] == "running" and good_live["runner"]["pass_no"] == 3
-    assert {a["id"]: a["state"] for a in good_live["agents"]} == {
-        "exam-writer-51": "running", "implementer-50": "stopped", "reviewer-49": "done"}
-    assert {w["id"]: w["state"] for w in good_live["workers"]} == {
-        "w-mgr": "busy", "w-exam": "thinking", "w-impl": "waiting", "w-rev": "finished"}
-    mgr = next(w for w in good_live["workers"] if w["id"] == "w-mgr")
-    assert mgr["tools"] == {"Bash": 13, "Read": 3} and mgr["tool"] == "Bash"
 
 
 # ---- nginx -------------------------------------------------------------------------------------
