@@ -5,7 +5,12 @@
 ## Now
 **Owner directive (D225, 2026-11-30): finish in-flight PRs, then take NEW claims only from `factory-tools pick`. Factory p1 first: factory#139, #138, #129, #141, #131, #133, #147, #151 closed; **#161** exam pushed. No new lab issue until the factory p1 list is closed or in flight. **#796** (p1, O33 prerequisite, unblocks #739 and the migration): step 2 PR #800 in flight. Keep this line until they are.**
 
-**Pass lf-w5c9 (laptop, from 15:26 UTC 2026-12-01), in flight:**
+**Pass lf-t6j2 (laptop, from 18:26 UTC 2026-12-01), in flight.** lf-w5c9 went silent at ~15:50 UTC without a state note; its three claims were taken over (worktrees clean).
+- factory **#140** step 4: the round 1 fixes (D79 amendment 3, exam 41dde12 first) were already on the local branch `f/140-live-lanes-3` (`C:\projects\factory-140-live-3`, head cff977a); local exams 210 passed. Pushed as **PR #212**, #211 closed in its favour; #212's review is round 2 (the last).
+- LF **#740** part A: exam-only **PR #809** (CI green), review round 1 running; code commit 98fe2cb (delete the scripts) waits on `f/740-progress-scripts` (`C:\projects\lf-740-code`, not pushed).
+- factory **#167** PR 2: LF **PR #808** (`docs/factory/LESSONS.md`, CI green), review round 1 running.
+
+**Pass lf-w5c9 (laptop, from 15:26 UTC 2026-12-01), ended without a state note:**
 - factory#206 closed with evidence at orient (main CI 46673242688 green on fee511e).
 - factory **#140** step 4: PR #211 (CI round 2 green at cc8ede2), reviewer round 1 running.
 - LF **#740** split by **D208 amendment 5**: part A (progress scripts) now, exam-only branch `f/740-progress-scripts-exam` (`C:\projects\lf-740`) being written; part B (`ci_paths`, `incident_gate`, `junit_gate`, `exam_integrity` copies) waits for factory#190 (scope extended: `ci-paths heavy` must count both sides of a rename) and a pin move.
