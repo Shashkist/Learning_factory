@@ -250,7 +250,7 @@ All claims are released with notes. Resume, in-flight first:
 
 **Standing notes.**
 - **factory#117**: code shipped (#121, 494826e); `status:needs-owner` until a factory-tools pin move to a tag with 494826e. **#651** waits for O31 (bootstrap apply), then #652 and #670.
-- Merge gate: LF PRs `python scripts/merge_gate.py <pr> --session <you>`; for a factory `Part of` PR, also `--repo Shashkist/factory --exam-gate "acceptance / gate"` (the plugin's `factory-tools merge-gate` holds it only for the missing `Closes`; merge on LF's MERGE). A force-push is refused here: push a fresh branch and a new PR, or only append commits.
+- Merge gate: LF PRs `factory-tools merge-gate <pr> --session <you> --exam-gate "manager-exam / gate"` (the LF gate script is gone since #804); factory PRs `factory-tools merge-gate <pr> --repo Shashkist/factory --session <you>`. A `Part of` PR is held for the missing `Closes` until factory#188: merge it under a D-entry naming the PR. Until factory#190, a workflow change needs `docker` and every shard SUCCESS, checked by hand. A force-push is refused here: push a fresh branch and a new PR, or only append commits.
 - Tooling: `uv run <tool>` fails here (launcher .exe refused); use `uv run python -m <tool>`. Bootstrap exams run in WSL Ubuntu (bash, jq) with `-m "not docker" -o addopts=""`; the #50 fixtures need sudo and run in CI only. The factory guard refuses shell text naming the runner folder or the guard file: write such text with the file tools. GitHub's "Update branch" merge commit is refused by exam-integrity (D174). A change to `src/factory_tools/ci/**` in the factory repository cannot ship with its exam (factory D27).
 
 
