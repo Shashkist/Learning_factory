@@ -1,5 +1,6 @@
 # Repositories the factory works on. Read by factory-tools (pick, status, claim, stale) on every pass.
-# docker_check: false turns off the merge gate rule that a workflow change needs a `docker` check (no docker job); absent or true keeps it.
+# docker_check: whether a workflow change needs a `docker` check (false: the repository has no docker job). No tool reads it until
+# Shashkist/factory#190; until then the check is by hand (FACTORY.md step 9).
 # The key is ignored for Shashkist/Learning_factory: the rule is always on there (D177).
 - repo: Shashkist/Learning_factory
   default: true

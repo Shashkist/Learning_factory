@@ -3,7 +3,7 @@
 **This is the resume point.** Any session that runs the factory reads this first and rewrites it as it works. Keep it short: it is a dashboard, not a log (the log is git history and the issues).
 
 ## Now
-**Owner directive (D225, 2026-11-30): finish in-flight PRs, then take NEW claims only from `scripts/factory_pick.py`. Factory p1 first: factory#139, #138, #129, #141, #131, #133, #147, #151 closed; **#161** exam pushed. No new lab issue until the factory p1 list is closed or in flight. **#796** (p1, O33 prerequisite, unblocks #739 and the migration): step 2 PR #800 in flight. Keep this line until they are.**
+**Owner directive (D225, 2026-11-30): finish in-flight PRs, then take NEW claims only from `factory-tools pick`. Factory p1 first: factory#139, #138, #129, #141, #131, #133, #147, #151 closed; **#161** exam pushed. No new lab issue until the factory p1 list is closed or in flight. **#796** (p1, O33 prerequisite, unblocks #739 and the migration): step 2 PR #800 in flight. Keep this line until they are.**
 
 **Pass lf-p4h7 (laptop, from 01:26 UTC 2026-12-01) in flight:**
 - LF **#739** step 2: PR **#804** (`f/739-client1-cleanup-2`, `C:\projects\lf-739`, `Closes #739`), CI running. Step 3 (`f/739-dashboard-ci-filters`, 007b0fa in `C:\projects\lf-739-ci`) after it.
@@ -51,7 +51,7 @@ All claims are released with notes. Resume, in-flight first:
      - Strings with force-push or `gh` secret words: write them with the file tool and build them in code by concatenation, because the guard blocks them in shell text.
    - Then push, open a new PR (`Part of #140`), close **#183** in its favour. The first review there is round 2, the last.
    - Steps 2-5 of D66 follow.
-3. Then `scripts/factory_pick.py`: factory#186, #187 (p1), LF **#739** (p1, un-blocked), then factory p2 (#132, #134, #152, #154, #160, #162, #164, #180, #184, #188).
+3. Then `factory-tools pick`: factory#186, #187 (p1), LF **#739** (p1, un-blocked), then factory p2 (#132, #134, #152, #154, #160, #162, #164, #180, #184, #188).
 - **Lessons:**
   - A docs-only exam made of loose whole-section regexes let five reversed statements pass. Reviewers that mutate the docs and rerun the exam find this fast. Ask exam-writers for a mutation check up front.
   - When exam and CI surface cannot share a PR and the exam is red without the code, ship the code first (`Part of`) and run the exam against its head in review (D27, D69 amendment 1).

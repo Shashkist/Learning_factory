@@ -2126,7 +2126,7 @@ in force · factory · 2026-11-29 · revertible
 **Revert.** Revert the exam-fix commit (the alternative fails again under production flags).
 
 ## D210 · Until factory#139 ships, the factory gate's matrix-name hold alone does not block a merge
-in force · factory · 2026-11-29 · revertible
+superseded (2026-12-01: factory#139 is in the pinned v0.3.0 and #804 removed `scripts/merge_gate.py`; `factory-tools merge-gate` alone decides) · factory · 2026-11-29 · revertible
 
 **Context.** Since #732 split the docker exam job into `docker shard ${{ matrix.shard }}` legs behind a literal `docker` gate job, the factory merge gate (`factory-tools merge-gate`, v0.2.0 and main) holds every PR of this repository with "job 'docker' is named by an expression". The required check is the literal `docker` gate job; LF's own `scripts/merge_gate.py` judges the real check runs and prints `MERGE` when all are green. D207 a2 decided this once for #735; factory#139 fixes the gate.
 **Decision.** A PR merges when LF's gate prints `MERGE` and the factory gate's only hold is that expression line (every check run on the head green, the docker legs included when they ran). Any other hold from either gate still blocks.
@@ -2185,7 +2185,7 @@ in force · factory · 2026-11-29 · revertible
 **Revert.** Restore the lazy-scandir alternative (CI under gVisor then fails it).
 
 ## D216 · A factory-gate hold read from a superseded run on the same head does not block a merge
-in force · factory · 2026-11-29 · revertible
+superseded (2026-12-01: `scripts/merge_gate.py` is gone since #804; a stale-run hold from `factory-tools merge-gate` is settled by a re-run or a D-entry naming the PR) · factory · 2026-11-29 · revertible
 
 **Context.** #763 (head d5df686) was closed and reopened so CI ran on the new `ci.yml` of #761. The first run on that head, 46298806241, was cancelled; run 46299836373 on the same head is green on every job (docker shards 1-4, the `docker` gate, images). LF's `scripts/merge_gate.py` prints `MERGE`. The factory gate (v0.2.0) holds on the cancelled jobs of 46298806241 and on the matrix-name line (D210), the stale-run reading D206 decided once for #726.
 **Decision.** A PR merges when LF's gate prints `MERGE` and every factory-gate hold is either the D210 matrix-name line or a job of an older run on the same head SHA whose newest run has that job green. The manager names both run ids in the merge evidence. Any other hold still blocks.
