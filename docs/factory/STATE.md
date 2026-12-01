@@ -5,6 +5,8 @@
 ## Now
 **Owner directive (D225, 2026-11-30): finish in-flight PRs, then take NEW claims only from `factory-tools pick`. Factory p1 first: factory#139, #138, #129, #141, #131, #133, #147, #151 closed; **#161** exam pushed. No new lab issue until the factory p1 list is closed or in flight. **#796** (p1, O33 prerequisite, unblocks #739 and the migration): step 2 PR #800 in flight. Keep this line until they are.**
 
+**Pass lf-v5q1 (laptop, from 04:56 UTC 2026-12-01) in flight.** Factory main CI on 07fae66 green (46578490973). Claims: factory **#140** step 2 runner (`C:\projects\factory-140`, `f/140-opencode-runner`, exam being written), **#187** code PR (`C:\projects\factory-187`, `f/187-bootstrap-followups`, implementer against exam 39b71c2), **#193** (`C:\projects\factory-193`, `f/193-export-followups`, exam being written).
+
 **Pass lf-r8k3 (laptop, 03:26-04:52 UTC 2026-12-01) stopped at the wait budget with 2 merges. All claims released with notes.**
 - Closed with evidence at orient: incident **#806** (re-run of 46557165390 green) and **#739** (#803, #804 ea65746, #805 6f78cb2; main CI 46561717330 and Deploy 46565460335 green, health ok). Took over lf-p4h7's stale claims on factory #140 and #167 (that pass ended on timeout at 03:18 UTC with uncommitted code in both worktrees).
 - factory **#195** merged as **bbe3af5** (#167 PR 1: `factory-tools lessons add|list|check`, skill step 0 line). Round 1 CHANGES, round 2 CHANGES (a regression from the round 1 fix), round 3 APPROVE under factory **D73 amendment 1** (`Decides: #195 round 3`). Factory main CI 46576603813 on bbe3af5 green. #167 stays open (`status:ready`) for PR 2.
