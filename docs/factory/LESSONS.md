@@ -7,13 +7,13 @@ Migrated on 2026-12-01 from the "Lessons" lines of `docs/factory/STATE.md` and f
 ## L1 · An exam commit after a code commit fails exam integrity
 date: 2026-12-01
 cause: exam-commit-after-code
-root cause: The exam-integrity check refuses any exam change that comes after non-test code on a branch, and a review round that needs new exam cases is stacked on the old branch.
-what happened: Review rounds on several PRs added exam commits on top of code commits. The check went red each time and the PR was rebuilt as a `-2` branch with the exam first.
-links: #499, #505, D195, D198
-rule: When a review needs a new exam case, start the `-2` branch at once: exam commits first, then the code commits. Run `scripts/ci/exam_integrity.py origin/main HEAD` before pushing.
-enforced by: scripts/ci/exam_integrity.py (CI job exam-integrity)
+root cause: The exam-integrity check refuses any exam change that comes after non-test code on a branch, and a review round that needs new exam cases is stacked on the old branch. The check counts `docs/factory/DECISIONS.md` as code, so an exam commit that comes after a decision commit trips it too.
+what happened: Review rounds on several PRs added exam commits on top of code commits. The check went red each time and the PR was rebuilt as a `-2` branch with the exam first. D187 records the same refusal for a decision written first, where the fix was a fresh branch with the exam commits cherry-picked first.
+links: #499, #505, D187, D198
+rule: When a review needs a new exam case, start the `-2` branch at once: exam commits first (and exam corrections), then decision and code commits. Run `scripts/ci/exam_integrity.py origin/main HEAD` before pushing.
+enforced by: detected by scripts/ci/exam_integrity.py (CI job exam-integrity), which refuses the order after the fact
 status: enforced
-count: 5
+count: 6
 
 ## L2 · A fake that differs from the real thing makes a green exam worthless
 date: 2026-12-01
@@ -37,7 +37,7 @@ enforced by: prose only
 status: open
 count: 5
 
-## L4 · Heavy runs on the laptop collide or outlive the agent
+## L4 · Heavy runs on the laptop collide or outlive the step that started them
 date: 2026-12-01
 cause: laptop-heavy-runs
 root cause: A full manager suite or docker exam takes 20 minutes to 2 hours, needs Docker Desktop running, and fails under contention when two run at once.
@@ -55,7 +55,7 @@ root cause: Exam integrity keeps the exam and the CI scripts apart so one PR can
 what happened: The shard-count change needed a transitional exam that accepts 4 or 8. The incident-gate script had to move out of `scripts/ci/`.
 links: D181, D204, D217
 rule: Plan two PRs from the start for `ci.yml` and `scripts/ci` changes: the CI change first, then its exam. Use a transitional exam for a pinned number.
-enforced by: scripts/ci/exam_integrity.py
+enforced by: detected by scripts/ci/exam_integrity.py, which refuses the mixed PR; the two-PR plan itself is prose
 status: enforced
 count: 3
 
@@ -66,8 +66,8 @@ root cause: The docker shards have a time budget; added cases, runner queueing a
 what happened: Main CI went red on two commits when docker shards stopped at the budget (incident #760). Three labs merged in one pass and overran it together.
 links: #760, #761, D217
 rule: Before merging a lab, compare main's slowest shard with the budget. Keep headroom, not only better packing. After the last merge of a pass, check main CI before stopping.
-enforced by: scripts/ci/docker_shards_gate.py
-status: enforced
+enforced by: prose only (scripts/ci/docker_shards_gate.py checks shard presence and manifests, not the budget or headroom)
+status: open
 count: 3
 
 ## L7 · A docker exam that skips can never go green
@@ -75,9 +75,9 @@ date: 2026-12-01
 cause: docker-exam-skip
 root cause: The junit gate refuses any skipped case, so a docker exam that calls `pytest.skip` blocks the PR forever.
 what happened: An exam-writer left a skip in a docker case; the gate refused it until the case was rewritten.
-links: #243, #768
+links: #243, #687, D218
 rule: Grep new exams for `skip` before the code is built.
-enforced by: scripts/ci/junit_gate.py
+enforced by: detected by scripts/ci/junit_gate.py, which refuses the skipped case after the fact
 status: enforced
 count: 2
 
@@ -86,7 +86,7 @@ date: 2026-12-01
 cause: gvisor-differs-from-runc
 root cause: Local docker runs use runc; student python hitting memory limits, directory renames and root capabilities behave differently under gVisor.
 what happened: Student python writing 200 MB took a check down under a 256 MB container. A lazy directory scan saw its own renames. A `ss -p` alternative failed because the lab root has no ptrace capability.
-links: D181, #654
+links: #688, #765, D209
 rule: Local runc green is not evidence for these. Cap student python with `ulimit -v 98304`, collect directory listings before changing them, and only offer exam alternatives the lab's real root can do.
 enforced by: prose only
 status: open
@@ -125,7 +125,7 @@ enforced by: prose only
 status: open
 count: 4
 
-## L12 · Nobody checked the clock while an agent was stalled
+## L12 · Nobody checked the clock while a step was stalled
 date: 2026-12-01
 cause: clock-not-checked
 root cause: A stalled reviewer or implementer sends no event, so the pass keeps waiting and the time limit passes unnoticed.
@@ -141,7 +141,7 @@ date: 2026-12-01
 cause: exam-writer-no-real-replay
 root cause: Docker exam cases written without running them against the real term image assert things the tools do not do.
 what happened: An exam-writer shipped cases no lab could pass (`git ls-files` lists staged files; a helper stripped a leading space), costing two exam-only round trips. A pass where exam-writers replayed against a prototype lab went green on the first full run.
-links: #776, #782
+links: #778, D220
 rule: Ask exam-writers to replay every setup-shape assertion against real tools in the image before committing, and start Docker first so they can.
 enforced by: prose only
 status: open
@@ -190,6 +190,72 @@ rule: No exam may need git history that a shallow checkout lacks. After adding a
 enforced by: prose only
 status: open
 count: 3
+
+## L18 · A guard unit test that never failed guards nothing
+date: 2026-12-01
+cause: guard-test-never-red
+root cause: A unit test added with a fix is checked only against the fixed code, so it can pass on the old code as well and pin nothing.
+what happened: The pass that merged factory#163 recorded the rule: a unit test added as a guard must fail on the old code, so the reviewer reverts the fix and runs it.
+links: Shashkist/factory#163
+rule: For every guard unit test, revert the fix and run it: it must fail on the old code. Ask the reviewer to do it.
+enforced by: prose only
+status: open
+count: 1
+
+## L19 · An exam that pins a commit shape blocks the right fix
+date: 2026-12-01
+cause: exam-pins-commit-shape
+root cause: An exam that demands "one commit, exactly these files" tests how the work was packaged, so it rejects a correct change that is packaged differently.
+what happened: Such a pin blocked the right fix, an exam-only starter commit in the user's repository, in the setup work.
+links: Shashkist/factory#131
+rule: Write exam contracts for outcomes (what the user sees, what the file holds), not for commit shapes.
+enforced by: prose only
+status: open
+count: 1
+
+## L20 · A piped command hides its exit code, and older exams read touched files
+date: 2026-12-01
+cause: pipe-hides-exit-code
+root cause: In `cmd | tail -1 && next` the exit code is the pipe's last command, so a failing linter or test is not seen; and an exam written earlier can read a file the new change touches.
+what happened: A ruff error slipped into a commit behind `| tail -1`. Two PRs went red in CI on older exams that read `docs/tools.md` headings and the station order.
+links: Shashkist/factory#14, Shashkist/factory#18
+rule: Do not chain on a piped command; check the exit code of the command itself. Run every older exam that reads a file you touch before pushing.
+enforced by: prose only
+status: open
+count: 2
+
+## L21 · A removed exam file takes along the cases that import from it
+date: 2026-12-01
+cause: removed-exam-takes-importers
+root cause: When an exam file is deleted, every case in other files that imports from it goes too, and a clean collection does not show what those cases covered.
+what happened: The pass that removed the ported gate scripts (#739) recorded the rule: check what each removed case depended on, not only whether it fails at collection.
+links: #739
+rule: Before removing an exam file, list what imports from it and what each removed case covered.
+enforced by: prose only
+status: open
+count: 1
+
+## L22 · One green local run does not clear a timeout or hang case
+date: 2026-12-01
+cause: hang-case-run-once
+root cause: A check whose result depends on timing or a hanging script can pass a full local run once and still crash on a fraction of runs.
+what happened: A full local exam run passed (166 cases) while a check crash fired 6 times in 9 in the python-6 lab.
+links: #687
+rule: Repeat the timeout and hang cases a few times before calling a check done.
+enforced by: prose only
+status: open
+count: 1
+
+## L23 · A cap placed after the bytes are collected caps nothing
+date: 2026-12-01
+cause: cap-after-collect
+root cause: Output limited after `$(...)` has already gathered it still costs the memory; only a limit inside the process that produces the bytes protects the check.
+what happened: The pass that merged the net-diag lab (#680) recorded the rule that every capped reader must cap inside the process that produces the bytes.
+links: #680
+rule: Cap inside the process that produces the bytes (`head -c`, a read limit, `ulimit`), not after collection.
+enforced by: prose only
+status: open
+count: 1
 
 ## Summary
 
