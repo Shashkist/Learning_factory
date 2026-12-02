@@ -2356,3 +2356,12 @@ Decides: #808 round 3
 **Alternatives.** Drop the decisions-file sentence from L1 entirely (loses the newest lesson); open a third PR (no new information).
 **Revert.** Revert the fix commit on the branch, or the merged PR.
 **Merge (amendment 1).** After the round 3 APPROVE and green CI, the gate's only reasons were the cross-repository `Closes Shashkist/factory#167` ("closes #167 in another repository", "no `Closes #n`"). Merged by hand as under factory D75 (claim checked: this session's); the manager closes Shashkist/factory#167 with the evidence, since GitHub does not close an issue of another repository from a merge.
+
+## D231 · Shashkist/factory#273: the factory tags v0.4.0 itself, on the first green main commit after #213
+in force · 2026-12-02 · revertible
+
+**Context.** factory#273 (p1) needs a `v0.4.0` tag on a green factory main commit that carries #197, #198, #201, #202, #210, #212 and #215, before the Learning_factory pin moves (steps 2 and 3) and the owner moves the laptop runner (step 4). v0.1.0 and v0.2.0 were tagged by owner sessions; D227 named the owner for v0.3.0. The owner delegated decisions (D1, D7), and factory#273 puts the tag on the factory's side.
+**Decision.** The factory pushes an annotated tag `v0.4.0` on factory main `4f0a202` (#213's merge, after #198's c592e69 and #214's e1a3515) once its main CI is green, with notes naming the claim-protocol change (runner identity, one new claim comment ordered by comment id, stand-down on overwrite) and the gate's CI-round count by CI runs (#214). It does not wait for #250 (PR #272) or #190 (PR #229): they ride in the next release. The LF exam-only PR (step 2) adds the pair `v0.4.0` / the full SHA to the recorded later pins (D228), then the CI-surface PR moves every factory reference (step 3), then the owner item for the runner pin (step 4).
+**Why.** The OpenCode trial (#140) waits only on this; a tag now lets steps 2 and 3 start in this pass instead of after two more merges.
+**Alternatives.** Wait for #272 and #229 (one more pass before the trial can start); ask the owner to tag (the owner delegated it).
+**Revert.** `git push origin :refs/tags/v0.4.0` before anything pins it; after a pin, tag a v0.4.1 instead of moving v0.4.0.
