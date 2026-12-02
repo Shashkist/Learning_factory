@@ -57,7 +57,7 @@ jobs:
   # files above tests/ and pyproject addopts from skipping or deselecting exam tests.
   # The reusable job sets PYTEST_DISABLE_PLUGIN_AUTOLOAD=1; the manager exam needs no plugin.
   manager-exam:
-    uses: Shashkist/factory/.github/workflows/junit-gate.yml@12d69b40ce450ec79ab05b2f9d4b9cbfd38316a6 # v0.3.0
+    uses: Shashkist/factory/.github/workflows/junit-gate.yml@4f0a202ca66dd19a84acfc90d6a398add260cb7f # v0.4.0
     with:
       timeout-minutes: 25
       junit-file: labs/manager/acceptance.xml
@@ -376,7 +376,7 @@ jobs:
     permissions:
       contents: read
       pull-requests: read
-    uses: Shashkist/factory/.github/workflows/exam-integrity.yml@12d69b40ce450ec79ab05b2f9d4b9cbfd38316a6 # v0.3.0
+    uses: Shashkist/factory/.github/workflows/exam-integrity.yml@4f0a202ca66dd19a84acfc90d6a398add260cb7f # v0.4.0
     with:
       exam-paths: |
         labs/*/tests/[!u]*
@@ -406,4 +406,4 @@ jobs:
         run: |
           uvx ruff check scripts/ci
       - name: Project profile check (.factory/factory.yaml)
-        run: uvx --from git+https://github.com/Shashkist/factory@12d69b40ce450ec79ab05b2f9d4b9cbfd38316a6 factory-tools profile check .factory/factory.yaml # v0.3.0
+        run: uvx --from git+https://github.com/Shashkist/factory@4f0a202ca66dd19a84acfc90d6a398add260cb7f factory-tools profile check .factory/factory.yaml # v0.4.0
