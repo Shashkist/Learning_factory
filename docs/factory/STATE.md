@@ -5,6 +5,8 @@
 ## Now
 **Owner directive (D225, 2026-11-30): finish in-flight PRs, then take NEW claims only from `factory-tools pick`. Factory p1 first: factory#139, #138, #129, #141, #131, #133, #147, #151 closed; **#161** exam pushed. No new lab issue until the factory p1 list is closed or in flight. **#796** (p1, O33 prerequisite, unblocks #739 and the migration): step 2 PR #800 in flight. Keep this line until they are.**
 
+**Pass lf-q4n6 (laptop, from 05:56 UTC 2026-12-02) in flight:** factory **#198 PR #247** (CI green on 8858813, review round 2 running); claimed factory **#162** (`f/162-setup-followups`, `C:\projects\factory-162`, exam being written) and **#180** (`f/180-deploy-stale-rerun`, `C:\projects\factory-180`, exam being written). Pick order skipped: #140 (waits for #198 and the owner trials), #132/#164/#171/#177 (overlap the parked #229/#230 plugin skill, export or retro files), #134 (depends on #132), #154 (overlaps #229's `merge_gate.py`), #172 (needs an outside error service).
+
 **Pass lf-c5v8 (laptop, 03:56-05:35 UTC 2026-12-02) stopped at 3 merges. All claims released with notes; #214, #243 and #152 closed with evidence.**
 - factory **#214** merged as **e1a3515** (PR #240, round 2 APPROVE at aae9597); main CI 46809622720 green: **closed with evidence**. Follow-up **#245** (p2: unmatched workflow name / empty answer count 0, decisions path compared literally, stale exam docstring).
 - incident factory **#243** (new, p0): the acceptance exam ran 9m32s of its 10-minute timeout and cancelled #242's CI. Fixed by **#244** (`timeout-minutes: 25`), merged as **ed2d5ca**; main CI 46810858688 green (exam 8m47s): **closed with evidence**.
