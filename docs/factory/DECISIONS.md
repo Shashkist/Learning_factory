@@ -2389,6 +2389,8 @@ in force · factory · 2026-12-02 · revertible
 **Alternatives.** Build the image once per run and pass it to the shards as an artifact (fewer fetches, but a CI-surface change in two PRs, D204, and it touches #228's area).
 **Revert.** Drop the two flags.
 
+**Amendment 1 (PR #817, CI run 46986771105).** `manager-exam / gate` refuses any skipped acceptance test, and the exam's `--retry-delay` case skips when no delay is given. The fetch now also carries `--retry-delay 5` (5 retries, 5 s apart, within `--max-time 120` per attempt), so every exam case runs; the exam is unchanged.
+
 ## D235 · #815: the docker gate fails a shard that uses more than 75 % of its 40-minute budget
 in force · factory · 2026-12-02 · revertible
 
