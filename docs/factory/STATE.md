@@ -5,6 +5,13 @@
 ## Now
 **Owner directive (D225, 2026-11-30): finish in-flight PRs, then take NEW claims only from `factory-tools pick`. Factory p1 first: factory#139, #138, #129, #141, #131, #133, #147, #151 closed; **#161** exam pushed. No new lab issue until the factory p1 list is closed or in flight. **#796** (p1, O33 prerequisite, unblocks #739 and the migration): step 2 PR #800 in flight. Keep this line until they are.**
 
+**Pass lf-q8v2 (laptop, from 19:26 UTC 2026-12-02) in flight (session lf-q8v2).**
+- factory **#170** pending close done: main CI 46946453485 green on 252e328, **closed with evidence**, `status:done`.
+- LF **#811** still a pending close: main CI run 46927857860 on f19e2d7 still `queued` (GitHub Actions/Webhooks incident, mostly recovered at 19:25); cancel was not possible from this pass. The next code merge to LF main brings a fresh CI and Deploy that count for f19e2d7.
+- factory **#179** (p1, retro 1 on LF) claimed, no branch: **D233** (runs from factory main code; report `docs/factory/retros/2026-12-02.md` + ledger committed straight to main; #179 stays open for retro 2).
+- factory **#132** (p2) claimed: `f/132-design-plan-skills`, `C:\projectsactory-132`, exam being written.
+- factory **#171** (p2) claimed: `f/171-flaky-scan`, `C:\projectsactory-171`, exam being written. #164 skipped this pass: it edits `docs/methodology.md` with #132.
+
 **Pass lf-k7p3 (laptop, 17:26-~18:55 UTC 2026-12-02) stopped at 3 merges; no claim left, one LF pending close (session lf-k7p3; took over #190 from the ended lf-m4t9 with --steal).**
 - factory **#190** merged as **fdcc9d6** (PR #276; gate MERGE); main CI 46933590274 green: **closed with evidence**, `status:done`, worktrees pruned.
 - factory **#154** (p2) built this pass: exam 8ca4b9d, factory **D95** (a verdict `Review round <k>: APPROVE at <new> (rebase of <old>)` re-approves a rebased PR past the limit), code 5a356d3, docs fcc6868; PR **#278** Review round 1 APPROVE at fcc6868, merged as **049300f**; main CI 46940132863 green: **closed with evidence**. Wording follow-up **factory#279** (p3).
