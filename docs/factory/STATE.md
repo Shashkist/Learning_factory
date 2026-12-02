@@ -7,9 +7,9 @@
 
 **Pass lf-h3x7 (laptop, from 20:56 UTC 2026-12-02) in flight (session lf-h3x7; took over #132 and #171 from lf-q8v2 with --steal).**
 - LF **#811 closed with evidence** (main CI 46957597113 on 41e2f1e, Deploy 46965182859 with smoke green, healthz ok), `status:done`. O35 done by the owner (41e2f1e, poll log on v0.4.0, claims carry the runner field). factory **#273 closed** (step 5: trial a announced on #140 with v0.4.0). #140 now waits only on the owner trials (criterion 6).
-- factory **#132 PR #284**: CI green on 03aa958; review round 1 running.
-- factory **#171**: rebuilt exam-first on `f/171-flaky-scan-2` (`C:\projects\factory-171-2`): exam 6f0d888 (cherry-pick of bd0e766); round 2 exam cases being written; then cherry-pick 5d94028 + fixes for blocking 1-3, new PR replacing #283.
-- factory **#281** (p1, standby): claimed, `f/281-standby` (`C:\projects\factory-281`), exam being written.
+- factory **#132 merged** as **54adffa** (PR #284: round 1 CHANGES at 03aa958, bare `pick` fails in a set-up repository; fix cf25a9d; round 2 APPROVE; gate MERGE); main CI 46975743640 green: **closed with evidence**. Follow-up **factory#287** (p3).
+- factory **#171** -> **PR #285** (`f/171-flaky-scan-2`, `C:\projects\factory-171-2`, replaces #283, closed): exams eeb801a + df7afc9 (round 2 cases), code dd52b60 + fix 3d41023. Round 2 APPROVE at 07cd9bb (real-data dry run on LF: docker shard 7 found, 4 flakes); rebased onto 54adffa; round 3 APPROVE at 3d41023 (rebase of 07cd9bb, range-diff identical). The gate held for a D-entry naming round 3: factory **D97** added as 275188b on the branch; a fresh reviewer verifies that head. Follow-ups **factory#286**, **#289** (p2).
+- factory **#281** (p1, standby) -> **PR #288** (`f/281-standby`): round 1 **CHANGES at f390981**: on Windows `time.monotonic()` counts sleep (S0 Low Power Idle), so no standby ever fires; event times local, not UTC. Rebuilt exam-first on **`f/281-standby-2`** (`C:\projects\factory-281-2`): exams 314c10c + 9c4271e (Windows clocks, UTC, pass-start, exit 127; 8 new cases fail on the old code); implementer cherry-picks 36518e9 + f390981 and fixes. New PR to replace #288, then review round 2 (the last).
 - Retro not due (1 issue, 0 days).
 
 **Pass lf-q8v2 (laptop, 19:26-~20:45 UTC 2026-12-02) stopped at the wait budget with no merge; two PRs in flight with claim notes (session lf-q8v2).**
