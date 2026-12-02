@@ -2,7 +2,7 @@
 
 The ledger of what went wrong or nearly did, one entry per root cause. Read it at the start of a pass: `factory-tools lessons list --orient`. A repeat of a known cause adds to its count (`factory-tools lessons add` does it); it does not make a new entry. Rules are written in the factory's own tool format; `factory-tools lessons check` validates this file.
 
-Migrated on 2026-12-01 from the "Lessons" lines of `docs/factory/STATE.md` and from `history.md` (Shashkist/factory#167). Dates are the migration date. At most 25 entries are kept; the rest is in the closing paragraph.
+Migrated on 2026-12-01 from the "Lessons" lines of `docs/factory/STATE.md` and from `history.md` (Shashkist/factory#167). Dates are the migration date. At most 25 entries are kept; the rest is in the closing paragraph. Retro 1 (`docs/factory/retros/2026-12-02.md`) reviewed every entry: an entry still `prose only` at retro 2 has stayed prose for two retros and becomes an action item.
 
 ## L1 · An exam commit after a code commit fails exam integrity
 date: 2026-12-01
@@ -118,18 +118,18 @@ count: 3
 date: 2026-12-01
 cause: pinned-gate-lags-decisions
 root cause: The pinned release of the merge gate does not read newer decision forms (`Decides:` lines, `Part of #n`), so it holds a PR that a decision already allows.
-what happened: Past-limit rounds were held even with a decision entry. Step PRs without `Closes #n` were held. The manager decided past the limit and recorded it.
-links: Shashkist/factory#188, D203, D212
+what happened: Past-limit rounds were held even with a decision entry. Step PRs without `Closes #n` were held, again on 2026-12-02 until a decision allowed them. The manager decided past the limit and recorded it.
+links: Shashkist/factory#188, D203, D212, D232
 rule: Run the gate from factory main with `--decisions` for a decided past-limit round, and record the gap as an issue plus a follow-up instead of a third re-sequence.
 enforced by: prose only
 status: open
-count: 4
+count: 5
 
 ## L12 · Nobody checked the clock while a step was stalled
 date: 2026-12-01
 cause: clock-not-checked
 root cause: A stalled reviewer or implementer sends no event, so the pass keeps waiting and the time limit passes unnoticed.
-what happened: One pass lost about 3.5 hours and another about 2 hours before the manager looked at the clock. Both ended far past the limit with one merge.
+what happened: One pass lost about 3.5 hours and another about 2 hours before the manager looked at the clock. Both ended far past the limit with one merge. Retro 1 found the laptop in standby inside both gaps (L25).
 links: Shashkist/factory#159, #784
 rule: Check the clock after every notification and before every new step, not only at dispatch.
 enforced by: prose only
@@ -151,12 +151,12 @@ count: 3
 date: 2026-12-01
 cause: exam-pin-unchecked
 root cause: A plan or decision says older exams pin a value (or that a table fits) without a grep, and the exams turn out to allow more or to hold old values.
-what happened: "The budget is pinned by older exams" was wrong: two greps showed ranges, so the fix was four lines. A table decision left old exam fixtures with the old values.
-links: D191, D217
+what happened: "The budget is pinned by older exams" was wrong: two greps showed ranges, so the fix was four lines. A table decision left old exam fixtures with the old values. The v0.3.0 pin-move plan named one commit and missed the one-SHA exams and the switch-kit exam, so its PR went red and two extra PRs came first.
+links: D191, D217, D227, D228
 rule: Grep the exams for the old values before planning an exam round trip or saying every lab fits.
 enforced by: prose only
 status: open
-count: 3
+count: 4
 
 ## L15 · Invisible bytes in text files break exams
 date: 2026-12-01
@@ -256,6 +256,28 @@ rule: Cap inside the process that produces the bytes (`head -c`, a read limit, `
 enforced by: prose only
 status: open
 count: 1
+
+## L24 · A resume list in the state file overrides the pick order
+date: 2026-12-02
+cause: resume-list-overrides-pick
+root cause: Each pass wrote its next picks into the state file's resume list, and the next pass followed that list instead of the pick order of skill step 3.
+what happened: For a day and a half every pass followed the previous pass's resume list and claimed only p2 lab issues, while six p1 issues of the factory repository waited and none of them closed.
+links: D225, Shashkist/factory#141
+rule: The resume list holds in-flight work only (an open PR, a pushed branch with a claim note). Every new claim is the first line of factory-tools pick, and the pick lines go into the orient progress event.
+enforced by: prose only
+status: open
+count: 1
+
+## L25 · A laptop that sleeps during a pass looks like a timeout or a stalled worker
+date: 2026-12-02
+cause: laptop-sleeps-mid-pass
+root cause: The laptop runner blocks idle sleep only, so a lid or power standby still pauses a pass. The runner counts awake time only, so the paused pass is neither stopped nor marked, and after wake every worker's stream hits its watchdog and reads as a stuck worker.
+what happened: On 2026-11-15 a sleeping laptop made the runner call a timeout on wall-clock time, stop its job but not the manager, and start a second manager in the same worktree (fixed the same day: awake time only, kill the process tree, one manager). On 2026-11-30 two passes lost about 2 h and 3.5 h to what the state file called stalled reviewers and an implementer, and on 2026-12-01 a pass went silent with no state note; the laptop's power log shows standby inside each gap (retro 1, docs/factory/retros/2026-12-02.md).
+links: https://github.com/Shashkist/Learning_factory/commit/05004e4, https://github.com/Shashkist/Learning_factory/commit/b6cff30, #784, Shashkist/factory#159, https://github.com/Shashkist/Learning_factory/blob/main/docs/factory/STATE.md
+rule: When a worker's stream breaks, check the clock and whether the laptop slept before calling it a stall; re-dispatch at once after a standby instead of waiting. Leave the laptop plugged in and awake during a pass.
+enforced by: prose only (the runner blocks idle sleep and counts awake time only, but nothing marks a standby or re-dispatches after it)
+status: open
+count: 4
 
 ## Summary
 
