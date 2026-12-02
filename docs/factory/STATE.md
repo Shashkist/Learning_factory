@@ -5,6 +5,8 @@
 ## Now
 **Owner directive (D225, 2026-11-30): finish in-flight PRs, then take NEW claims only from `factory-tools pick`. Factory p1 first: factory#139, #138, #129, #141, #131, #133, #147, #151 closed; **#161** exam pushed. No new lab issue until the factory p1 list is closed or in flight. **#796** (p1, O33 prerequisite, unblocks #739 and the migration): step 2 PR #800 in flight. Keep this line until they are.**
 
+**Pass lf-c8x5 (laptop, from 13:56 UTC 2026-12-02) in flight (claims stolen from the ended lf-r9d3):** factory #213 (PR #265, last-round exam fix being written), #250 (PR #272, review round 2 running), #190 (O34 (b): PR #229 rebasing on `f/190-gate-workflow-heavy-4`, `C:\projects\factory-190-4`). Pick: #140 (owner trials), **#273** (p1 release v0.4.0) next.
+
 **Pass lf-r9d3 (laptop, 11:57-~13:30 UTC 2026-12-02) stopped at the time limit (13:27) with 1 merge; two issues in flight with claim notes (session lf-r9d3).**
 - factory **#209** (pending close of lf-p7k2): main CI 46874338911 green on 95c8c5b, #209/#186 exams 20 passed on main: **closed with evidence**, `status:done`.
 - factory **#198** merged as **c592e69** (PR #264, replaces #261; rebuilt on main by cherry-pick, D93 and D90 both kept; manager fix c427da6 `RuntimeError` in `_release_labels`; fresh verification **APPROVE at c427da6**, gate MERGE); main CI 46885189230 green: **closed with evidence**, worktrees pruned. Non-blocking (a failed final label edit cannot be repaired by a second `release`) added to **#248**.
