@@ -20,8 +20,8 @@ $MaxPassesPerDay = 0         # cost guard; 0 = unlimited (owner, 2026-11-15: unl
 $ProgressKey = Join-Path $StateDir 'progress_key'   # forced-command key: can only write live.json
 $ServerHost  = 'root@207.154.193.238'
 # The factory methodology (plugin + factory-tools), pinned (#614, D175). A moved tag is refused: the clone's HEAD must be this SHA.
-$FactoryTag  = 'v0.3.0'
-$FactorySha  = '12d69b40ce450ec79ab05b2f9d4b9cbfd38316a6'
+$FactoryTag  = 'v0.4.0'
+$FactorySha  = '4f0a202ca66dd19a84acfc90d6a398add260cb7f'
 $FactoryDir  = Join-Path $StateDir "factory-$FactoryTag"   # shallow clone: plugin\ and the factory-tools source
 $FactoryBin  = Join-Path $StateDir 'bin'                   # shims for factory-tools (uv's own .exe launcher is refused on this laptop)
 $env:PATH    = $FactoryBin + ';' + $env:PATH               # first on PATH: the runner, claude and its hooks find factory-tools here
