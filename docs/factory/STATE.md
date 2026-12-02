@@ -5,6 +5,8 @@
 ## Now
 **Owner directive (D225, 2026-11-30): finish in-flight PRs, then take NEW claims only from `factory-tools pick`. Factory p1 first: factory#139, #138, #129, #141, #131, #133, #147, #151 closed; **#161** exam pushed. No new lab issue until the factory p1 list is closed or in flight. **#796** (p1, O33 prerequisite, unblocks #739 and the migration): step 2 PR #800 in flight. Keep this line until they are.**
 
+**Pass lf-k3p9 (laptop, from 23:56 UTC 2026-12-01) in progress.** Claims: factory #190 (PR #229, review round 2 running), #170 (PR #230, CI round 1 red on a missing `docs/tools.md` heading, fixed in 1fca4e7; CI round 2 and review round 1 running), #152 (implementer against exam a8e7a15 running). factory#7 (needs:laptop) is a measuring issue: nothing to build this pass.
+
 **Pass lf-m7q2 (laptop, 22:26-23:50 UTC 2026-12-01) stopped at the time limit with 1 merge. All claims released with notes; factory#215 closed with evidence.**
 - factory **#228** merged as **dcf7304** (`Closes #215`): round 1 fixes (`FACTORY_RUNNER_REPO` on the publish command only, D84 item 3; lane order kept in an outage; `source.repo` 39/100 characters, D84 item 4). Round 2 APPROVE at 8132d1d. Main CI 46765532592 green: **#215 closed with evidence**.
 - factory **#190**: rebuilt exam-first as **PR #229** (`f/190-gate-workflow-heavy-3`, `C:\projects\factory-190-3`, on e9e83f5; #219 closed with a pointer). Exam fix e05df6f (wrapped-base64 case builds valid YAML), D83, code, then CI round 1 fixes a3954bd (unit helper fakes the contents call as 404) and 24ff6b3 (regenerated OpenCode skill copy). Local: #190 exam 119 passed, #35/#102 green, unit 623. CI round 2 (run 46772199602) was running at stop.
