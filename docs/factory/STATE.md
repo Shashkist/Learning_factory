@@ -5,6 +5,10 @@
 ## Now
 **Owner directive (D225, 2026-11-30): finish in-flight PRs, then take NEW claims only from `factory-tools pick`. Factory p1 first: factory#139, #138, #129, #141, #131, #133, #147, #151 closed; **#161** exam pushed. No new lab issue until the factory p1 list is closed or in flight. **#796** (p1, O33 prerequisite, unblocks #739 and the migration): step 2 PR #800 in flight. Keep this line until they are.**
 
+**Pass lf-c5v8 (laptop, from 03:56 UTC 2026-12-02), in flight:**
+- factory **#243** (incident p0, new): the factory acceptance exam ran 9m32s of its 10-minute timeout; #242's CI was cancelled by it. **PR #244** (`f/243-exam-timeout`, `C:\projects\factory-243`) gives the exam job `timeout-minutes: 25`.
+- factory **#214 PR #240**: review round 2 (the last) running. factory **#198 PR #241**: review round 1 running. factory **#152 PR #242**: CI re-run of the cancelled exam.
+
 **Pass lf-h2w8 (laptop, 01:56-03:30 UTC 2026-12-02) stopped at the time limit with no merge; three PRs in review (#240, #241, #242). O34 not ticked: #229/#230 still held. All claims released with notes.**
 - factory **#214** -> **PR #240** (`f/214-gate-ci-runs-3`, `C:\projects\factory-214-2`; replaces #237 and #238). Order: exam bffa56e, 4e2048d, 0eec0f8, D89 d4ebf15, code 8c205b3, round 1 fix **aae9597** (runs through `gh api .../actions/runs`, a decisions-only push is no round, D89 item 3 amended, odd answers hold). **Round 1 CHANGES** posted; fix comment posted. Local: unit 641, #214 18, #75 15, ported merge-gate 50. CI on aae9597 was starting at stop.
 - factory **#152** -> **PR #242** (`f/152-connect-followups-3`, `C:\projects\factory-152-3`; replaces #234 and #239). Order: exam 5e06321, exam e0f307b (fake `gh` records PR authors; c6 cases), code 34a717c, D88 b542a6d, round 1 fix 1a2d81d, round 2 fix **9560c17** (single parent, merge-base diff with `--no-renames`, raw bytes, an own PR needs the running account as author). **Review round 2 (the last) was CHANGES** on #239. Local: #152 exam 35, #129 63, unit 641. Follow-up **#236** holds the later #152 comments.
