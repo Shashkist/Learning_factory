@@ -31,7 +31,10 @@ TAG = "v0.2.0"
 SHA = "29a613e65389cbee2dc646cec25e71863d00064c"
 # Later pin moves the owner recorded after #614 (D227, O33; D228). In the scratch copy the exam
 # turns such a pin back into the #614 pin, so the #614 diff is still checked line by line.
-LATER_PINS = [("v0.3.0", "12d69b40ce450ec79ab05b2f9d4b9cbfd38316a6")]
+LATER_PINS = [
+    ("v0.3.0", "12d69b40ce450ec79ab05b2f9d4b9cbfd38316a6"),
+    ("v0.4.0", "4f0a202ca66dd19a84acfc90d6a398add260cb7f"),
+]
 GUARD_COMMAND = 'python "C:/projects/Learning_factory/scripts/factory_guard.py"'
 PROGRESS_SUBCOMMANDS = ("pass-start", "pass-end", "runner-state", "publish")
 
