@@ -8,7 +8,7 @@
 **Pass lf-q8v2 (laptop, from 19:26 UTC 2026-12-02) in flight (session lf-q8v2).**
 - factory **#170** pending close done: main CI 46946453485 green on 252e328, **closed with evidence**, `status:done`.
 - LF **#811** still a pending close: main CI run 46927857860 on f19e2d7 still `queued` (GitHub Actions/Webhooks incident, mostly recovered at 19:25); cancel was not possible from this pass. The next code merge to LF main brings a fresh CI and Deploy that count for f19e2d7.
-- factory **#179** (p1, retro 1 on LF) claimed, no branch: **D233** (runs from factory main code; report `docs/factory/retros/2026-12-02.md` + ledger committed straight to main; #179 stays open for retro 2).
+- factory **#179** (p1): **retro 1 done** (D233, factory main code 252e328): report `docs/factory/retros/2026-12-02.md` + ledger L24/L25, main 4fffd5f; evidence comment on #179; 4 actions opened `from:retro` (factory **#281** p1, **#282** p2; LF **#815** p1, **#816** p1), labelled `status:ready` + type by hand (#282 fixes that). #179 released and parked `status:blocked` until retro 2 is due: every pass runs `retro due --repo Shashkist/Learning_factory` (factory main code) and, on exit 0, un-parks #179 and runs retro 2 (criterion 2: each action's metric before and after; #281/#282 by hand until factory#233).
 - factory **#132** (p2) claimed: `f/132-design-plan-skills`, `C:\projectsactory-132`, exam being written.
 - factory **#171** (p2) claimed: `f/171-flaky-scan`, `C:\projectsactory-171`, exam being written. #164 skipped this pass: it edits `docs/methodology.md` with #132.
 
