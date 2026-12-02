@@ -41,7 +41,7 @@ RUN printf 'Acquire::Retries "3";\nAcquire::http::Timeout "30";\n' > /etc/apt/ap
     fi \
  && rm -f /etc/apt/lf-mirrors.txt \
  && rm -rf /var/lib/apt/lists/* \
- && curl -fsSL --retry 3 --max-time 120 -o /usr/local/bin/ttyd \
+ && curl -fsSL --retry 5 --retry-delay 5 --retry-all-errors --max-time 120 -o /usr/local/bin/ttyd \
       "https://github.com/tsl0922/ttyd/releases/download/${TTYD_VERSION}/ttyd.x86_64" \
  && echo "${TTYD_SHA256}  /usr/local/bin/ttyd" | sha256sum -c - \
  && chmod 0755 /usr/local/bin/ttyd \
