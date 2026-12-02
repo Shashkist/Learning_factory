@@ -5,6 +5,13 @@
 ## Now
 **Owner directive (D225, 2026-11-30): finish in-flight PRs, then take NEW claims only from `factory-tools pick`. Factory p1 first: factory#139, #138, #129, #141, #131, #133, #147, #151 closed; **#161** exam pushed. No new lab issue until the factory p1 list is closed or in flight. **#796** (p1, O33 prerequisite, unblocks #739 and the migration): step 2 PR #800 in flight. Keep this line until they are.**
 
+**Pass lf-w9d2 (laptop, from 22:26 UTC 2026-12-02) IN PROGRESS (session lf-w9d2; took over #281 and #171 from the ended lf-h3x7 with --steal).**
+- factory **#281** PR #290 merged as **f74a60a** (gate MERGE from factory main code); factory main CI run 46985967737 running: pending close.
+- factory **#291** (p1, gate fix that unblocks #285): exam 1ba422d on `f/291-gate-duplicate-round` (`C:\projects\factory-291`), implementer running. Then #285 (#171) through the fixed gate.
+- LF **#816** -> **PR #817** (`f/816-ttyd-retry`, `C:\projects\lf-816`, D234): exam c274c5f, code 626b8c0; CI running.
+- LF **#815** (D235, code PR first then exam PR, as D204): exam being written on `f/815-shard-headroom` (`C:\projects\lf-815`).
+- factory#140 skipped in the pick: waits only on the owner trials (criterion 6).
+
 **Pass lf-h3x7 (laptop, 20:56-~22:30 UTC 2026-12-02) stopped at the time budget with 1 merge; two PRs in flight with claim notes (session lf-h3x7; took over #132 and #171 from lf-q8v2 with --steal).**
 - LF **#811 closed with evidence** (main CI 46957597113 on 41e2f1e, Deploy 46965182859 with smoke green, healthz ok), `status:done`. O35 done by the owner (41e2f1e, poll log on v0.4.0, claims carry the runner field). factory **#273 closed** (step 5: trial a announced on #140 with v0.4.0). #140 now waits only on the owner trials (criterion 6).
 - factory **#132 merged** as **54adffa** (PR #284: round 1 CHANGES at 03aa958, bare `pick` fails in a set-up repository; fix cf25a9d; round 2 APPROVE; gate MERGE); main CI 46975743640 green: **closed with evidence**. Follow-up **factory#287** (p3).
