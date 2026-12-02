@@ -4,6 +4,8 @@ The factory never waits on these. It works around them and comes back when they 
 
 ## Actions
 
+- [ ] **O36 · (optional, 1 minute) Unstick factory PR #285 (#171), or let the factory fix the gate first** — #285 has green CI and fresh-reviewer APPROVEs at every head, but the merge gate holds it for good: after the rebase verdict (`Review round 3: APPROVE at 3d41023 (rebase of 07cd9bb)`) the D-entry the gate needs (D97) was committed to the branch, so a second round 3 verdict at 275188b followed, and the gate refuses two verdicts for one round (Shashkist/factory#291). Rewriting a posted verdict to satisfy the gate is your call, not the factory's. Choose one: (a) on https://github.com/Shashkist/factory/pull/285 edit the first `Review round 3` comment (at 3d41023) so its first line no longer starts with `Review round`, for example `Rebase check (superseded by the round 3 verdict at 275188b)`, and tick this box; the next pass runs the gate and merges; or (b) do nothing: the next pass builds factory#291 (p1) first, and #285 merges on the fixed gate.
+
 > 2026-11-14: O1–O3 done by `scripts/owner/setup-secrets.sh` (owner pre-approval D7): `labs` and `factory` A records, a new repo-only deploy key, and role `lf_app` with schema `learning_factory` (login verified). O4 skipped by the owner's choice.
 
 - [x] **O1 · DNS record for `labs.shashkist.com`.** DigitalOcean → Networking → Domains → `shashkist.com` → add an **A record**: hostname `labs`, value `207.154.193.238`, TTL 3600. (Or add a `digitalocean_record` in `EMEW-AI/Digital Ocean/terraform/main.tf` and `terraform apply`.) Until then the factory tests through the server IP with a `Host:` header; the certificate step (D4) waits for this.
