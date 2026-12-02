@@ -2372,3 +2372,10 @@ in force · 2026-12-02 · revertible
 **Why.** The exam-first order of D19/D204 needs a step PR that does not close its issue; closing #811 at step 1 would lose the CI-surface step.
 **Alternatives.** Write `Closes #811` and reopen it after the merge (the issue would look done between the steps); wait for factory#188 (blocks #811, #273 and the OpenCode trial).
 **Revert.** Lapses when the pinned `factory-tools` ships factory#188; delete this entry then.
+
+## D233 · Shashkist/factory#179: retro 1 on this repository runs from factory main code before a release carries it
+**Context.** factory#179 (p1, first buildable in the pick order) asks for retro 1 on Learning Factory. The `retro` commands and the `retro` role shipped on factory main in #170 (252e328), after v0.4.0; the runner's pinned plugin (v0.3.0) has neither `factory-tools retro` nor the `factory:retro` agent.
+**Decision.** Retro 1 runs now with factory main's code at 252e328 (`uv run python -c ... factory_tools.cli:main` in the factory clone), and the retro role is dispatched as a general agent given `plugin/agents/retro.md` of that commit. Outputs follow spec section 20 for this repository: `docs/factory/retros/2026-12-02.md` beside the decisions file, the ledger `docs/factory/LESSONS.md`, at most 7 `from:retro` issues. The report and ledger are committed straight to main with the state update (factory docs, as the retro skill says). factory#179 stays open after retro 1: its criterion 2 (retro 2 shows each metric before and after) waits for the next due point.
+**Why.** Waiting for a release would leave the p1 idle for a pass or more; the code is merged, reviewed and green on factory main (run 46946453485).
+**Alternatives.** Tag v0.5.0 first and wait for the owner's runner pin (O35 is still open for v0.4.0); write the report by hand without the collector (no recorded facts, against section 20).
+**Revert.** Delete the report and its ledger lines, close the `from:retro` issues it opened with a pointer to this entry; nothing in code depends on it.
