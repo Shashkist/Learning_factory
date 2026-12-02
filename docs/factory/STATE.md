@@ -5,6 +5,13 @@
 ## Now
 **Owner directive (D225, 2026-11-30): finish in-flight PRs, then take NEW claims only from `factory-tools pick`. Factory p1 first: factory#139, #138, #129, #141, #131, #133, #147, #151 closed; **#161** exam pushed. No new lab issue until the factory p1 list is closed or in flight. **#796** (p1, O33 prerequisite, unblocks #739 and the migration): step 2 PR #800 in flight. Keep this line until they are.**
 
+**Pass lf-h3x7 (laptop, from 20:56 UTC 2026-12-02) in flight (session lf-h3x7; took over #132 and #171 from lf-q8v2 with --steal).**
+- LF **#811 closed with evidence** (main CI 46957597113 on 41e2f1e, Deploy 46965182859 with smoke green, healthz ok), `status:done`. O35 done by the owner (41e2f1e, poll log on v0.4.0, claims carry the runner field). factory **#273 closed** (step 5: trial a announced on #140 with v0.4.0). #140 now waits only on the owner trials (criterion 6).
+- factory **#132 PR #284**: CI green on 03aa958; review round 1 running.
+- factory **#171**: rebuilt exam-first on `f/171-flaky-scan-2` (`C:\projects\factory-171-2`): exam 6f0d888 (cherry-pick of bd0e766); round 2 exam cases being written; then cherry-pick 5d94028 + fixes for blocking 1-3, new PR replacing #283.
+- factory **#281** (p1, standby): claimed, `f/281-standby` (`C:\projects\factory-281`), exam being written.
+- Retro not due (1 issue, 0 days).
+
 **Pass lf-q8v2 (laptop, 19:26-~20:45 UTC 2026-12-02) stopped at the wait budget with no merge; two PRs in flight with claim notes (session lf-q8v2).**
 - factory **#170** pending close done: main CI 46946453485 green on 252e328, **closed with evidence**, `status:done`.
 - LF **#811** still a **pending close**: main CI run 46927857860 on f19e2d7 still `queued` since 17:27 (GitHub Actions/Webhooks incident; cancelling it was refused to this pass). Any later code merge to LF main brings a fresh CI and Deploy that count for f19e2d7.
