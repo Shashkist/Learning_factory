@@ -2367,7 +2367,7 @@ in force · 2026-12-02 · revertible
 **Revert.** `git push origin :refs/tags/v0.4.0` before anything pins it; after a pin, tag a v0.4.1 instead of moving v0.4.0.
 
 ## D232 · A step PR ("Part of #n") merges when the factory gate's only hold is the missing `Closes #n`, until factory#188 ships
-**Context.** `scripts/merge_gate.py` (which read a line-anchored `Part of #n` with a claim check, #590) is retired; the live gate is the pinned `factory-tools merge-gate`, which does not read `Part of #n` yet (factory#188, p2, the gap accepted in D204's list of known gaps). PR #812 (#811 step 1, exam-only, D231) is the first step PR since: its only HOLD is `PR body has no Closes #n`.
+**Context.** `scripts/merge_gate.py` (which read a line-anchored `Part of #n` with a claim check, #590) is retired; the live gate is the pinned `factory-tools merge-gate`, which does not read `Part of #n` yet (factory#188, p2, a known gap accepted in D208). PR #812 (#811 step 1, exam-only, D231) is the first step PR since: its only HOLD is `PR body has no Closes #n`.
 **Decision.** As D155 did before #590: the manager merges a step PR when the gate's **only** reason is the missing `Closes #n`, the body has a line-anchored `Part of #n`, and `factory-tools status` shows this session holds #n's claim. Every other reason still holds. The merge comment names this entry.
 **Why.** The exam-first order of D19/D204 needs a step PR that does not close its issue; closing #811 at step 1 would lose the CI-surface step.
 **Alternatives.** Write `Closes #811` and reopen it after the merge (the issue would look done between the steps); wait for factory#188 (blocks #811, #273 and the OpenCode trial).
