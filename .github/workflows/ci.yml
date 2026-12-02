@@ -247,9 +247,11 @@ jobs:
       - name: Every shard succeeded and together they cover every docker exam file
         env:
           DOCKER_RESULT: ${{ needs.docker.result }}
+          # The 25 % headroom holds a PR; on main only the budget itself fails, so drift never holds Deploy (D235 amendment 1).
+          HEADROOM: ${{ github.event_name == 'pull_request' && '25' || '0' }}
         run: |
           gate=0
-          python3 scripts/ci/docker_shards_gate.py docker-shards --budget-seconds 2400 || gate=$?
+          python3 scripts/ci/docker_shards_gate.py docker-shards --budget-seconds 2400 --headroom-percent "$HEADROOM" || gate=$?
           echo "docker shards: $DOCKER_RESULT; shard gate exit: $gate"
           test "$gate" = 0 && test "$DOCKER_RESULT" = success
 
