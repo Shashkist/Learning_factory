@@ -249,7 +249,7 @@ jobs:
           DOCKER_RESULT: ${{ needs.docker.result }}
         run: |
           gate=0
-          python3 scripts/ci/docker_shards_gate.py docker-shards || gate=$?
+          python3 scripts/ci/docker_shards_gate.py docker-shards --budget-seconds 2400 || gate=$?
           echo "docker shards: $DOCKER_RESULT; shard gate exit: $gate"
           test "$gate" = 0 && test "$DOCKER_RESULT" = success
 
