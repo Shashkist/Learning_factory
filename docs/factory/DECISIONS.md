@@ -2379,3 +2379,21 @@ in force · 2026-12-02 · revertible
 **Why.** Waiting for a release would leave the p1 idle for a pass or more; the code is merged, reviewed and green on factory main (run 46946453485).
 **Alternatives.** Tag v0.5.0 first and wait for the owner's runner pin (O35 is still open for v0.4.0); write the report by hand without the collector (no recorded facts, against section 20).
 **Revert.** Delete the report and its ledger lines, close the `from:retro` issues it opened with a pointer to this entry; nothing in code depends on it.
+
+## D234 · #816: the ttyd fetch retries HTTP error answers; the image is still built per shard
+in force · factory · 2026-12-02 · revertible
+
+**Context.** #816 offers two ways to stop one failed ttyd release fetch from failing a CI run: retry HTTP error answers, or build the term image once per run and share it with the docker shards.
+**Decision.** The ttyd `curl` in `labs/images/term/Dockerfile` gets `--retry 5 --retry-all-errors` (curl's own exponential backoff, no fixed delay); `-f`, `--max-time 120` and the `sha256sum -c` check in the same RUN stay. Exam: `test_issue_816_ttyd_retry.py` (static, parses the logical RUN instruction).
+**Why.** One line, no CI surface change, and it covers the observed failure (curl exit 22 on a transient release answer, incidents #802 and #806). `--retry 3` alone never retries an HTTP error answer. The sha256 check still refuses a wrong binary, and `-f` keeps an error page from being saved.
+**Alternatives.** Build the image once per run and pass it to the shards as an artifact (fewer fetches, but a CI-surface change in two PRs, D204, and it touches #228's area).
+**Revert.** Drop the two flags.
+
+## D235 · #815: the docker gate fails a shard that uses more than 75 % of its 40-minute budget
+in force · factory · 2026-12-02 · revertible
+
+**Context.** #815 (retro 1, L6): a shard can reach its budget with no failed test (incidents #760, #791); the slowest recent shard used about 90 % of the budget. `docker_shards_gate.py` checks shard presence and partition, not time.
+**Decision.** A shard's measured time is the pytest session time in its JUnit report. The `docker` gate job passes the budget (2400 s, the same 40 minutes as the shard step's `timeout`) to `docker_shards_gate.py`, which fails when any shard uses more than 75 % of it, naming the shard, its seconds and the limit, and saying what to do: repack (refresh `docker_shard_times.json` with `docker_shard_times.py` from main's latest shard artifacts) or add a shard. The exam checks that the budget given to the gate matches the shard step's `timeout`. Ships as D204 did: the code PR first (`Part of #815`, merged under D232), then the exam PR with `Closes #815`. If main's shards already break 75 %, the code PR repacks or adds a shard so it passes its own gate. #790 (shard plugin and time table as heavy paths) and #792 (time table rebuild robustness) stay separate follow-ups, linked from the PRs.
+**Why.** Stops the merge that brings a shard close to its budget, before main goes red; the check runs where the reports already are, with no new job.
+**Alternatives.** Hold in the merge gate instead of CI (factory tool change, other repository); measure job wall time (includes the image build, which the `timeout` does not bound).
+**Revert.** Drop the budget argument from the `docker` gate step.
