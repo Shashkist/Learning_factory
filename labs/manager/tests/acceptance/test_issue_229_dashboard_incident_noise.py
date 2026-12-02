@@ -71,10 +71,11 @@ def _wf() -> dict:
 
 
 # the tooling pin #364's exam requires (the `tooling` job's profile check uses it too).
-# Transitional (#796): the v0.1.0 pin or the v0.3.0 pin, never anything else.
+# Transitional (#796): the v0.1.0, v0.3.0 or v0.4.0 pin, never anything else.
 TOOLING_PIN = (
     "(?:95753bb72e9c5d885376311efea91db7272f9d16"
-    "|12d69b40ce450ec79ab05b2f9d4b9cbfd38316a6)"
+    "|12d69b40ce450ec79ab05b2f9d4b9cbfd38316a6"
+    "|4f0a202ca66dd19a84acfc90d6a398add260cb7f)"
 )
 
 

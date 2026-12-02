@@ -81,10 +81,11 @@ def test_incident_workflow_applies_incident_labels():
     # these labels itself (docs/ci.md); the local layout names them in this file
     jobs = _load("incident.yml")["jobs"]
     # the tooling pin #364's exam requires (D166 amendment 3)
-    # transitional (#796): the v0.1.0 pin or the v0.3.0 pin, never anything else
+    # transitional (#796): the v0.1.0, v0.3.0 or v0.4.0 pin, never anything else
     TOOLING_PIN = (
         "(?:95753bb72e9c5d885376311efea91db7272f9d16"
-        "|12d69b40ce450ec79ab05b2f9d4b9cbfd38316a6)"
+        "|12d69b40ce450ec79ab05b2f9d4b9cbfd38316a6"
+        "|4f0a202ca66dd19a84acfc90d6a398add260cb7f)"
     )
     pinned = re.compile(r"^Shashkist/factory/\.github/workflows/incident\.yml@" + TOOLING_PIN + "$")
     called = [j for j in jobs.values() if pinned.match(str(j.get("uses", "")))]
