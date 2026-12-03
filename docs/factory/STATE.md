@@ -6,10 +6,10 @@
 **Owner directive (D225, 2026-11-30): finish in-flight PRs, then take NEW claims only from `factory-tools pick`. The factory p1 list is closed (#161, LF #796 closed) except factory#140, which waits only on the owner trials. Lab work may resume in pick order.**
 
 **Pass lf-m4q7 (laptop, from 02:57 UTC 2026-12-03) in progress (took over #173, #164 from the ended lf-k3v8 with --steal).**
-- factory **#173**: round 2 branch `f/173-retro-security-2` (`C:\projects\factory-173-2`) from main with exam cdb49fd (= fe9bd54); exam-writer adding cases for round 1 findings 1-5, then D-entry (item 9), code 979608a, fixes; PR #298 to be closed for the new PR.
-- factory **#164** PR #299: CI green; review round 1 running.
-- factory **#172** claimed (`f/172-error-triage`, `C:\projects\factory-172`): exam being written.
-- LF **#693** pending close: main CI green on 3831245, Deploy pending.
+- factory **#173** re-sequenced as **PR #302** (`f/173-retro-security-2`, `C:\projects\factory-173-2`; #298 closed): exam cdb49fd + 2814fca (20 cases for round 1 findings 1-5, 41 total), factory **D100** 9801854 (pip-audit only, npm audit -> **factory#300**; optional guard log), code 7f07c0f + fixes 8e76bea, 0609d8e. Local: unit 796, exam 41, retro/export exams 672. CI running; its review is **round 2 (the last)**: have the reviewer re-run the round 1 repros (L9).
+- factory **#164** PR #299: **Review round 1: CHANGES at 2dfbe18** (posted): (1) `reported_private` fails open on `''`, non-JSON, null visibility; (2) `progress._private_repos()` ignores the default `docs/factory/repos.yaml` (live leak), one shared list parser; (4) docs. Implementer fixing on the same branch (unit tests, no new exam). Non-blocking 3 -> **factory#301** (p2).
+- factory **#172** **PR #303** (`f/172-error-triage`, `C:\projects\factory-172`): exam 11ed6b5 (39 cases + `fake_gh_signals.py`), code 8470992, docs c8dd96f; exam 39 passed locally. CI running; review round 1 next.
+- LF **#693 closed with evidence** (main CI 47020446205, Deploy 47024506795 green, healthz ok; `/api/labs` needs a student session), `status:done`, worktrees pruned.
 
 **Pass lf-k3v8 (laptop, 01:26-~02:50 UTC 2026-12-03) stopped at the wait budget with 2 merges; one LF pending close, two factory PRs in flight with claim notes (#298 round 1 CHANGES, #299 CI) (took over #815, #693 from the ended lf-p5n2 with --steal).**
 - LF **#815 closed with evidence**: step 2 PR #820 (gate MERGE) merged as **31e56e5**; main CI 47012390481 + Deploy 47016148089 green, healthz ok; `status:done`, worktrees pruned.
