@@ -15,18 +15,31 @@ import subprocess
 import sys
 from typing import Any
 from urllib import request
-from urllib.error import HTTPError
 
 DEFAULT_OPENROUTER_BASE_URL = "https://openrouter.ai/api/v1"
 DEFAULT_GITHUB_API_URL = "https://api.github.com"
 DEFAULT_MODEL = "openai/gpt-4o"
 MARKER = "<!-- second-opinion -->"
 SKIP_LINE = "second opinion skipped: no key"
+BOT_LOGIN = "github-actions[bot]"
+MAX_DIFF_CHARS = 200_000
+PER_PAGE = 100
+MAX_PAGES = 100
 
 CLOSING_REFERENCE = re.compile(
     r"\b(?:close[sd]?|fix(?:e[sd])?|resolve[sd]?)\s*:?\s*#(\d+)",
     re.IGNORECASE,
 )
+
+
+class NoRedirect(request.HTTPRedirectHandler):
+    """Never follow a redirect, so the Authorization header is not sent to another host."""
+
+    def redirect_request(self, *args: Any, **kwargs: Any) -> None:
+        return None
+
+
+OPENER = request.build_opener(NoRedirect)
 
 
 def api_request(
@@ -44,12 +57,8 @@ def api_request(
         data = json.dumps(payload).encode("utf-8")
         headers["Content-Type"] = "application/json"
     req = request.Request(url, data=data, headers=headers, method=method)
-    try:
-        with request.urlopen(req, timeout=60) as response:
-            body = response.read()
-    except HTTPError as exc:
-        detail = exc.read().decode("utf-8", "replace")
-        raise RuntimeError(f"{method} {url} failed: {exc.code} {detail}") from exc
+    with OPENER.open(req, timeout=60) as response:
+        body = response.read()
     if not body:
         return {}
     return json.loads(body.decode("utf-8"))
@@ -58,7 +67,7 @@ def api_request(
 def tracked_diff(base: str) -> str:
     """Return `git diff <base>...HEAD` for tracked files, without `.env*` basenames."""
     names = subprocess.run(
-        ["git", "diff", "--name-only", "-z", f"{base}...HEAD"],
+        ["git", "--literal-pathspecs", "diff", "--name-only", "-z", f"{base}...HEAD"],
         check=True,
         capture_output=True,
     ).stdout
@@ -70,7 +79,7 @@ def tracked_diff(base: str) -> str:
         if posixpath.basename(path).startswith(".env"):
             continue
         diff = subprocess.run(
-            ["git", "diff", f"{base}...HEAD", "--", path],
+            ["git", "--literal-pathspecs", "diff", f"{base}...HEAD", "--", path],
             check=True,
             capture_output=True,
         ).stdout
@@ -92,6 +101,10 @@ def issue_text(issue: dict[str, Any] | None) -> str:
 
 
 def build_messages(diff: str, issue: str) -> list[dict[str, str]]:
+    note = ""
+    if len(diff) > MAX_DIFF_CHARS:
+        diff = diff[:MAX_DIFF_CHARS]
+        note = f"(The diff was truncated to the first {MAX_DIFF_CHARS} characters.)\n"
     return [
         {
             "role": "user",
@@ -100,17 +113,48 @@ def build_messages(diff: str, issue: str) -> list[dict[str, str]]:
                 "diff against its linked issue. Flag correctness problems, missing tests, "
                 "and security risks. Be concise.\n\n"
                 f"Linked issue:\n{issue}\n\n"
-                f"Diff:\n{diff}\n"
+                f"Diff:\n{note}{diff}\n"
             ),
         }
     ]
 
 
+def is_own_comment(comment: dict[str, Any]) -> bool:
+    """True for a marker comment written by the Actions bot (a comment with no `user`
+    field at all, which GitHub never sends, is not rejected)."""
+    if MARKER not in str(comment.get("body") or ""):
+        return False
+    if "user" not in comment:
+        return True
+    user = comment["user"]
+    return (
+        isinstance(user, dict)
+        and user.get("login") == BOT_LOGIN
+        and user.get("type") == "Bot"
+    )
+
+
 def marker_comment(comments: list[dict[str, Any]]) -> dict[str, Any] | None:
     for comment in comments:
-        if MARKER in str(comment.get("body") or ""):
+        if isinstance(comment, dict) and is_own_comment(comment):
             return comment
     return None
+
+
+def all_comments(github: str, repo: str, pr: int, token: str) -> list[dict[str, Any]]:
+    found: list[dict[str, Any]] = []
+    for page in range(1, MAX_PAGES + 1):
+        batch = api_request(
+            "GET",
+            f"{github}/repos/{repo}/issues/{pr}/comments?per_page={PER_PAGE}&page={page}",
+            token,
+        )
+        if not isinstance(batch, list):
+            break
+        found.extend(batch)
+        if len(batch) < PER_PAGE:
+            break
+    return found
 
 
 def run(args: argparse.Namespace, key: str) -> None:
@@ -141,10 +185,7 @@ def run(args: argparse.Namespace, key: str) -> None:
         raise RuntimeError("OpenRouter response has no message content") from exc
 
     comment_body = f"{MARKER}\n\n{str(content).strip()}\n"
-    comments = api_request(
-        "GET", f"{github}/repos/{repo}/issues/{pr}/comments", token
-    )
-    existing = marker_comment(comments if isinstance(comments, list) else [])
+    existing = marker_comment(all_comments(github, repo, pr, token))
     if existing:
         api_request(
             "PATCH",
@@ -173,7 +214,11 @@ def main(argv: list[str] | None = None) -> int:
         print(SKIP_LINE)
         return 0
 
-    run(args, key)
+    try:
+        run(args, key)
+    except Exception as exc:  # noqa: BLE001 - the review is optional: never fail the check
+        print(f"second opinion skipped: {type(exc).__name__}")
+        return 0
     print("second opinion posted")
     return 0
 
