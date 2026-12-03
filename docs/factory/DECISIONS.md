@@ -2410,3 +2410,11 @@ Decides: #822 round 3
 **Decision.** The manager fixes it in one code commit: the check reads `GET /items` before judging item 3 and fails item 3, with a hint, when a new id occurs more than once in the list. Every task 03 alternative in the exam keeps unique ids, so the exam is unchanged. A fresh reviewer verifies the fix (with the round 2 repro) as round 3.
 **Alternatives.** Compare only with the seed ids 1 and 2 (misses a clash when the student changed or extended the starting ITEMS); open a third PR (no new information).
 **Revert.** Revert the fix commit on the branch, or the merged PR.
+
+## D237 · #16 (#824): review round 1 fixes are pinned by unit tests in `scripts/`, not a second exam round
+in force · 2026-12-03 · revertible
+
+**Context.** Review round 1 of PR #824 (CHANGES at 68890e5) found three blocking gaps in `scripts/second_opinion.py`: a changed path is reused as a glob pathspec, so a file named `[.]env` or `*` pulls a skipped `.env` hunk back into the payload; any OpenRouter or GitHub API failure (402, 429, 5xx, timeout, a too-large diff) exits 1, and the merge gate refuses any non-passing check, so the optional review would block every PR once a key exists; and the first comment from any author carrying the marker is PATCHed.
+**Decision.** Fixed on the same branch with unit tests in `scripts/test_second_opinion.py` (run by the `tooling` job, `uvx pytest scripts -q`), no new exam round: the exam (d9ce8bf) already pins the criteria, and the script lives outside `labs/`, where `scripts/test_*.py` are the tooling's own unit tests. Rules: literal pathspecs and `.env*` excluded by basename at every depth; any exception in a run with a key prints one line `second opinion skipped: <error class>` (no response body, no secret) and exits 0; the diff sent is capped at 200 000 characters with a truncation note in the prompt; only comments by `github-actions[bot]` carrying the marker are updated; comments are read 100 per page across every page; the workflow gets a per-PR `concurrency` group.
+**Alternatives.** A `-2` branch with exam cases first (L1): stronger, but a third PR for a script outside the lab platform, and the exam's fake API would need author fields it lacks.
+**Revert.** Revert the fix commit; the round 1 behaviour comes back.
