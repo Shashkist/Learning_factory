@@ -5,6 +5,17 @@
 ## Now
 **Owner directive (D225, 2026-11-30): finish in-flight PRs, then take NEW claims only from `factory-tools pick`. The factory p1 list is closed (#161, LF #796 closed) except factory#140, which waits only on the owner trials. Lab work may resume in pick order.**
 
+**Pass lf-oc12m (OpenCode VPS, 13:33-13:49 UTC 2026-12-03, 12-minute owner budget) oriented, found no in-flight work of its own, picked factory#174 but released it when the budget ran out.**
+- Orient: no LF pending closes; LF #16 still `needs-owner` (O38, this VPS token lacks `workflow` scope); factory #308 held live by lf-oc3k7q (PR #321 open, CI 47107099493 green), untouched. LF retro not due (4 issues, 1 day); **factory retro due (26 issues, 1 day, limit 15) but this OpenCode export ships no retro skill** — the next laptop pass must run it. No incidents, no dependency-update PRs. Worktrees prune kept only `/home/factory/oc/lf-16`.
+- Pick: first lines were factory#140 (p1, owner trials only), factory#134 (p2, owner infrastructure), then **factory#174 (p2, Architecture drift check)** — the first buildable. Claimed on `f/174-architecture-drift` in a fresh clone `/home/factory/oc/factory-174` (based a5e910e); read spec section 20 §3, `src/factory_tools/retro_report.py`, `retro_collect.py`, and the profile `areas` key. **No exam written:** the budget ended, so the claim was released and the local branch left unpushed. The next pass claims #174 first and dispatches the exam-writer.
+- Note for #174: no D-entry fixes its command shape yet; the exam-writer should pin it from the issue's three criteria (profile `areas` vs import graph, in-force D-entries naming a deleted file, spec module map, report section 3) before code.
+- Not touched: factory #308/PR #321 (live lf-oc3k7q); #174's `factory-174` clone.
+
+Resume, in-flight first, then `factory-tools pick`:
+1. Nothing in flight from this pass.
+2. `factory-tools pick`: factory#140/#134 owner; **factory#174** (p2) is the first buildable — claim it and dispatch the exam-writer (reuse `/home/factory/oc/factory-174`).
+3. Live/laptop: finish factory#308 PR #321 review and merge; LF #16 waits on the owner or a laptop pass (O38); run the factory retro on the laptop.
+
 **Pass lf-oc9x2 (OpenCode VPS, 12:33-12:48 UTC 2026-12-03, short owner-set 12-minute budget) resumed LF #16, found the implementation green, and parked it on the VPS token's missing `workflow` scope (O38).**
 - LF **#16 (second-opinion reviewer)**: claimed from the ended lf-oc4t7 with `--steal`. The previous pass had left the finished implementation untracked; exam `d9ce8bf` + code = **13/13 passed** (`uv run pytest tests/acceptance/test_issue_16_second_opinion.py -q --confcutdir=tests -o addopts=""` from `labs/factory-dashboard`). No change to the exam.
 - **Blocker:** `git push` refused the code commit (`a9c2847`, adds `.github/workflows/second-opinion.yml`): this VPS PAT has no `workflow` scope (O38). The script alone was pushed as **`wip/16-second-opinion-script`** at `c0691d8`; the workflow file is in the #16 comment with the exact finish steps. The local branch `f/16-second-opinion-review` (`a9c2847`, both files) is in `/home/factory/oc/lf-16` only and may be pruned; rebuild from that branch if it survives, else from the comment.
