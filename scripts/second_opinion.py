@@ -9,7 +9,6 @@ from __future__ import annotations
 import argparse
 import json
 import os
-import posixpath
 import re
 import subprocess
 import sys
@@ -64,28 +63,22 @@ def api_request(
     return json.loads(body.decode("utf-8"))
 
 
+ENV_EXCLUDES = (":(top)", ":(exclude,glob)**/.env*", ":(exclude,glob)**/.env*/**")
+
+
 def tracked_diff(base: str) -> str:
-    """Return `git diff <base>...HEAD` for tracked files, without `.env*` basenames."""
-    names = subprocess.run(
-        ["git", "--literal-pathspecs", "diff", "--name-only", "-z", f"{base}...HEAD"],
+    """Return `git diff <base>...HEAD` for tracked files, without any `.env*` file or folder.
+
+    One git call with fixed exclude pathspecs: no changed path is ever passed back to git as a
+    pathspec, so neither glob characters in a name nor a file that becomes a folder (or the
+    reverse) can pull a `.env*` file back in.
+    """
+    diff = subprocess.run(
+        ["git", "diff", "--no-renames", f"{base}...HEAD", "--", *ENV_EXCLUDES],
         check=True,
         capture_output=True,
     ).stdout
-    chunks = []
-    for raw in names.split(b"\0"):
-        if not raw:
-            continue
-        path = os.fsdecode(raw)
-        if posixpath.basename(path).startswith(".env"):
-            continue
-        diff = subprocess.run(
-            ["git", "--literal-pathspecs", "diff", f"{base}...HEAD", "--", path],
-            check=True,
-            capture_output=True,
-        ).stdout
-        if diff:
-            chunks.append(diff.decode("utf-8", "replace"))
-    return "".join(chunks)
+    return diff.decode("utf-8", "replace")
 
 
 def closing_issue_number(body: str) -> int | None:

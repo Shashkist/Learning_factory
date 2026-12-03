@@ -149,6 +149,43 @@ def test_env_basenames_excluded_at_any_depth(repo):
     assert "NESTED_SECRET" not in diff
 
 
+def test_file_becoming_a_folder_does_not_send_its_env(repo):
+    (repo / "cfg").write_text("PLAIN_FILE\n")
+    commit_all(repo)
+    git(repo, "branch", "-f", "main", "HEAD")
+    git(repo, "rm", "-q", "cfg")
+    (repo / "cfg").mkdir()
+    (repo / "cfg" / ".env").write_text("ENVSECRET=1\n")
+    (repo / "cfg" / "ok.txt").write_text("VISIBLE\n")
+    commit_all(repo)
+    diff = m.tracked_diff("main")
+    assert "VISIBLE" in diff
+    assert "ENVSECRET" not in diff
+
+
+def test_folder_becoming_a_file_does_not_send_its_env(repo):
+    (repo / "cfg").mkdir()
+    (repo / "cfg" / ".env").write_text("ENVSECRET=1\n")
+    commit_all(repo)
+    git(repo, "branch", "-f", "main", "HEAD")
+    git(repo, "rm", "-q", "-r", "cfg")
+    (repo / "cfg").write_text("PLAIN_FILE\n")
+    commit_all(repo)
+    diff = m.tracked_diff("main")
+    assert "PLAIN_FILE" in diff
+    assert "ENVSECRET" not in diff
+
+
+def test_files_inside_an_env_folder_are_not_sent(repo):
+    (repo / ".envs").mkdir()
+    (repo / ".envs" / "prod.txt").write_text("FOLDER_SECRET\n")
+    (repo / "b.txt").write_text("VISIBLE\n")
+    commit_all(repo)
+    diff = m.tracked_diff("main")
+    assert "VISIBLE" in diff
+    assert "FOLDER_SECRET" not in diff
+
+
 # ---- 2: never fail the check ---------------------------------------------------
 
 def test_no_key_prints_exact_line_and_makes_no_call(fake, repo, monkeypatch, capsys):
