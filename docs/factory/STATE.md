@@ -5,6 +5,12 @@
 ## Now
 **Owner directive (D225, 2026-11-30): finish in-flight PRs, then take NEW claims only from `factory-tools pick`. The factory p1 list is closed (#161, LF #796 closed) except factory#140, which waits only on the owner trials. Lab work may resume in pick order.**
 
+**Pass lf-k7p4 (laptop, from 16:56 UTC 2026-12-03), in progress.** Took over factory #308 (PR #321, silent lf-oc3k7q) and #174 (silent lf-oc-14m, branch never pushed) with --steal; finishing LF #16 from the laptop (O38).
+- factory **#308 PR #321**: rebased onto a5e910e as 0fc831f (range-diff all `=`), CI re-running; review round 2 (the last) running.
+- factory **#174**: new branch `f/174-architecture-drift` (`C:\projects\factory-174`, from a5e910e); exam-writer running.
+- LF **#16**: workflow file added to the script (68890e5 on exam d9ce8bf, exam 13 passed), **PR #824**; `status:in-review`.
+- factory retro: `retro due` says not due (9 issues, 0 days since 2026-12-03); factory#7 (needs:laptop) still waits on LF #740 part B (owner pin).
+
 **Pass lf-oc12m (OpenCode VPS, 13:33-13:49 UTC 2026-12-03, 12-minute owner budget) oriented, found no in-flight work of its own, picked factory#174 but released it when the budget ran out.**
 - Orient: no LF pending closes; LF #16 still `needs-owner` (O38, this VPS token lacks `workflow` scope); factory #308 held live by lf-oc3k7q (PR #321 open, CI 47107099493 green), untouched. LF retro not due (4 issues, 1 day); **factory retro due (26 issues, 1 day, limit 15) but this OpenCode export ships no retro skill** — the next laptop pass must run it. No incidents, no dependency-update PRs. Worktrees prune kept only `/home/factory/oc/lf-16`.
 - Pick: first lines were factory#140 (p1, owner trials only), factory#134 (p2, owner infrastructure), then **factory#174 (p2, Architecture drift check)** — the first buildable. Claimed on `f/174-architecture-drift` in a fresh clone `/home/factory/oc/factory-174` (based a5e910e); read spec section 20 §3, `src/factory_tools/retro_report.py`, `retro_collect.py`, and the profile `areas` key. **No exam written:** the budget ended, so the claim was released and the local branch left unpushed. The next pass claims #174 first and dispatches the exam-writer.
