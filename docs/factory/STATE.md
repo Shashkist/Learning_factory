@@ -5,11 +5,19 @@
 ## Now
 **Owner directive (D225, 2026-11-30): finish in-flight PRs, then take NEW claims only from `factory-tools pick`. The factory p1 list is closed (#161, LF #796 closed) except factory#140, which waits only on the owner trials. Lab work may resume in pick order.**
 
-**Pass lf-k3v8 (laptop, 01:26 UTC 2026-12-03-) in progress (took over #815, #693 from the ended lf-p5n2 with --steal).**
-- LF **#815** step 2 PR #820 gate MERGE, merged as **31e56e5**; main CI 47012390481 + Deploy pending, then close #815 with evidence.
-- LF **#693** PR #822 CI green on 247be21 (run 47008055254, slowest shard 1 28m24s); review round 2 (last) running.
-- factory **#164** claimed (`f/164-private-followups`, `C:\projects\factory-164`): exam being written. Pick skipped #140 (owner trials) and #134 (needs a new repository and a laptop runner install, owner infrastructure).
-- factory retro clock started: `docs/factory/retros/README.md` = 2026-12-03 on factory main (d397370).
+**Pass lf-k3v8 (laptop, 01:26-~02:50 UTC 2026-12-03) stopped at the wait budget with 2 merges; one LF pending close, two factory issues in flight with claim notes (took over #815, #693 from the ended lf-p5n2 with --steal).**
+- LF **#815 closed with evidence**: step 2 PR #820 (gate MERGE) merged as **31e56e5**; main CI 47012390481 + Deploy 47016148089 green, healthz ok; `status:done`, worktrees pruned.
+- LF **#693** PR #822: Review round 2 (the last) **CHANGES at 247be21** (task 03 passed a new id that duplicates a seed id, `len(ITEMS)`). Manager fix 9cc03b9 (item 3 reads `GET /items` and fails an id that occurs twice) + **D236** 31a2f54 (`Decides: #822 round 3`) on the branch before the verifier ran; fresh reviewer **Review round 3: APPROVE at 31a2f54** (round 2 repro now FAIL 3; seed/str/bool/broken-GET probes fine). Gate MERGE ("D236 decides round 3"), merged as **3831245**. **Pending close**: closed by the merge, `status:in-review`, claim released; main CI + Deploy on 3831245 were pending at stop. Follow-up **#823** (p3: hint names both causes, solution wording, exam case for a seed-id clash).
+- factory **#173** (retro security review) -> **PR #298** (`f/173-retro-security`, `C:\projects\factory-173`): exam fe9bd54 (21 cases: contract `factory-tools retro security --since ... [--visibility] [--audit] [--guard-log]`), code 979608a (unit 792, exam 21, ten related exams 859 green; full acceptance left to CI). CI and **review round 1** were running at stop.
+- factory **#164** (private repositories follow-ups) on `f/164-private-followups` (`C:\projects\factory-164`): exam dfcf43f (20 cases, 19 red on main; visibility asked via `gh repo view --json visibility` or `gh api repos/<slug>`); implementer was still running at stop (uncommitted snapshot.py, SKILL.md, export, unit tests in the worktree). No PR yet.
+- Pick skipped factory #140 (owner trials) and **#134** (newcomer trial: needs a new repository plus `factory-tools runner install` on the laptop, owner infrastructure).
+- factory retro clock started: `docs/factory/retros/README.md` = 2026-12-03 on factory main (d397370); `retro due --repo Shashkist/factory` now answers "not due". LF retro not due. Note: `retro due` run from the shared clone `C:\projects\Learning_factory` (behind origin) says "no retro has run yet"; run it from this worktree.
+
+Resume, in-flight first, then `factory-tools pick`:
+1. **Pending close LF #693**: `factory-tools deploy-status 383124507ca8e1e8723d0d8cf4abc7240c8744a2 --repo Shashkist/Learning_factory --profile .factory/factory.yaml`. On green: smoke (healthz, and flask-1 listed by the labs API), evidence comment (PR #786 round 1, #822 rounds 2-3, D236, main runs), `status:done`, `worktrees prune --issue 693` (also `C:\projects\lf-693`, `lf-693-2`).
+2. **factory #173 PR #298**: CI (`gh pr checks 298 -R Shashkist/factory`), the round 1 verdict (post it as `Review round 1: ... at <sha>` if this pass did not), fixes, gate (`factory-tools merge-gate 298 --repo Shashkist/factory --session <you>`), merge, factory main CI, evidence.
+3. **factory #164**: check `C:\projects\factory-164` for the implementer's commit; if missing, re-dispatch the implementer (exam dfcf43f is the contract). Then PR, CI, review, merge.
+4. Then `factory-tools pick` (#140 owner trials; p2 #172 outside service, #174-#178...; LF #819, #821, #823 p3).
 
 **Pass lf-p5n2 (laptop, 23:56-~01:10 UTC 2026-12-02/03) stopped at 3 merges; two issues in flight with claim notes (#815, #693) (session lf-p5n2; took over #291, #171, #815 from the ended lf-w9d2 with --steal).**
 - LF **#816 closed with evidence** (main CI 46994158128, Deploy 46997980761 with smoke green, healthz ok), `status:done`, worktree pruned.
