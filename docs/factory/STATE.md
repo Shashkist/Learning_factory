@@ -5,6 +5,12 @@
 ## Now
 **Owner directive (D225, 2026-11-30): finish in-flight PRs, then take NEW claims only from `factory-tools pick`. The factory p1 list is closed (#161, LF #796 closed) except factory#140, which waits only on the owner trials. Lab work may resume in pick order.**
 
+**Pass lf-x7r3 (laptop, from 04:26 UTC 2026-12-03) in progress** (took over #172, #173 from the ended lf-m4q7 with --steal).
+- factory **#164 closed with evidence** (factory main CI 47032958164 on 4394a05 green), `status:done`.
+- factory **#173 PR #302**: round 3 prose fix **b40897d** (skill runs `retro collect`, reviewer first with a named base, findings routed by visibility; only hygiene becomes a capped candidate on a public repository) + **D101 amendment 1** 8c4d728 (`Decides: #302 round 4`); fresh reviewer round 4 running; CI on 8c4d728.
+- factory **#172** (`f/172-error-triage-2`, `C:\projects\factory-172-2`): implementer cherry-picking 8470992 + c8dd96f and fixing round 1 blocking 1-4.
+- factory **#188** (`f/188-part-of-gate`, `C:\projects\factory-188`): claimed (pick skipped #140, #134 owner; #174-#178, #184 share the retro prose/collect files with #173/#172); exam-writer running.
+
 **Pass lf-m4q7 (laptop, 02:57-~04:25 UTC 2026-12-03) stopped at the wait budget with 1 merge; one factory pending close, two factory issues in flight with claim notes (#173 PR #302 round 3 CHANGES, prose fix next; #172 round 2 exam pushed) (took over #173, #164 from the ended lf-k3v8 with --steal).**
 - LF **#693 closed with evidence** (main CI 47020446205, Deploy 47024506795 green, healthz ok; `/api/labs` needs a student session), `status:done`, worktrees pruned.
 - factory **#164** PR #299: Review round 1 CHANGES at 2dfbe18 (fail-open on malformed visibility answers; live steps ignored the default `docs/factory/repos.yaml`); fix b037d9b (one shared list parser `progress.repo_rows()`, fail closed, 12 unit tests); **Review round 2: APPROVE at b037d9b**, CI green, body refreshed, gate MERGE, merged as **4394a05**. **Pending close**: closed by the merge, `status:in-review`, claim released; factory main CI on 4394a05 was pending at stop. Follow-up **factory#301** (p2: live step events take privacy from the visibility answer; round 2 non-blocking 1-3 in a comment there).
