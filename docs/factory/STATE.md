@@ -5,6 +5,13 @@
 ## Now
 **Owner directive (D225, 2026-11-30): finish in-flight PRs, then take NEW claims only from `factory-tools pick`. The factory p1 list is closed (#161, LF #796 closed) except factory#140, which waits only on the owner trials. Lab work may resume in pick order.**
 
+**Pass lf-h3n6 (laptop, from 11:26 UTC 2026-12-03), in progress. Took over #309 and #188 from the ended lf-q5w2 with --steal.**
+- factory **#194 closed with evidence** (main CI 47090443118 on 42ac2d5 green), `status:done`.
+- factory **#309**: Review round 2 APPROVE at 41fa55c (rebase of 64d3f2f) posted; gate MERGE (main source: the pinned v0.4.0 gate does not know the `(rebase of ...)` form); merged as **3205130**. Main CI running.
+- factory **#188**: rebased onto 3205130 (D102-D104 kept in order, export regenerated: no change), unit 884, #188 exams 72 green; **PR #317** (#307 closed). Commits re-authored to the noreply identity (head 84d5aa5, same tree). CI, then review round 2 (the last).
+- factory **#308** (`C:\projects\factory-308`) and **#311** (`C:\projects\factory-311`) claimed; exam-writers running.
+- **Privacy:** `C:\projects\factory` had no local git identity (work email on ~110 public commits and squash `Co-authored-by` trailers); local noreply identity set; **O37** asks the owner about rewriting history.
+
 **Pass lf-q5w2 (laptop, 09:26-10:56 UTC 2026-12-03) stopped at the time limit with 2 merges; one factory pending close, two factory issues in flight with claim notes (#309 PR #315 approved and rebased, #188 implementer). Took over #172, #188, #194 from the ended lf-r8c2 (silent 3h) with --steal.**
 - factory **#172 closed with evidence**: Review round 3 APPROVE at f8fbdbf; the D102 a1 `Decides:` marker moved to its own line (5e4115b); merged as **e66c3be**, main CI 47081270535 green; `status:done`, worktrees pruned. Round 3 notes in #305.
 - **Gate note:** the pinned v0.4.0 `factory-tools merge-gate` has no decisions-only covering, so a past-limit round decided on the branch HOLDs. Run the gate from factory main source, from the PR worktree, with a **relative** decisions path: `uv run --project C:\projects\factory python -m factory_tools merge-gate <pr> --repo Shashkist/factory --session <you> --decisions docs/factory/DECISIONS.md` (an absolute path breaks the decisions-only match). The `Decides:` marker must be on its own line.
