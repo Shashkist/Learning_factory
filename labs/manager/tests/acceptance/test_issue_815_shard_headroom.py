@@ -22,6 +22,7 @@ The numbers of the real run this was shaped from (main CI, one shard artifact): 
 <testsuites name="pytest tests"> holding one <testsuite name="pytest" errors failures skipped
 tests time timestamp hostname>. No Docker, no network, only fake data.
 """
+import ast
 import json
 import re
 import subprocess
@@ -238,7 +239,9 @@ def _gate_run() -> str:
     runs = [s["run"] for s in _jobs()["docker-gate"]["steps"]
             if "docker_shards_gate.py" in (s.get("run") or "")]
     assert len(runs) == 1, "want one step running docker_shards_gate.py"
-    return runs[0]
+    assert not re.search(r"^\s*(export\s+)?HEADROOM=", runs[0], re.M), \
+        "the headroom must come from the env of the step, not be assigned in shell"
+    return runs[0].replace("\\\n", " ")
 
 
 def test_the_gate_step_passes_a_budget_as_a_literal_number_of_seconds():
@@ -263,7 +266,8 @@ def test_the_budget_of_this_exam_is_the_one_in_ci_yml():
 # D235 amendment 1: 25 % on pull_request, 0 on every other event, so a noisy shard on main
 # never holds Deploy. The flag value may be a literal, or `$NAME` / `${NAME}` read from the env
 # of the step, the job or the workflow; an env value may be a `${{ ... }}` expression of
-# `github.event_name` with ==, !=, &&, || and quoted strings. Any layout of that passes.
+# `github.event_name` with ==, !=, &&, || and quoted strings. Line continuations and layout are
+# free; a `${{ }}` written straight into `run`, or a shell assignment of HEADROOM, is not supported.
 
 EVENTS = ("pull_request", "push", "workflow_dispatch", "schedule", "merge_group")
 
@@ -273,19 +277,41 @@ def _eval_expr(value, event: str) -> str:
     m = re.fullmatch(r"\$\{\{(.*)\}\}", text, re.S)
     if not m:
         return text
-    expr = m.group(1).strip()
-    assert re.fullmatch(r"[\w\s.'=!&|()\-]*", expr), f"unsupported expression: {expr}"
-    py = expr.replace("&&", " and ").replace("||", " or ")
+    py = m.group(1).strip().replace("&&", " and ").replace("||", " or ")
     py = re.sub(r"!(?!=)", " not ", py).replace("github.event_name", "EVENT")
-    out = eval(py, {"__builtins__": {}}, {"EVENT": event})  # noqa: S307 (checked charset)
-    return str(out).strip()
+    tree = ast.parse(py, mode="eval")
+
+    def ev(n):
+        if isinstance(n, ast.Expression):
+            return ev(n.body)
+        if isinstance(n, ast.Constant):
+            return n.value
+        if isinstance(n, ast.Name):
+            assert n.id == "EVENT", f"unsupported name: {n.id}"
+            return event
+        if isinstance(n, ast.UnaryOp) and isinstance(n.op, ast.Not):
+            return not ev(n.operand)
+        if isinstance(n, ast.BoolOp):
+            vals = [ev(v) for v in n.values]
+            if isinstance(n.op, ast.And):
+                return next((v for v in vals if not v), vals[-1])
+            return next((v for v in vals if v), vals[-1])
+        if isinstance(n, ast.Compare) and len(n.ops) == 1 \
+                and isinstance(n.ops[0], (ast.Eq, ast.NotEq)):
+            a, b = ev(n.left), ev(n.comparators[0])
+            if isinstance(a, str) and isinstance(b, str):  # GitHub compares strings caselessly
+                a, b = a.lower(), b.lower()
+            return (a == b) == isinstance(n.ops[0], ast.Eq)
+        raise AssertionError(f"unsupported expression: {py}")
+
+    return str(ev(tree)).strip()
 
 
 def _headroom_for(event: str) -> str:
     cfg = yaml.safe_load(CI.read_text(encoding="utf-8"))
     job = cfg["jobs"]["docker-gate"]
     step = next(s for s in job["steps"] if "docker_shards_gate.py" in (s.get("run") or ""))
-    run = step["run"].replace("\\n", " ")
+    run = _gate_run()
     m = re.search(r"docker_shards_gate\.py[^\n|;&]*?--headroom-percent[ =]\"?'?([^\s\"']+)", run)
     assert m, f"the gate step must pass --headroom-percent:\n{run}"
     raw = m.group(1)
@@ -314,3 +340,39 @@ def test_a_push_to_main_gets_no_headroom():
 @pytest.mark.parametrize("event", [e for e in EVENTS if e != "pull_request"])
 def test_every_event_but_pull_request_gets_no_headroom(event):
     assert _headroom_for(event) == "0"
+
+
+def _run_for(event: str, tree: Path):
+    """The gate script run with the budget and the headroom ci.yml gives for `event`."""
+    budget = re.search(r"--budget-seconds[ =](\d+)\b", _gate_run()).group(1)
+    return _gate(tree, "--budget-seconds", budget, "--headroom-percent", _headroom_for(event))
+
+
+def test_with_no_headroom_a_2000_second_shard_passes(tmp_path):
+    res = _gate(_tree(tmp_path, {3: "2000"}), "--budget-seconds", "2400", "--headroom-percent", "0")
+    assert res.returncode == 0, res.stdout + res.stderr
+
+
+def test_with_no_headroom_exactly_the_budget_passes(tmp_path):
+    res = _gate(_tree(tmp_path, {3: "2400"}), "--budget-seconds", "2400", "--headroom-percent", "0")
+    assert res.returncode == 0, res.stdout + res.stderr
+
+
+def test_with_no_headroom_a_shard_over_the_budget_fails_with_the_fail_line(tmp_path):
+    res = _gate(_tree(tmp_path, {3: "2400.5"}), "--budget-seconds", "2400",
+                "--headroom-percent", "0")
+    _refusal(res, shard=3, seconds="2400.5")
+
+
+def test_a_push_to_main_runs_the_gate_with_a_limit_of_2400_seconds(tmp_path):
+    ok = _run_for("push", _tree(tmp_path / "a", {2: "2000"}))
+    assert ok.returncode == 0, ok.stdout + ok.stderr
+    over = _run_for("push", _tree(tmp_path / "b", {2: "2400.5"}))
+    _refusal(over, shard=2, seconds="2400.5")
+
+
+def test_a_pull_request_runs_the_gate_with_a_limit_of_1800_seconds(tmp_path):
+    ok = _run_for("pull_request", _tree(tmp_path / "a", {2: "1800"}))
+    assert ok.returncode == 0, ok.stdout + ok.stderr
+    over = _run_for("pull_request", _tree(tmp_path / "b", {2: "2000"}))
+    _refusal(over, shard=2, seconds="2000")
