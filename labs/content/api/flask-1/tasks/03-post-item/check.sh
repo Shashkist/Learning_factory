@@ -370,8 +370,12 @@ def tests(api, results):
         ids.append(j["id"])
     if h is None and len(set(ids)) != len(ids):
         h = "two new items got the same id; every new item needs an id that no other item has"
-    results.append(h)
     lst = api.get("/items")
+    if h is None and lst is not None and isinstance(lst.json, list):
+        used = [i.get("id") for i in lst.json if isinstance(i, dict)]
+        if any(used.count(i) > 1 for i in ids):
+            h = "a new item got an id that another item already has; use one more than the largest id in ITEMS"
+    results.append(h)
     if lst is None:
         results.append(DOWN)
     elif not isinstance(lst.json, list):
