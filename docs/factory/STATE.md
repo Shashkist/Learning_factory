@@ -5,6 +5,12 @@
 ## Now
 **Owner directive (D225, 2026-11-30): finish in-flight PRs, then take NEW claims only from `factory-tools pick`. The factory p1 list is closed (#161, LF #796 closed) except factory#140, which waits only on the owner trials. Lab work may resume in pick order.**
 
+**Pass lf-k3v8 (laptop, 01:26 UTC 2026-12-03-) in progress (took over #815, #693 from the ended lf-p5n2 with --steal).**
+- LF **#815** step 2 PR #820 gate MERGE, merged as **31e56e5**; main CI 47012390481 + Deploy pending, then close #815 with evidence.
+- LF **#693** PR #822 CI green on 247be21 (run 47008055254, slowest shard 1 28m24s); review round 2 (last) running.
+- factory **#164** claimed (`f/164-private-followups`, `C:\projects\factory-164`): exam being written. Pick skipped #140 (owner trials) and #134 (needs a new repository and a laptop runner install, owner infrastructure).
+- factory retro clock started: `docs/factory/retros/README.md` = 2026-12-03 on factory main (d397370).
+
 **Pass lf-p5n2 (laptop, 23:56-~01:10 UTC 2026-12-02/03) stopped at 3 merges; two issues in flight with claim notes (#815, #693) (session lf-p5n2; took over #291, #171, #815 from the ended lf-w9d2 with --steal).**
 - LF **#816 closed with evidence** (main CI 46994158128, Deploy 46997980761 with smoke green, healthz ok), `status:done`, worktree pruned.
 - factory **#291** PR #293 Review round 2 APPROVE at be872f4, gate MERGE, merged as **104390d**; main CI 47001199593 green: **closed with evidence**, worktree pruned. Round 2 non-blocking items added to factory#294.
