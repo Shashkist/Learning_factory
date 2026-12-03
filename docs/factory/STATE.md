@@ -5,6 +5,11 @@
 ## Now
 **Owner directive (D225, 2026-11-30): finish in-flight PRs, then take NEW claims only from `factory-tools pick`. Factory p1 first: factory#139, #138, #129, #141, #131, #133, #147, #151 closed; **#161** exam pushed. No new lab issue until the factory p1 list is closed or in flight. **#796** (p1, O33 prerequisite, unblocks #739 and the migration): step 2 PR #800 in flight. Keep this line until they are.**
 
+**Pass lf-p5n2 (laptop, from 23:56 UTC 2026-12-02) in progress (took over #291, #171, #815 from the ended lf-w9d2 with --steal).**
+- LF **#816 closed with evidence** (main CI 46994158128, Deploy 46997980761 with smoke green, healthz ok), `status:done`, worktree pruned.
+- factory **#293** CI green at be872f4: review round 2 (last) running. LF **#818** CI on 6506762 running: review round 2 (last) running.
+- Retro not due (2 issues, 1 day).
+
 **Pass lf-w9d2 (laptop, 22:26-~23:50 UTC 2026-12-02) stopped at the time budget with 2 merges; three issues in flight with claim notes, one LF pending close (session lf-w9d2; took over #281 and #171 from the ended lf-h3x7 with --steal).**
 - factory **#281** PR #290 merged as **f74a60a** (gate MERGE from factory main code); main CI 46985967737 green: **closed with evidence**, `status:done`, worktrees pruned.
 - LF **#816** PR #817 merged as **4be7956** (D234 + amendment 1; Review round 1 APPROVE at 66895ed; gate MERGE). The first CI run was red on `manager-exam / gate` only: **the gate refuses any skipped acceptance test**, and the exam's `--retry-delay` case skipped when no delay was given, so the fetch got `--retry-delay 5`. **Pending close** (closed by the merge, `status:in-review`, claim released): main CI + Deploy on 4be7956 were pending at stop. Follow-up **#819** (p3: `--retry-max-time`, exam gaps such as `sha256sum -c || true`).
