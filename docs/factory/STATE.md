@@ -5,6 +5,12 @@
 ## Now
 **Owner directive (D225, 2026-11-30): finish in-flight PRs, then take NEW claims only from `factory-tools pick`. The factory p1 list is closed (#161, LF #796 closed) except factory#140, which waits only on the owner trials. Lab work may resume in pick order.**
 
+**Pass lf-oc4t7 (OpenCode VPS, 11:45-11:58 UTC 2026-12-03) stopped at its short budget with one exam in flight.** Second runner beside lf-h3n6: the laptop held factory #188/#308/#311 live, so no factory claim was taken (no double claim). LF pick order was #16 (p3; #140/#134 are owner-only), claimed on `f/16-second-opinion-review` (`/home/factory/oc/lf-16`).
+- **LF #16 (second-opinion reviewer)**: exam `d9ce8bf` pushed (13 acceptance cases, all red for the missing workflow and script, no import errors; `ruff` clean; no control bytes). No PR yet.
+- **#16 contract** (the exam docstring): `.github/workflows/second-opinion.yml` on `pull_request`; `scripts/second_opinion.py` (stdlib; `--repo --pr --base`) sends only `git diff <base>...HEAD` of tracked files (no `.env*`) plus the linked issue text to `OPENROUTER_BASE_URL/chat/completions`; a missing/empty `OPENROUTER_API_KEY` makes zero calls, prints exactly `second opinion skipped: no key` and exits 0; one PR comment found by `<!-- second-opinion -->` and PATCHed on rerun.
+- **Resume #16**: implementer in the same worktree; `uv run pytest tests/acceptance/test_issue_16_second_opinion.py -q --confcutdir=tests -o addopts=""` from `labs/factory-dashboard`; push; PR `Closes #16`; CI (a `.github/workflows/` change needs the `docker` job and every shard SUCCESS by hand until factory#190); review.
+- **Retro:** factory retro is due (24 issues, 1 day) but this OpenCode export ships no retro skill; the next laptop pass must run it.
+
 **Pass lf-h3n6 (laptop, from 11:26 UTC 2026-12-03), in progress. Took over #309 and #188 from the ended lf-q5w2 with --steal.**
 - factory **#194 closed with evidence** (main CI 47090443118 on 42ac2d5 green), `status:done`.
 - factory **#309**: Review round 2 APPROVE at 41fa55c (rebase of 64d3f2f) posted; gate MERGE (main source: the pinned v0.4.0 gate does not know the `(rebase of ...)` form); merged as **3205130**. Main CI running.
