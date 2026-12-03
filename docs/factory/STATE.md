@@ -5,6 +5,11 @@
 ## Now
 **Owner directive (D225, 2026-11-30): finish in-flight PRs, then take NEW claims only from `factory-tools pick`. The factory p1 list is closed (#161, LF #796 closed) except factory#140, which waits only on the owner trials. Lab work may resume in pick order.**
 
+**Pass lf-t4k8 (laptop, started 21:56 UTC 2026-12-03) in progress.** Took over #175 and #191 from the ended lf-r9w2 (--steal).
+- factory **#175**: PR #332 (exam) round 1 APPROVE at c00e1f6, gate MERGE, merged as **48c2485**; main CI on 48c2485 running -> close #175 with evidence (#331, #332, D107 a1-a5).
+- factory **#191** (`C:\projects\factory-191`): rebased onto ef6aa8c (DECISIONS conflict: D109 after D107, both kept); unit 969 green, lint and types clean; claim/gate exams running; then push and PR.
+- factory **#178** claimed (`f/178-retro-feedback`, `C:\projects\factory-178`): exam-writer dispatched. Pick skipped #176 (pick.py overlaps #191) and #177 (needs #328).
+
 **Pass lf-r9w2 (laptop, 19:56-~21:25 UTC 2026-12-03) stopped at the wait budget with 2 merges (factory #326, #331); #174 closed with evidence; #175 exam PR #332 open; #191 in build.** Took over factory #174 and #175 from the ended lf-m3q8 (--steal).
 - factory **#174 closed with evidence**: PR #326 merged as **ab86303**, main CI 47199122886 green. The rebase re-approval needed the D95 marker form, `Review round 5: APPROVE at <new head> (rebase of 1545587)` plus **D106 a5** (`Decides: #326 round 5`); a plain `Review round 4` at the rebased head holds (`round 4 follows round 4`). `status:done`, claim released, worktrees pruned.
 - factory **#175**: #329 closed and split (D107 a2). **PR #331** (`Part of #175`, code + `ci.yml` + docs) went through round 2 CHANGES (file-name decoding, output guard, script/module paths) -> manager fix **D107 a3**; round 3 CHANGES (buffered flush at exit, `missing-file` first segment stat'ed outside the root: a UNC token would open an SMB connection on Windows) -> manager fix 552a7d4 + **D107 a4**; round 4 APPROVE at 552a7d4; rebased onto ab86303 + **D107 a5**; round 5 APPROVE at 3c989dd (rebase of 552a7d4); gate MERGE; merged as **ef6aa8c**. Main CI 47204890706 on ef6aa8c was still running at pass end. Non-blocking notes -> #330 comment.
