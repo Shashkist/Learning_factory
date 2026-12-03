@@ -1,13 +1,16 @@
 """Gate over the sharded docker exam (#727, D202).
 
-Usage: python docker_shards_gate.py <dir>
+Usage: python docker_shards_gate.py <dir> [--budget-seconds N] [--headroom-percent P]
 
 Below <dir>, each shard has a folder holding docker-acceptance.xml (JUnit) and
 docker-shard-manifest.json (written by docker_shard.py). Exit 0 only when exactly the announced
-number of shards is present, the manifests agree, every report passes junit_gate.py, the files
+number of shards is present, no shard took more than N * (100 - P) / 100 seconds (defaults 2400
+and 25, so 1800; #815), the manifests agree, every report passes junit_gate.py, the files
 seen in each report are the files its manifest gives that shard, and no file is in two shards.
 """
+import argparse
 import json
+import math
 import sys
 import xml.etree.ElementTree as ET
 from pathlib import Path
@@ -31,7 +34,27 @@ def _file_of(case, known: set[str]) -> str:
     return "/".join(parts) + ".py"
 
 
-def check(root: Path) -> list[str]:
+def _seconds(report: Path) -> tuple[str, float]:
+    """The time of a shard: the root testsuite, or the sum of the testsuites of a wrapper."""
+    root = ET.parse(report).getroot()
+    suites = [root] if root.tag == "testsuite" else root.findall("testsuite")
+    raws = [s.get("time") for s in suites]
+    if not suites:
+        raise ValueError("no testsuite element, so no time")
+    vals = []
+    for raw in raws:
+        try:
+            v = float((raw or "").strip())
+        except ValueError:
+            raise ValueError(f"time is missing or not a number ({raw!r})") from None
+        if not math.isfinite(v) or v < 0:
+            raise ValueError(f"time is not a usable number ({raw!r})")
+        vals.append(v)
+    return (raws[0].strip() if len(raws) == 1 else f"{sum(vals):g}"), sum(vals)
+
+
+def check(root: Path, budget: float = 2400, headroom: float = 25) -> list[str]:
+    limit = budget * (100 - headroom) / 100
     errors: list[str] = []
     dirs = {p.parent for p in root.rglob(REPORT)} | {p.parent for p in root.rglob(MANIFEST)}
     shards: dict[int, Path] = {}
@@ -68,6 +91,16 @@ def check(root: Path) -> list[str]:
         if not (d / REPORT).is_file():
             continue
         errors += [f"shard {k}: {e}" for e in junit_gate.check(str(d / REPORT))]
+        try:
+            shown, secs = _seconds(d / REPORT)
+            if secs > limit:
+                errors.append(
+                    f"shard {k} took {shown} s, over its limit of {limit:g} s "
+                    f"({100 - headroom:g} % of the {budget:g} s budget): repack the shards "
+                    "(refresh scripts/ci/docker_shard_times.json with docker_shard_times.py) "
+                    "or add a shard")
+        except (ET.ParseError, ValueError) as e:
+            errors.append(f"shard {k}: cannot read the time of the report: {e}")
         assigned = manifests[d].get("files", {})
         known = set(assigned)
         seen = {_file_of(c, known) for c in ET.parse(d / REPORT).getroot().iter("testcase")}
@@ -83,8 +116,27 @@ def check(root: Path) -> list[str]:
     return errors
 
 
+def _positive(text: str) -> float:
+    v = float(text)
+    if not math.isfinite(v) or v <= 0:
+        raise argparse.ArgumentTypeError(f"want a number above 0, got {text!r}")
+    return v
+
+
+def _percent(text: str) -> float:
+    v = float(text)
+    if not math.isfinite(v) or not 0 <= v < 100:
+        raise argparse.ArgumentTypeError(f"want a number from 0 up to 100, got {text!r}")
+    return v
+
+
 if __name__ == "__main__":
-    problems = check(Path(sys.argv[1]))
+    ap = argparse.ArgumentParser()
+    ap.add_argument("dir")
+    ap.add_argument("--budget-seconds", type=_positive, default=2400)
+    ap.add_argument("--headroom-percent", type=_percent, default=25)
+    a = ap.parse_args()
+    problems = check(Path(a.dir), a.budget_seconds, a.headroom_percent)
     for p in problems:
         print(f"FAIL: {p}")
     sys.exit(1 if problems else 0)
