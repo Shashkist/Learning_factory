@@ -7,7 +7,10 @@
 
 **Pass lf-p5n2 (laptop, from 23:56 UTC 2026-12-02) in progress (took over #291, #171, #815 from the ended lf-w9d2 with --steal).**
 - LF **#816 closed with evidence** (main CI 46994158128, Deploy 46997980761 with smoke green, healthz ok), `status:done`, worktree pruned.
-- factory **#293** CI green at be872f4: review round 2 (last) running. LF **#818** CI on 6506762 running: review round 2 (last) running.
+- factory **#291** PR #293 Review round 2 APPROVE at be872f4, gate MERGE, merged as **104390d**; main CI 47001199593 green: **closed with evidence**, worktree pruned. Round 2 non-blocking items added to factory#294.
+- LF **#815** step 1 PR #818 Review round 2 APPROVE at 6506762 (CI green with `HEADROOM: 25` live, slowest shard 1668.7 s), merged as **346d156** under D232. Step 2 exam PR **#820** (`f/815-shard-headroom-exam`, `C:\projects\lf-815`, `Closes #815`): 57ad2f8 + d588fe3 (per-event headroom cases). **Review round 1: CHANGES at d588fe3** (no case runs the script with `--headroom-percent 0`; continued-line join typo); exam-writer fixing.
+- factory **#171**: #285 rebased onto 104390d (D97 before D98) + factory **D99**; Review round 4 APPROVE at d461646 (rebase of 275188b) posted, but the gate still held: the round 3 shas left the commit list, so D98 (2) cannot pair them -> gap **factory#295** (p2). #285 closed, re-sequenced as **PR #296** from the same branch (D99 amendment 1, 56d27e6); review round 1 running.
+- LF **#693** claimed (in-flight PR #786): implementer rebasing `f/693-flask-1-lab-2`, verifying WIP 9bd526f with the docker exam, squashing.
 - Retro not due (2 issues, 1 day).
 
 **Pass lf-w9d2 (laptop, 22:26-~23:50 UTC 2026-12-02) stopped at the time budget with 2 merges; three issues in flight with claim notes, one LF pending close (session lf-w9d2; took over #281 and #171 from the ended lf-h3x7 with --steal).**
