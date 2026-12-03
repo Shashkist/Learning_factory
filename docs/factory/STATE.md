@@ -5,6 +5,12 @@
 ## Now
 **Owner directive (D225, 2026-11-30): finish in-flight PRs, then take NEW claims only from `factory-tools pick`. The factory p1 list is closed (#161, LF #796 closed) except factory#140, which waits only on the owner trials. Lab work may resume in pick order.**
 
+**Pass lf-m4q7 (laptop, from 02:57 UTC 2026-12-03) in progress (took over #173, #164 from the ended lf-k3v8 with --steal).**
+- factory **#173**: round 2 branch `f/173-retro-security-2` (`C:\projects\factory-173-2`) from main with exam cdb49fd (= fe9bd54); exam-writer adding cases for round 1 findings 1-5, then D-entry (item 9), code 979608a, fixes; PR #298 to be closed for the new PR.
+- factory **#164** PR #299: CI green; review round 1 running.
+- factory **#172** claimed (`f/172-error-triage`, `C:\projects\factory-172`): exam being written.
+- LF **#693** pending close: main CI green on 3831245, Deploy pending.
+
 **Pass lf-k3v8 (laptop, 01:26-~02:50 UTC 2026-12-03) stopped at the wait budget with 2 merges; one LF pending close, two factory PRs in flight with claim notes (#298 round 1 CHANGES, #299 CI) (took over #815, #693 from the ended lf-p5n2 with --steal).**
 - LF **#815 closed with evidence**: step 2 PR #820 (gate MERGE) merged as **31e56e5**; main CI 47012390481 + Deploy 47016148089 green, healthz ok; `status:done`, worktrees pruned.
 - LF **#693** PR #822: Review round 2 (the last) **CHANGES at 247be21** (task 03 passed a new id that duplicates a seed id, `len(ITEMS)`). Manager fix 9cc03b9 (item 3 reads `GET /items` and fails an id that occurs twice) + **D236** 31a2f54 (`Decides: #822 round 3`) on the branch before the verifier ran; fresh reviewer **Review round 3: APPROVE at 31a2f54** (round 2 repro now FAIL 3; seed/str/bool/broken-GET probes fine). Gate MERGE ("D236 decides round 3"), merged as **3831245**. **Pending close**: closed by the merge, `status:in-review`, claim released; main CI + Deploy on 3831245 were pending at stop. Follow-up **#823** (p3: hint names both causes, solution wording, exam case for a seed-id clash).
