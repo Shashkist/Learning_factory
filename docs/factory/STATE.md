@@ -7,9 +7,10 @@
 
 **Pass lf-x7r3 (laptop, from 04:26 UTC 2026-12-03) in progress** (took over #172, #173 from the ended lf-m4q7 with --steal).
 - factory **#164 closed with evidence** (factory main CI 47032958164 on 4394a05 green), `status:done`.
-- factory **#173 PR #302**: round 3 prose fix **b40897d** (skill runs `retro collect`, reviewer first with a named base, findings routed by visibility; only hygiene becomes a capped candidate on a public repository) + **D101 amendment 1** 8c4d728 (`Decides: #302 round 4`); fresh reviewer round 4 running; CI on 8c4d728.
-- factory **#172** (`f/172-error-triage-2`, `C:\projects\factory-172-2`): implementer cherry-picking 8470992 + c8dd96f and fixing round 1 blocking 1-4.
-- factory **#188** (`f/188-part-of-gate`, `C:\projects\factory-188`): claimed (pick skipped #140, #134 owner; #174-#178, #184 share the retro prose/collect files with #173/#172); exam-writer running.
+- factory **#173 PR #302**: round 3 fix b40897d + D101 a1 -> **Review round 4: CHANGES at 8c4d728** (private repository items could reach the public factory repo; midnight base) -> fix f154ced + **D101 amendment 2** b995460 -> **Review round 5: APPROVE at b995460**; gate MERGE ("D101 decides round 3, 4, 5"); **merged as b324fd6**. Round 5 non-blocking 1-6 in factory#304 (now p2). Pending: factory main CI on b324fd6, then evidence close.
+- factory **#172** -> **PR #306** (`f/172-error-triage-2`, `C:\projects\factory-172-2`; #303 closed): exam d74311c + 0b71b71, code 37e28c9 + e606e43 + a2ec913 (round 1 blocking 1-4 fixed; unit 815, exam 62), **D102** 115c134. Follow-up **factory#305** (p3). Review round 2 (the last) running.
+- factory **#188** -> **PR #307** (`f/188-part-of-gate-2`, `C:\projects\factory-188`): exam b94af6c + exam fix 84cdbf6 (released claim modelled as the tool leaves it; re-sequenced from `f/188-part-of-gate`, never pushed), code 6bb73fc (exam 24/24). Review round 1 running. (Pick skipped #140, #134 owner; #174-#178, #184 share the retro prose/collect files with #173/#172.)
+- factory **#7** (`needs:laptop`): only measurement left; criterion 2 waits on LF #740 part B (a factory tag holding fdcc9d6 (#190) and a pin move; v0.4.0 does not hold it).
 
 **Pass lf-m4q7 (laptop, 02:57-~04:25 UTC 2026-12-03) stopped at the wait budget with 1 merge; one factory pending close, two factory issues in flight with claim notes (#173 PR #302 round 3 CHANGES, prose fix next; #172 round 2 exam pushed) (took over #173, #164 from the ended lf-k3v8 with --steal).**
 - LF **#693 closed with evidence** (main CI 47020446205, Deploy 47024506795 green, healthz ok; `/api/labs` needs a student session), `status:done`, worktrees pruned.
