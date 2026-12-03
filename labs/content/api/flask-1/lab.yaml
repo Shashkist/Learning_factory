@@ -1,0 +1,91 @@
+id: flask-1
+title:
+  en: 'Flask 1: routes and a small JSON API'
+  he: 'Flask 1: נתיבים ו-API קטן עם JSON'
+description:
+  en: Build a small web API in Flask. Add a health route, list items, create an item with a POST, read one item by its id and refuse a bad request with the right status code. Then run the app on port 5000. A missing item that answers 200 looks fine and is still wrong.
+  he: בונים API קטן ב-Flask. מוסיפים נתיב בריאות, רשימת פריטים, יצירת פריט עם POST, קריאה של פריט אחד לפי ה-id שלו, ודוחים בקשה פגומה עם קוד הסטטוס הנכון. בסוף מריצים את האפליקציה בפורט 5000. פריט חסר שעונה 200 נראה תקין ובכל זאת הוא שגוי.
+image: term
+time_limit_min: 45
+internet: false
+allow_domains: []
+sudo: false
+status: published
+module: 3
+lesson: 30
+tasks:
+- id: 01-health
+  kind: hands-on
+  checklist:
+  - en: The app starts with python3 ~/app/app.py and answers on port 5000
+    he: האפליקציה עולה עם ‎python3 ~/app/app.py‎ ועונה בפורט ‎5000‎
+  - en: GET /health answers with the status 200
+    he: ‎GET /health‎ עונה עם הסטטוס ‎200‎
+  - en: 'The body of /health is exactly {"status": "ok"} and is marked as JSON'
+    he: 'הגוף של ‎/health‎ הוא בדיוק ‎{"status": "ok"}‎ ומסומן כ-JSON'
+- id: 02-list-items
+  kind: hands-on
+  checklist:
+  - en: The app starts and answers on port 5000
+    he: האפליקציה עולה ועונה בפורט ‎5000‎
+  - en: GET /items answers 200 and is marked as JSON
+    he: ‎GET /items‎ עונה ‎200‎ ומסומן כ-JSON
+  - en: The body is a JSON list of objects that have an id and a name
+    he: הגוף הוא רשימת JSON של אובייקטים שיש להם ‎id‎ ו-‎name‎
+  - en: The list starts with the items 1 (pen) and 2 (notebook)
+    he: הרשימה מתחילה בפריטים ‎1 (pen)‎ ו-‎2 (notebook)‎
+- id: 03-post-item
+  kind: hands-on
+  checklist:
+  - en: The app starts and answers on port 5000
+    he: האפליקציה עולה ועונה בפורט ‎5000‎
+  - en: POST /items with a name answers 201
+    he: ‎POST /items‎ עם שם עונה ‎201‎
+  - en: The reply is the new item, with the name that was sent and its own whole-number id
+    he: התשובה היא הפריט החדש, עם השם שנשלח ו-‎id‎ משלו שהוא מספר שלם
+  - en: Both new items show in GET /items
+    he: שני הפריטים החדשים מופיעים ב-‎GET /items‎
+- id: 04-quiz-404
+  kind: quiz
+  question:
+    en: A client asks the API for an item that does not exist, because no item has that id. Which status should a well-behaved API answer?
+    he: לקוח מבקש מה-API פריט שלא קיים, כי לאף פריט אין את ה-id הזה. איזה סטטוס צריך לענות API שמתנהג כמו שצריך?
+  options:
+  - en: 200 OK, and the body says that there is no such item
+    he: ‎200 OK‎, והגוף אומר שאין פריט כזה
+  - en: 400 Bad Request, because the client sent a broken request
+    he: ‎400 Bad Request‎, כי הלקוח שלח בקשה פגומה
+  - en: 404 Not Found, because no item has that id
+    he: ‎404 Not Found‎, כי לאף פריט אין את ה-id הזה
+  - en: 500 Internal Server Error, because the server failed
+    he: ‎500 Internal Server Error‎, כי השרת נכשל
+  correct: 2
+- id: 05-item-by-id
+  kind: hands-on
+  checklist:
+  - en: The app starts and answers on port 5000
+    he: האפליקציה עולה ועונה בפורט ‎5000‎
+  - en: GET /items/<id> answers 200 with the item, for an item the check just created and for item 1
+    he: ‎GET /items/<id>‎ עונה ‎200‎ עם הפריט, לפריט שהבדיקה יצרה הרגע ולפריט ‎1‎
+  - en: An id that no item has answers 404, also when it is not a number
+    he: ‎id‎ שאין לאף פריט עונה ‎404‎, גם כשהוא לא מספר
+  - en: The reply for a missing item is JSON with an "error" key
+    he: התשובה על פריט חסר היא JSON עם המפתח ‎"error"‎
+- id: 06-bad-post
+  kind: hands-on
+  checklist:
+  - en: The app starts and answers on port 5000
+    he: האפליקציה עולה ועונה בפורט ‎5000‎
+  - en: A JSON body without a usable name answers exactly 400 with an "error" body
+    he: גוף JSON בלי ‎name‎ שמיש עונה בדיוק ‎400‎ עם גוף ‎"error"‎
+  - en: A body that is not JSON answers 400, 415 or 422
+    he: גוף שהוא לא JSON עונה ‎400‎, ‎415‎ או ‎422‎
+  - en: The refused requests stored nothing, and a good POST still answers 201
+    he: הבקשות שנדחו לא שמרו כלום, ו-POST תקין עדיין עונה ‎201‎
+- id: 07-port-5000
+  kind: hands-on
+  checklist:
+  - en: The app started with python3 ~/app/app.py listens on 127.0.0.1 port 5000
+    he: האפליקציה שהופעלה עם ‎python3 ~/app/app.py‎ מאזינה לכתובת ‎127.0.0.1‎ בפורט ‎5000‎
+  - en: On that port /health, /items, POST, one item and a missing id all behave as before
+    he: בפורט הזה ‎/health‎, ‎/items‎, ‎POST‎, פריט אחד ו-‎id‎ חסר מתנהגים כמו קודם

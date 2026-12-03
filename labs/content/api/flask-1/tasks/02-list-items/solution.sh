@@ -1,0 +1,24 @@
+#!/bin/sh
+# Exam only: the commands that solve the task, run as student. Edits ~/app/app.py, starts no server.
+cat > ~/app/app.py <<'LAB_APP'
+from flask import Flask, jsonify, request
+
+app = Flask(__name__)
+
+# The data lives in this list, in memory. Every item has an id and a name.
+ITEMS = [{"id": 1, "name": "pen"}, {"id": 2, "name": "notebook"}]
+
+
+@app.route("/health")
+def health():
+    return jsonify({"status": "ok"})
+
+
+@app.route("/items")
+def list_items():
+    return jsonify(ITEMS)
+
+
+if __name__ == "__main__":
+    app.run(host="127.0.0.1", port=5000)
+LAB_APP
