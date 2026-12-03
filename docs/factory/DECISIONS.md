@@ -2401,3 +2401,12 @@ in force · factory · 2026-12-02 · revertible
 **Revert.** Pass `--headroom-percent 0` in the `docker` gate step (the gate's defaults keep the check on), or revert the gate change.
 
 **Amendment 1 (review round 1 of #818, CHANGES at d31a87f).** The gate job also runs on pushes to main, and Deploy follows only a green main CI, so one noisy shard over 75 % would turn main red and hold Deploy with every test passing. The headroom now holds pull requests only: the step passes `--headroom-percent "$HEADROOM"`, which is 25 on `pull_request` and 0 otherwise, so on main only the 2400 s budget itself fails. The `--budget-seconds 2400` literal the exam pins is unchanged. The revert line above is corrected (it used to say to drop the budget argument, which reverts nothing).
+
+## D236 · #822 (#693): the last-round task 03 finding fixed by the manager
+in force · 2026-12-03 · revertible
+Decides: #822 round 3
+
+**Context.** Review round 2 (the last; round 1 was #786) of PR #822 returned CHANGES at 247be21 with one blocking finding: task 03 item 3 compared the two new ids only with each other, so a POST that reuses an existing id (`len(ITEMS)`, the classic off-by-one: the first new item gets id 2, like `notebook`) passed every item, although the checklist, the task text and the exam header promise an id that no other item has. Task 05's setup rewrites app.py from the reference, so the student would never learn of the mistake.
+**Decision.** The manager fixes it in one code commit: the check reads `GET /items` before judging item 3 and fails item 3, with a hint, when a new id occurs more than once in the list. Every task 03 alternative in the exam keeps unique ids, so the exam is unchanged. A fresh reviewer verifies the fix (with the round 2 repro) as round 3.
+**Alternatives.** Compare only with the seed ids 1 and 2 (misses a clash when the student changed or extended the starting ITEMS); open a third PR (no new information).
+**Revert.** Revert the fix commit on the branch, or the merged PR.
