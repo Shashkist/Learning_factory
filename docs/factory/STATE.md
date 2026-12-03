@@ -5,6 +5,8 @@
 ## Now
 **Owner directive (D225, 2026-11-30): finish in-flight PRs, then take NEW claims only from `factory-tools pick`. The factory p1 list is closed (#161, LF #796 closed) except factory#140, which waits only on the owner trials. Lab work may resume in pick order.**
 
+**Pass lf-r8c2 (laptop, from 05:56 UTC 2026-12-03) in progress; claims (stolen from the ended lf-x7r3): factory #172 (PR #306 rebased onto b324fd6 as f8fbdbf, round 3 verifier running), #188 (new branch `f/188-part-of-gate-3`, `C:\projects\factory-188-3`, exam round for round 1 findings), #194 (`f/194-opencode-denies`, `C:\projects\factory-194`, exam). Pick skipped #174-#178, #184 (retro_collect/retro_report in flight in #172) and #191 (merge_gate.py in flight in #188).**
+
 **Pass lf-x7r3 (laptop, 04:26-05:42 UTC 2026-12-03) stopped at the wait budget with 1 merge; two factory issues in flight with claim notes (#172 PR #306 round 3 verify, #188 PR #307 round 1 CHANGES) (took over #172, #173 from the ended lf-m4q7 with --steal).**
 - factory **#164 closed with evidence** (factory main CI 47032958164 on 4394a05 green), `status:done`.
 - factory **#173 closed with evidence**: PR #302 round 3 fix b40897d + D101 a1 -> Review round 4 CHANGES at 8c4d728 (private repository items could reach the public factory repo; midnight base) -> fix f154ced + **D101 amendment 2** -> **Review round 5: APPROVE at b995460**; gate MERGE ("D101 decides round 3, 4, 5"); merged as **b324fd6**; main CI 47041281607 green; `status:done`, worktrees pruned. Round 5 non-blocking 1-6 in **factory#304** (now p2; item 1 is a skill/agent disagreement on private-repository methodology causes, fix first).
