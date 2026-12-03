@@ -257,3 +257,60 @@ def test_the_budget_of_this_exam_is_the_one_in_ci_yml():
     assert _shard_timeout_seconds() == BUDGET, \
         "the shard timeout changed: update BUDGET and LIMIT of this exam with it"
     assert LIMIT == BUDGET * 3 // 4
+
+
+# ---------------------------------------------------------------------------- per-event headroom
+# D235 amendment 1: 25 % on pull_request, 0 on every other event, so a noisy shard on main
+# never holds Deploy. The flag value may be a literal, or `$NAME` / `${NAME}` read from the env
+# of the step, the job or the workflow; an env value may be a `${{ ... }}` expression of
+# `github.event_name` with ==, !=, &&, || and quoted strings. Any layout of that passes.
+
+EVENTS = ("pull_request", "push", "workflow_dispatch", "schedule", "merge_group")
+
+
+def _eval_expr(value, event: str) -> str:
+    text = str(value).strip()
+    m = re.fullmatch(r"\$\{\{(.*)\}\}", text, re.S)
+    if not m:
+        return text
+    expr = m.group(1).strip()
+    assert re.fullmatch(r"[\w\s.'=!&|()\-]*", expr), f"unsupported expression: {expr}"
+    py = expr.replace("&&", " and ").replace("||", " or ")
+    py = re.sub(r"!(?!=)", " not ", py).replace("github.event_name", "EVENT")
+    out = eval(py, {"__builtins__": {}}, {"EVENT": event})  # noqa: S307 (checked charset)
+    return str(out).strip()
+
+
+def _headroom_for(event: str) -> str:
+    cfg = yaml.safe_load(CI.read_text(encoding="utf-8"))
+    job = cfg["jobs"]["docker-gate"]
+    step = next(s for s in job["steps"] if "docker_shards_gate.py" in (s.get("run") or ""))
+    run = step["run"].replace("\\n", " ")
+    m = re.search(r"docker_shards_gate\.py[^\n|;&]*?--headroom-percent[ =]\"?'?([^\s\"']+)", run)
+    assert m, f"the gate step must pass --headroom-percent:\n{run}"
+    raw = m.group(1)
+    v = re.fullmatch(r"\$\{?(\w+)\}?", raw)
+    if not v:
+        return raw
+    name = v.group(1)
+    for env in (step.get("env"), job.get("env"), cfg.get("env")):
+        if env and name in env:
+            return _eval_expr(env[name], event)
+    raise AssertionError(f"--headroom-percent reads ${name}, which no env defines")
+
+
+def test_the_gate_step_passes_a_headroom_percent_to_the_gate_script():
+    assert _headroom_for("pull_request") != ""
+
+
+def test_a_pull_request_gets_a_headroom_of_25_percent():
+    assert _headroom_for("pull_request") == "25"
+
+
+def test_a_push_to_main_gets_no_headroom():
+    assert _headroom_for("push") == "0"
+
+
+@pytest.mark.parametrize("event", [e for e in EVENTS if e != "pull_request"])
+def test_every_event_but_pull_request_gets_no_headroom(event):
+    assert _headroom_for(event) == "0"
