@@ -5,7 +5,18 @@
 ## Now
 **Owner directive (D225, 2026-11-30): finish in-flight PRs, then take NEW claims only from `factory-tools pick`. The factory p1 list is closed (#161, LF #796 closed) except factory#140, which waits only on the owner trials. Lab work may resume in pick order.**
 
-**Pass lf-q2n6 (laptop, started 23:56 UTC 2026-12-03) in progress.** Took over #191 and #178 from the ended lf-t4k8 (--steal). #204 **closed with evidence** (main CI 47226689198 on f5bcbd9 green: unit 954, acceptance 5206; `status:done`, released, `factory-204` pruned). PR #333 rebased onto f5bcbd9 as **68ca0e4** (D111 then D109; unit 976), PR #336 rebased as **12293bd** (D111 then D110; unit 964); both in CI with round 1 reviewers running. **#218** claimed (`f/218-retro-due-followups`, `C:\projects\factory-218`), exam in progress. Retros not due (factory 14/15 issues, LF 6). Pick: #140/#134 owner trials, #176 overlaps #191 (pick.py), #177 needs #328.
+**Pass lf-q2n6 (laptop, 23:56-~01:20 UTC 2026-12-04) stopped at the wait budget with 0 merges: three PRs, all claimed by lf-q2n6 with notes (take over with --steal).** #204 closed with evidence (main CI 47226689198 on f5bcbd9 green). GitHub Actions was **degraded** from about 00:40: pushes at 00:57, 01:03 and later started **no CI run** (0 check runs on the heads). First check the head runs; if none exist, re-trigger by closing and reopening the PR or by an empty-safe re-push. Retros not due (factory 14 of 15 issues, LF 6). Pick skipped #140 and #134 (owner trials), #176 (overlaps #191 in pick.py) and #177 (needs #328). New follow-ups: **#338** (p3, #178 notes: Retro link, promote causes, obfuscation, short names) and **#339** (p2, #218 notes: **a local path in the reason that the skill now sends to the live page**, empty or nested gh replies).
+
+Resume, in-flight first, then `factory-tools pick`:
+1. **PR #337 (#218)**, `C:\projects\factory-218`, head **1db0ea7**. **Review round 2: APPROVE at 1db0ea7** is posted. CI round 1 was green on 86b0454, but **no CI has run on 1db0ea7** (Actions degraded). Re-trigger CI, wait for green, then `factory-tools merge-gate 337 --repo Shashkist/factory --session <you>`, merge, main CI, and close #218 with evidence (exam 97688a7 + 1d5967d, D112 + a1).
+2. **PR #336 (#178)**, `C:\projects\factory-178-2`, head **096886e**. The rounds so far:
+   - Round 1 CHANGES (`verify_by` leak, NFKC): exam 7414ea1 moved before the code, fix fa8b692, D110 a3.
+   - Round 2 (the last) CHANGES (NFKC deleted accented letters): manager fix 7a6d3e0, D110 a4 `Decides: #336 round 3`.
+   - Round 3 CHANGES (Latin letters without a decomposition such as ø, ß, æ and ł; deferrals not in #338; no CI): manager fix with 7 unit tests that fail on 0c64097, and **D110 a5 `Decides: #336 round 4`** at 096886e. #338 updated.
+   
+   Next: CI on 096886e (re-trigger if missing), then a fresh `factory:reviewer` for **Review round 4** that re-runs every earlier input (L9, the list is in the round 3 comment). Run the gate from factory main with the PR worktree's decisions (L11; past limit). Then merge, main CI, and close #178.
+3. **PR #333 (#191)**, `C:\projects\factory-191`. **Review round 1: CHANGES at 68ca0e4** (gh's null time `0001-01-01` fails open, matrix legs collapse on real timestamps, SKIPPED hides an older FAILURE, unpark names a superseded branch, docs). The round 1 exam **0403bdd** (33 cases, 28 failing on 68ca0e4) was moved before the code locally. The implementer's fix is described below. Next: D109 amendment 2, push (force-with-lease), CI, then **Review round 2 (the last)**.
+4. Then `factory-tools pick` (#176 after #191; #328 before #177; #339, #218's privacy follow-up, is p2).
 
 **Pass lf-t4k8 (laptop, 21:56-23:27 UTC 2026-12-03) stopped at the wait budget with 2 merges (factory #332, #335); #175 closed with evidence; #204 a pending close; PRs #333 (#191) and #336 (#178) in CI, claimed by lf-t4k8 (take over with --steal).** Took over #175 and #191 from the ended lf-r9w2.
 
