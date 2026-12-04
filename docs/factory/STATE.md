@@ -5,6 +5,8 @@
 ## Now
 **Owner directive (D225, 2026-11-30): finish in-flight PRs, then take NEW claims only from `factory-tools pick`. The factory p1 list is closed (#161, LF #796 closed) except factory#140, which waits only on the owner trials. Lab work may resume in pick order.**
 
+**Pass lf-m4q9 (laptop, from 18:26 UTC 2026-12-04) in progress.** Took over #253 (PR #367), #231 (PR #368) and the #226 pending close from lf-k7d4 (claims stolen with a reason). #368 rebased onto 7af5369 (DECISIONS.md: kept D122 and D83 a1), head 62bf99d not yet pushed; implementer fixing round 1 findings. Claimed **#233** (`C:\projectsactory-233`, exam being written). Factory retro due (27 issues), no retro skill in v0.4.0: claimed as usual; LF retro not due. factory#7 (needs:laptop) is measurement only.
+
 **Pass lf-k7d4 (laptop, 16:56-~18:20 UTC 2026-12-04) stopped at the time limit with 2 merges (factory #364 -> #223, #363 -> #226); #248 and #223 closed with evidence. Two PRs in flight plus one pending close, all claimed by lf-k7d4 with notes (take over with --steal).** Took over #223 and #226 from lf-h5n2. #223: main CI 47385022305 on 4bacd48 green (5709 acceptance), closed, `factory-223`/`-2` pruned. Pick skipped #140/#134 (owner trials), #177 (needs #328), #233 (retro collect, after #226), #245 (merge gate, after #231). Factory retro due (25 issues), no retro skill in v0.4.0: claimed as usual; LF retro not due. **Lesson: every PR appends to DECISIONS.md, so each merge made the next PR CONFLICTING (no CI starts): #367 was rebased twice by the manager. Rebase right after each merge, before the next review.** On this laptop `uv run pytest` / `uv run mypy` fail with "Access is denied": tell agents to use `uv run python -m pytest` / `-m mypy`.
 
 Pending closes:
