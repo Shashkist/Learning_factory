@@ -5,6 +5,8 @@
 ## Now
 **Owner directive (D225, 2026-11-30): finish in-flight PRs, then take NEW claims only from `factory-tools pick`. The factory p1 list is closed (#161, LF #796 closed) except factory#140, which waits only on the owner trials. Lab work may resume in pick order.**
 
+**Pass lf-k7r2 (laptop, started 05:26 UTC 2026-12-04) in progress.** Took over #225 (PR #345) and #222 (PR #346) from the ended lf-w7k3 (`--steal`); claimed factory **#235** (runner follow-ups 2, `C:\projects\factory-235`, `f/235-runner-followups-2`, exam being written). Factory retro due (18 issues, limit 15), no retro skill in v0.4.0: claimed as usual. LF retro not due. factory#7 (needs:laptop) is the switch measurement, nothing to build.
+
 **Pass lf-w7k3 (laptop, 03:26-~04:55 UTC 2026-12-04) stopped at the time limit with 2 merges (factory #341, #333); #220 and #191 closed with evidence; main CI 47263685098 on b27e981 green. Two issues in flight, both claimed by lf-w7k3 with notes (take over with --steal).** Factory retro is due (33 issues closed, 2 days) but the pinned v0.4.0 plugin has no retro skill: claimed as usual (LF retro not due).
 - **#220 closed**: PR #341 round 1 APPROVE at 96f1e6e, gate MERGE, merged as e2c6dca; main CI 47260409808 green. Notes -> **#344** (p3).
 - **#191 closed**: PR #333 rebased onto 2cb637b as 3313710 (range-diff `=`), D109 a4, Review round 4 APPROVE (rebase of aad8c78), main's gate MERGE ("D109 decides round 3, round 4"), merged as **b27e981**; main CI 47263685098 green.
