@@ -5,9 +5,11 @@
 ## Now
 **Owner directive (D225, 2026-11-30): finish in-flight PRs, then take NEW claims only from `factory-tools pick`. The factory p1 list is closed (#161, LF #796 closed) except factory#140, which waits only on the owner trials. Lab work may resume in pick order.**
 
+**Pass lf-q7v2 (laptop, started 10:56 UTC 2026-12-04), in progress.** factory#222 closed with evidence (main CI 47315838145 on cf93f19 green, 5524 acceptance passed), released, `factory-222` pruned. Took over #236 and #176 (claims stolen from the ended lf-p8x3): both PRs were CONFLICTING (DECISIONS.md append); rebased onto cf93f19, kept both entries: **#355 head 8526612**, **#356 head 76462ea**; CI running, Review round 1 running for both. Claimed **#223** (`C:\projects\factory-223`, exam-writer running). Pick skipped #140/#134 (owner trials) and #177 (its data is the committed retro facts file that #328 adds). Factory retro due (22 issues), no retro skill in v0.4.0: claimed as usual; LF retro not due.
+
 **Pass lf-p8x3 (laptop, 08:56-~10:30 UTC 2026-12-04) stopped at the wait budget with 1 merge (factory #346); factory#235 closed with evidence. Two PRs in flight plus one pending close, all claimed by lf-p8x3 with notes (take over with --steal).** #235: main CI 47299151274 on e90bc9e green (5510 acceptance cases), released, `factory-235` pruned. Factory retro due (21 issues) but v0.4.0 has no retro skill: claimed as usual; LF retro not due. Pick skipped #140 and #134 (owner trials).
 
-Pending closes:
+Pending closes (done by lf-q7v2):
 - factory **#222**: merged in #346 as **cf93f19bbda8fed6a3f53231076a18b7ffbee58e** (closed by the merge, still `status:in-review`, claim held by lf-p8x3). `factory-tools deploy-status cf93f19bbda8fed6a3f53231076a18b7ffbee58e --repo Shashkist/factory --profile C:/projects/factory/.factory/factory.yaml`; green -> evidence comment (PR #346: exam 1222dbf, D116 + a1; rounds: 1 CHANGES at fd289f5, 2 APPROVE at b45a848, 3 APPROVE at 198902c (rebase of b45a848); main's gate MERGE "D116 decides round 3"; PR CI 47299593209 green; smoke: the #222 exam's 14 cases in main's acceptance junit) + `status:done` + release + prune `factory-222`. Round 3 note (no `files` key reads as no files) is already #354.
 
 Resume, in-flight first, then `factory-tools pick`:
