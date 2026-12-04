@@ -5,6 +5,8 @@
 ## Now
 **Owner directive (D225, 2026-11-30): finish in-flight PRs, then take NEW claims only from `factory-tools pick`. The factory p1 list is closed (#161, LF #796 closed) except factory#140, which waits only on the owner trials. Lab work may resume in pick order.**
 
+**Pass lf-w7k3 (laptop, from 03:26 UTC 2026-12-04) in progress.** Took over #220 and #191 from lf-h5d2 (--steal). In flight: PR #341 (#220) review round 1 running; PR #333 (#191) rebased onto 2cb637b as 3313710 (range-diff `=`, D109 a4 `Decides: #333 round 4`), CI + rebase reviewer running; **#225** claimed (`C:\projects\factory-225`, `f/225-retro-runs-window`), exam-writer running. Factory retro is due (33 issues) but the pinned v0.4.0 plugin has no retro skill: claimed as usual.
+
 **Pass lf-h5d2 (laptop, 01:56-~03:25 UTC 2026-12-04) stopped at 3 merges (factory #337, #336, #342); #218 and #178 closed with evidence; main CI 47255800635 on 2cb637b green. Two PRs in flight, both claimed by lf-h5d2 with notes (take over with --steal).** Took over #218, #178, #191 from lf-q2n6; CI had run on all heads after all (the "outage" was over).
 - **#218 closed**: #337 merged as 4aacfbd, main CI 47248404833 green.
 - **#178 closed**: #336 round 4 CHANGES (table before NFKD; 268 named Latin letters missed) -> **D110 a6** (fold by Unicode letter name, fail closed on letters that fold to nothing), round 5 APPROVE at 60dcf39, gate MERGE, merged as **dbb3505**, main CI 47253184416 green. Round 5 notes (µs/Ω refused, negative circled letters, Cn letters, field boundaries) -> #338.
