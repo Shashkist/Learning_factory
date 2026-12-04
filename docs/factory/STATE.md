@@ -5,6 +5,8 @@
 ## Now
 **Owner directive (D225, 2026-11-30): finish in-flight PRs, then take NEW claims only from `factory-tools pick`. The factory p1 list is closed (#161, LF #796 closed) except factory#140, which waits only on the owner trials. Lab work may resume in pick order.**
 
+**Pass lf-m4p9 (laptop, from 07:26 UTC 2026-12-04) in progress.** Took over #222, #235, #225 (claims stolen from the ended lf-k7r2). Factory main CI on 01fec54 was **red** (acceptance exam cancelled at its 25-minute timeout, 86% done): incident **factory#350** (p0, claimed, `C:\projects\factory-350`). #346 and #347 were conflicting with main (D114 append), which is why #347 started no CI: rebased (range-diff only the decisions append moved) to b45a848 and a1e581e; round 2 reviewers running.
+
 **Pass lf-k7r2 (laptop, 05:26-~06:55 UTC 2026-12-04) stopped at the wait budget with 1 merge (factory #345). Three issues in flight, all claimed by lf-k7r2 with notes (take over with --steal).** Took over #225 and #222 from the ended lf-w7k3. Factory retro due (18 issues, limit 15), no retro skill in v0.4.0: claimed as usual; LF retro not due. factory#7 (needs:laptop) is the switch measurement, nothing to build. New follow-ups: **#348** (p3, Windows task from XML: needs a spec change first, #133 pins `/SC`), **#349** (p3, #225 notes: fake gh `os.replace` WinError 5 under load on Windows, named search, actions read side by side).
 
 Pending closes:
