@@ -5,7 +5,11 @@
 ## Now
 **Owner directive (D225, 2026-11-30): finish in-flight PRs, then take NEW claims only from `factory-tools pick`. The factory p1 list is closed (#161, LF #796 closed) except factory#140, which waits only on the owner trials. Lab work may resume in pick order.**
 
-**Pass lf-w7k3 (laptop, from 03:26 UTC 2026-12-04) in progress.** Took over #220 and #191 from lf-h5d2 (--steal). In flight: PR #341 (#220) review round 1 running; PR #333 (#191) rebased onto 2cb637b as 3313710 (range-diff `=`, D109 a4 `Decides: #333 round 4`), CI + rebase reviewer running; **#225** claimed (`C:\projects\factory-225`, `f/225-retro-runs-window`), exam-writer running. Factory retro is due (33 issues) but the pinned v0.4.0 plugin has no retro skill: claimed as usual.
+**Pass lf-w7k3 (laptop, from 03:26 UTC 2026-12-04) in progress.** Took over #220 and #191 from lf-h5d2 (--steal). Factory retro is due (33 issues) but the pinned v0.4.0 plugin has no retro skill: claimed as usual.
+- **#220 closed with evidence**: PR #341 round 1 APPROVE at 96f1e6e, gate MERGE, merged as e2c6dca; main CI 47260409808 green. Notes -> **#344** (p3).
+- **#191**: PR #333 rebased onto 2cb637b as 3313710 (range-diff `=`), D109 a4, **Review round 4: APPROVE at 3313710 (rebase of aad8c78)**, main's gate MERGE, merged as **b27e981**; main CI 47263685098 running -> close #191 with evidence when green.
+- **#225**: exam 72e74dc (17 cases, 13 red on main), code 18dd65f + docs e859a7a, **D114** 9941811; **PR #345** open, CI running; next: reviewer round 1.
+- **#222** claimed (`C:\projects\factory-222`, `f/222-gate-every-commit`): exam-writer running; main may already satisfy criteria 1-2 (D109 count hold, `--paginate` file reads), then it ships as an exam-only PR.
 
 **Pass lf-h5d2 (laptop, 01:56-~03:25 UTC 2026-12-04) stopped at 3 merges (factory #337, #336, #342); #218 and #178 closed with evidence; main CI 47255800635 on 2cb637b green. Two PRs in flight, both claimed by lf-h5d2 with notes (take over with --steal).** Took over #218, #178, #191 from lf-q2n6; CI had run on all heads after all (the "outage" was over).
 - **#218 closed**: #337 merged as 4aacfbd, main CI 47248404833 green.
