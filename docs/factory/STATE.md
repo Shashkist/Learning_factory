@@ -5,6 +5,11 @@
 ## Now
 **Owner directive (D225, 2026-11-30): finish in-flight PRs, then take NEW claims only from `factory-tools pick`. The factory p1 list is closed (#161, LF #796 closed) except factory#140, which waits only on the owner trials. Lab work may resume in pick order.**
 
+**Pass lf-p8x3 (laptop, from 08:56 UTC 2026-12-04) in progress.** factory#235 closed with evidence (main CI 47299151274 on e90bc9e green, 5510 acceptance cases), released, `factory-235` pruned. Claims stolen from the ended lf-m4p9: #222. Factory retro due (21 issues) but v0.4.0 has no retro skill: claimed as usual; LF retro not due. In flight (all claimed by lf-p8x3):
+- **PR #346 (#222)**: CI on 198902c green (run 47299593209); round 3 rebase reviewer running.
+- **#176** (`C:\projects\factory-176`, `f/176-debt-budget`): exam-writer running; decision **D118** (debt = `type:debt` label or `(review of #n)` / `(from #n)` title; profile `debt: {every_nth_claim, max_age_days}`, off when absent; K counted from completed closes since the last debt close plus live claims; never ahead of p0; retro facts key `debt`).
+- **#236** (`C:\projects\factory-236`, `f/236-connect-followups`): exam-writer running; decision **D119** (check-ref-format refusal, members only a list, runner wakes on the title prefix, item 10 refusals).
+
 **Pass lf-m4p9 (laptop, 07:26-~08:45 UTC 2026-12-04) stopped at the wait budget with 2 merges (factory #351, #347); #225 and incident #350 closed with evidence. Two issues in flight, both claimed by lf-m4p9 with notes (take over with --steal).**
 
 Pending closes:
