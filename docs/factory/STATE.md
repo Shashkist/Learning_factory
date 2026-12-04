@@ -5,6 +5,8 @@
 ## Now
 **Owner directive (D225, 2026-11-30): finish in-flight PRs, then take NEW claims only from `factory-tools pick`. The factory p1 list is closed (#161, LF #796 closed) except factory#140, which waits only on the owner trials. Lab work may resume in pick order.**
 
+**Pass lf-k7d4 (laptop, from 16:56 UTC 2026-12-04) in progress.** **#248 closed with evidence** (main CI 47375459343 on 1da2c48 green, 5662 acceptance passed; released, `factory-248` pruned). Took over #223 and #226 from lf-h5n2 (--steal). In flight: PR #364 (#223) Review round 3 (rebase re-approval) running on 73a0a03; PR #363 (#226) manager-decided round 3: implementer rebasing + applying the three round 2 fixes + D122 a2; **#253** claimed (`C:\projects\factory-253`, `f/253-deploy-status-titled`), exam-writer running. Pick skipped #140/#134 (owner trials), #177 (needs #328, retro, overlaps #226), #231/#245 (merge gate, overlap #364), #233 (retro collect, overlaps #226). Factory retro due (25 issues), no retro skill in v0.4.0: claimed as usual; LF retro not due.
+
 **Pass lf-h5n2 (laptop, 14:56-~16:30 UTC 2026-12-04) stopped at the time limit with 1 merge (factory #362, #248). Two PRs in flight plus one pending close, all claimed by lf-h5n2 with notes (take over with --steal).** Took over #223 and #248 from lf-r3t8, claimed #226. #248 and #223's -2 branch were based on 42a77ca and conflicted with cd40db0 on the DECISIONS.md append: rebased (keep both entries). Factory retro due (24 issues), no retro skill in v0.4.0: claimed as usual; LF retro not due. **Lesson: this pass started round 1 reviewers while CI was still running; #363's round 1 missed a red `acceptance / gate` and the last round was spent on it. Review only after CI is green.**
 
 Pending closes:
