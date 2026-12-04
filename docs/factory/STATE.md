@@ -5,6 +5,8 @@
 ## Now
 **Owner directive (D225, 2026-11-30): finish in-flight PRs, then take NEW claims only from `factory-tools pick`. The factory p1 list is closed (#161, LF #796 closed) except factory#140, which waits only on the owner trials. Lab work may resume in pick order.**
 
+**Pass lf-q2n6 (laptop, started 23:56 UTC 2026-12-03) in progress.** Took over #191 and #178 from the ended lf-t4k8 (--steal). #204 **closed with evidence** (main CI 47226689198 on f5bcbd9 green: unit 954, acceptance 5206; `status:done`, released, `factory-204` pruned). PR #333 rebased onto f5bcbd9 as **68ca0e4** (D111 then D109; unit 976), PR #336 rebased as **12293bd** (D111 then D110; unit 964); both in CI with round 1 reviewers running. **#218** claimed (`f/218-retro-due-followups`, `C:\projects\factory-218`), exam in progress. Retros not due (factory 14/15 issues, LF 6). Pick: #140/#134 owner trials, #176 overlaps #191 (pick.py), #177 needs #328.
+
 **Pass lf-t4k8 (laptop, 21:56-23:27 UTC 2026-12-03) stopped at the wait budget with 2 merges (factory #332, #335); #175 closed with evidence; #204 a pending close; PRs #333 (#191) and #336 (#178) in CI, claimed by lf-t4k8 (take over with --steal).** Took over #175 and #191 from the ended lf-r9w2.
 
 Pending closes:
