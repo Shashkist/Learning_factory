@@ -5,6 +5,8 @@
 ## Now
 **Owner directive (D225, 2026-11-30): finish in-flight PRs, then take NEW claims only from `factory-tools pick`. The factory p1 list is closed (#161, LF #796 closed) except factory#140, which waits only on the owner trials. Lab work may resume in pick order.**
 
+**Pass lf-r3t8 (laptop, from 12:56 UTC 2026-12-04) in progress: took over #176, #236, #223 from lf-q7v2.** #356 CI was red on b78987f (and 6862418): the committed OpenCode copy of `plugin/agents/retro.md` was stale (`export --check`); regenerated in bc4516d, CI re-running. #355: Review round 2 running. #223: PR **#357** opened (head 6659a26, exam 44 passed locally), CI running.
+
 **Pass lf-q7v2 (laptop, 10:56-~12:15 UTC 2026-12-04) stopped at the wait budget with no merges; factory#222 closed with evidence. Three issues in flight, all claimed by lf-q7v2 with notes (take over with --steal).** #222: main CI 47315838145 on cf93f19 green (5524 acceptance passed), released, `factory-222` pruned. #355/#356 were CONFLICTING (DECISIONS.md append): rebased onto cf93f19 keeping both entries; CI green on the rebased heads 8526612 / 76462ea. Pick skipped #140/#134 (owner trials) and #177 (its data is the committed retro facts file that #328 adds: do #328 first). Factory retro due (22 issues), no retro skill in v0.4.0: claimed as usual; LF retro not due.
 
 Resume, in-flight first, then `factory-tools pick`:
