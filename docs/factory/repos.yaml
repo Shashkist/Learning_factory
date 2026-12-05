@@ -12,8 +12,3 @@
   clone: C:\projects\factory
   ship: main-ci
   docker_check: false
-- repo: Shashkist/oc-trial-b
-  clone: C:\projects\oc-trial\oc-trial-b
-  ship: main-ci
-  default: false
-  visibility: public
