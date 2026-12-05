@@ -279,6 +279,17 @@ enforced by: prose only (the runner blocks idle sleep and counts awake time only
 status: open
 count: 4
 
+## L26 · Updating a PR branch with a merge commit breaks exam integrity
+date: 2026-12-05
+cause: update-branch-merge-commit
+root cause: Skill step 3 says to rebase the second PR onto the new default branch, but the only rebase the factory may push is a new branch; GitHub's merge-style update looks like a safe substitute and is not. The PR was CLEAN and needed no update at all.
+what happened: Pass lf-v9t4 brought the approved factory PR #413 up to date with main through GitHub's Update branch (merge commit 8f17439) to merge it one at a time after #414. The pinned exam-integrity check refuses merge commits on a PR branch, the head went red, and restoring the approved head needs a history rewrite the factory may not do, so the PR was parked on the owner (O40).
+links: Shashkist/factory#413
+rule: Never update a factory PR branch with a merge. When the second PR shows CLEAN after the first merges, run the gate and merge it as it is; when it conflicts, rebuild it on a -2 branch.
+enforced by: prose only (exam-integrity catches it after the fact)
+status: enforced
+count: 1
+
 ## Summary
 
 Lessons not kept as entries, each seen once or twice, mostly in `docs/factory/STATE.md` and `history.md`. Reviewers that probe hostile values of every new env var found a sandbox escape the exam never tried. A throttled publisher must never drop the last state; coalesce events. A shared worktree shares HEAD: check the branch before any commit another session could push. A red CI run can be an upload reset after the tests passed: read the failed step first. A reviewer who asks which run a dispatch really replaces finds holes a decision wrote in. A stale check run from before a close and reopen reads as current. Journal commits to main while a workflow PR waits make the branch stale: hold them. Never type a SHA into a verdict, paste it from `gh pr view --json headRefOid`. A stacked PR is closed, not retargeted, when its base branch is deleted: retarget first. Dispatch the reviewer while CI runs, and keep every wait busy with the next branch. Approvals for secrets are given once, explicitly, and the script prints only names. The private image registry cannot be pulled from the laptop, so live image evidence comes from CI and the Deploy smoke.
