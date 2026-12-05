@@ -5,6 +5,8 @@
 ## Now
 **Owner directive (D225, 2026-11-30): finish in-flight PRs, then take NEW claims only from `factory-tools pick`. The factory p1 list is closed (#161, LF #796 closed) except factory#140, which waits only on the owner trials. Lab work may resume in pick order.**
 
+**Pass lf-h3x8 (laptop, from 09:56 UTC 2026-12-05) running:** took over #177, #267 and the #268 pending close from lf-k5t9 (claims stolen). Reviewers round 2 (last) on #399 and #402 dispatched alongside CI. Claimed **#256** (pick: #134 owner trial skipped), worktree `C:/projects/factory-256`, exam-writer running. Both retros due (factory 41 issues, LF 3 days); no retro skill in v0.4.0: claimed as usual.
+
 **Pass lf-k5t9 (laptop, 08:26-~09:55 UTC 2026-12-05) stopped at the wait budget with 1 merge (factory #396 -> #268). One pending close, two PRs in flight, claims held by lf-k5t9 with notes (take over with --steal).** Committed lf-r6p2's unsaved end state (1d0cfbd). Closed **#328** with evidence (main CI 47494283084 green). Took over #267 and #268 from lf-r6p2; claimed #177. #396: round 1 CHANGES fixed; round 2 (the last) CHANGES at ebe9b66; the manager fixed both items (4ee1925) with **D127 amendment 2** (`Decides: #268 round 3`); fresh reviewer round 3 APPROVE at 4a0f7b6; gate MERGE (`--decisions` from the PR's DECISIONS.md); merged as **816a265**. New follow-ups: #400 (lessons key in facts), #401 (sensor hook wiring), #403 (sensor round 2 notes), #404 (runs on main). **Lesson: dispatching the reviewer at the same time as CI (with "check CI at the end" in its brief) saves a full CI wait per round; every reviewer this pass finished after CI did.**
 
 Pending closes:
