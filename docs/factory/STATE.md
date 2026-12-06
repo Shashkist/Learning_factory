@@ -5,6 +5,8 @@
 ## Now
 **Owner directive (D225, 2026-11-30): finish in-flight PRs, then take NEW claims only from `factory-tools pick`. The factory p1 list is closed (#161, LF #796 closed) except factory#140, which waits only on the owner trials. Lab work may resume in pick order.**
 
+**Pass lf-c6j2 (laptop, from 14:56 UTC 2026-12-06), in flight:** took over #434 (PR #442) and #289 (PR #443) from lf-t3v9 (--steal). Re-running the named exam modules on main + each PR in temp branches (`tmp/434-check-main` in `factory-434`, `tmp/289-check-main` in `factory-289`; local only, delete after). Claimed factory **#295** (`C:/projects/factory-295`, branch `f/295-same-base-rebase-reapproval`): exam-writer running. LF **#829** (needs:laptop) follows #434.
+
 **Pass lf-t3v9 (laptop, 13:26-~14:45 UTC 2026-12-06) stopped at the wait budget with 1 merge (factory #440 -> #282, closed with evidence). Two approved, green PRs in flight, claims held by lf-t3v9 with notes (take over with --steal).** lf-q5n8 had ended without a final state commit; its three lanes held uncommitted implementer fixes, which this pass verified and committed itself (no implementer re-dispatch). #282: fix 3d0bf24, **Review round 2: APPROVE at 3d0bf24**, gate MERGE, merged **d1d2364**, main CI 47658609188 green: **#282 closed**. New follow-ups (p2, ready): **#444** (#282 notes), **#445** (#434 notes), **#446** (#289 notes).
 
 Resume, in-flight first:
