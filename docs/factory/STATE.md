@@ -5,6 +5,8 @@
 ## Now
 **Owner directive (D225, 2026-11-30): finish in-flight PRs, then take NEW claims only from `factory-tools pick`. The factory p1 list is closed (#161, LF #796 closed) except factory#140, which waits only on the owner trials. Lab work may resume in pick order.**
 
+**Pass lf-k8w4 (laptop, from 03:26 UTC 2026-12-06) is running; claims #393 and #301 held by lf-k8w4.** #301: one code commit f610d46 on `f/301-live-steps-visibility-2`, **PR #428** opened (`Replaces #422`, #422 closed). #393: PR #426 CI failed twice on the same 2 older #214 cases (exam conflict: an unreadable `Replaces` PR within the limit) -> **D134 amendment 1** (factory main 5350381); rebuilt on **`f/393-gate-replaces-verdicts-2`** (`C:/projects/factory-393-2`): exam 17611e4 + correction 66a2cec, implementer on the code commit.
+
 **Pass lf-r7c3 (laptop, 01:56-~03:22 UTC 2026-12-06) stopped at the wait budget with 0 merges. Two lanes in flight plus #421 waiting, claims held by lf-r7c3 with notes (take over with --steal).** Closed factory **#417** with evidence (main CI 47590558369: 16/16 #417 exam cases green). **D134** (#393 rule) on factory main d6bd8a7. New follow-up **#427** (replaced verdicts only up to `closedAt`; author picks which closed PRs count). Retros due (factory 48 issues; LF none yet); no retro skill in v0.4.0: claimed as usual. Note: `uv run pytest` is refused on this laptop for agents ("Access is denied"); tell them to use `uv run python -m pytest`.
 
 Resume, in-flight first:
