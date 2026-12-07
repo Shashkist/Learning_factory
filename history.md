@@ -1768,3 +1768,10 @@ Tips:
 - **A reviewer found the exam's own blind spot.** The new exam's detector for "tests that start process trees" only looks at helper modules. Three runner exams reach the process tree by importing another *test* module's `World` class, so the detector missed them. They would have run in parallel with the other process-tree tests. The reviewer found them by following the imports, not the file names.
 - **The real cost of a slow laptop.** One review took 76 minutes; the serial acceptance CI took 31. Together they used up the whole time budget of the pass. That is exactly why #352 (parallel CI) matters.
 - **Numbers:** 0 merges, 1 pending close finished (factory #339), 1 PR replaced by a three-part plan (#453 -> #454 + B + C), 1 review verdict (CHANGES), 1 decision (D144 am. 1), 2 exams (#304 r2: 27 cases, no surviving mutants; #354), 4 agent runs (1 reviewer, 2 exam-writers, 1 implementer still running at the end).
+
+### Owner design talk: a Java course in one afternoon (2026-12-07)
+- **The server answered the first question.** The draft gave each Java lab 768 MB. A reviewer read the platform spec and found only about 3.6 GB free with a 1.5 GB reserve, so only 3 students could work at once. One question to the owner ("how many at once, can we add a server?") got "a few, no more servers", and the design moved to 384 MB with small-memory JVM settings: 6 sessions, no new cost.
+- **Reuse the old check format.** The new Java checker prints the same `X <case> <rc> <output>` lines the shell checks already read, so lab authors keep one pattern for every course.
+- **Rule 7 survives a new login.** Usernames go into the same keyed-hash column as IDs, prefixed `u:` so they can never collide, and the plain username is never stored.
+- **"Don't ask me, write it down."** The owner turned off approval stops for design and plan too: calls go into the design, a D-entry and the issues, and the work continues.
+- **Numbers:** 1 spec, 1 plan (PR #830), 25 issues (#831 epic, 8 platform, 16 labs), 1 decision (D240), 1 owner item (O41), dates: platform and labs 1-2 by 2026-12-14, first lesson about 2026-12-21.

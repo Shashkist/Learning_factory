@@ -1010,12 +1010,14 @@ Older pass notes (lf-m7q2 and before) are in `history.md` and git history (`git 
 
 ## Next (in order)
 
+-1. **Java course (epic #831, D240, p1, dated):** platform #832 (course), #835 (image) first, side by side; then #833 and #834, #836, #837 (after #834), #838 (web), #839 (smoke); then labs #840 and #841, all deployed by **2026-12-14**; owner pilot O41; labs #842-#855 in order from 2026-12-16, staying two labs ahead of the class (first lesson about 2026-12-21).
 0. Resume pass lf-m6r9 (see Now): #735 (closes #727), then #725 (#678); then the course labs #680-#695 and #734.
 1. #704 re-sequence (see Now, D189 amendment 4). Then #716 (p2, bash-1 check fixes), the course lab content issues #676 (sudo, now unblocked), #678-#695 (p2), then a factory tag that includes 494826e (#121), 19d5d54 (#119) and #120, then LF's pin moves (exam-integrity in ci.yml, with `pull-requests: read` in the same change; runner pin is owner-only).
 2. p3 follow-ups: #715 (new), #718 (new), #709, #710 (new), #705, #698, #700, factory#124 (new, review of #123), factory#122 (new, review of #121), #657, #659, #660 (new, slices of #15 and #85), #653 (new, review of #650), factory#118 (new, review of #116), #647, factory#105 (new, from the #646 and #104 reviews), factory#103 (new, from the #101 review), factory#100, factory#95, #642, #636, #637, #623 (new, from #622 review), #619, #621, #603, #604, factory#70, #601, #597, #588, factory#57, factory#59, #579, #580, factory#49, #574, factory#33, factory#36, factory#40, factory#41, #561, #564, factory#17, factory#24, #523, #555, #468, #423 (old worktree `C:\projects\lf-423`), #436, #431. Owner item **O26** (heartbeat task).
 
 ## Waiting for the owner
 
+- **O41 (after #840/#841 ship):** pilot Java labs 1-2 as a student (D240).
 - **O31 (new, 1 minute):** dispatch Server bootstrap with `apply` ticked (registers `runsc-suid`, #651).
 - **O25 (new, optional):** run Linux 1 once more on the live site: tasks 1 to 3 with Next and Skip, the terminal should stay put (#427 is fixed and deployed).
 - **O24 (optional):** try the lab screen on a phone (#349): tap Terminal, type; Tasks and back; rotate.
