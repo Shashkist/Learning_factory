@@ -5,6 +5,8 @@
 ## Now
 **Owner directive (D225, 2026-11-30): finish in-flight PRs, then take NEW claims only from `factory-tools pick`. The factory p1 list is closed (#161, LF #796 closed) except factory#140, which waits only on the owner trials. Lab work may resume in pick order.**
 
+**Pass lf-r4t7 (laptop, from 14:27 UTC 2026-12-07) in progress: stole #352, #304, #354 from lf-k3w8.** #304: head 320fa7e verified locally (#304 exams 28 + 27, #173 41: 96 passed; ruff, mypy clean) -> **PR #455** (`Replaces #450`, `Closes #304`), #450 closed; CI and reviewer round 2 running. #352 part A: exam-writer adding the three markers and the `-n auto|N` rule to PR #454. #354: implementer running in `C:/projects/factory-354`. Retros due (LF 8 issues/5 days, factory 57 issues); no retro skill in v0.4.0: claimed as usual.
+
 **Pass lf-k3w8 (laptop, 12:26-13:58 UTC 2026-12-07) stopped at the time limit with no merge; 1 pending close finished (factory **#339** closed with evidence: main CI 47815067942 on 9964945 green, junit 6904 cases 0 failed, 26/26 #339). Three lanes in flight, claims held by lf-k3w8 with notes (take over with --steal).** Stole #352 and #304 from lf-p9d6. #352's PR #453 failed exam-integrity by design (`PR changes the exam together with the CI surface`): **D144 amendment 1** (factory a238a3c) ships it as three PRs; #453 closed. The #454 round 1 reviewer took 76 min. Retros due (factory 57 issues, LF none yet); no retro skill in v0.4.0: claimed as usual. Agents still running at the end (their pushes are the evidence): #304 implementer, #354 exam-writer.
 
 Resume, in-flight first (check each branch head and `git status` in its worktree first):
