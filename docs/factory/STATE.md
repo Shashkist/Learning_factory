@@ -5,6 +5,8 @@
 ## Now
 **Owner directive (D225, 2026-11-30): finish in-flight PRs, then take NEW claims only from `factory-tools pick`. The factory p1 list is closed (#161, LF #796 closed) except factory#140, which waits only on the owner trials. Lab work may resume in pick order.**
 
+**Pass lf-p9d6 (laptop, from 10:27 UTC 2026-12-07) in progress.** Stole #339 and #304 from the ended lf-b8x5. #448: reviewer round 1 at 216751d running. #450: PR CI running. Claimed factory **#352** (parallel acceptance workers; worktree `C:/projects/factory-352`, branch `f/352-parallel-acceptance`): exam-writer running. #295 pending close below still waits for main CI 47798273373.
+
 **Pass lf-b8x5 (laptop, 08:37-10:17 UTC 2026-12-07) stopped at the wait budget with 1 merge (factory #447 -> #295). One pending close, two PRs in flight, claims held by lf-b8x5 with notes (take over with --steal).** Stole #295 and #304 from the ended lf-c6j2. #447: **Review round 1: APPROVE at f264534** (posted; older gate exams #154/#291/#294/#102/#393 green; 2.6M-sequence comparison), gate MERGE, merged **2c2bb48**; notes -> new follow-up **#449** (p2). New decisions on factory main: **D142** (#339, 1bef6f5), **D143** (#304 interface, f391e0a). Pick: #134 owner trial skipped; **#330 deferred while #304 is open** (its retro item 8 overlaps #304 in `retro_report.py`). Retros due (factory 55 issues, LF 8 issues/5 days); no retro skill in v0.4.0: claimed as usual. A harness worktree `C:/projects/Learning_factory/.claude/worktrees/agent-afc4b9ff1aa46f6ad` (locked, branch `worktree-agent-afc4b9ff1aa46f6ad` at 9d2edbe, no work in it) is left for the harness; remove it once unlocked.
 
 Pending closes:
