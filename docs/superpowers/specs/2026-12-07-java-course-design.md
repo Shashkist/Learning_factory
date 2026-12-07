@@ -1,6 +1,6 @@
 # Java course: design
 
-Owner request, 2026-12-07. Status: draft for the owner's approval (owner answers of 2026-12-07 applied).
+Owner request, 2026-12-07. Status: approved by the owner 2026-12-07.
 
 ## 1. Intent
 
