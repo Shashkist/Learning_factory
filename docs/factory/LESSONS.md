@@ -277,7 +277,7 @@ links: https://github.com/Shashkist/Learning_factory/commit/05004e4, https://git
 rule: When a worker's stream breaks, check the clock and whether the laptop slept before calling it a stall; re-dispatch at once after a standby instead of waiting. Leave the laptop plugged in and awake during a pass.
 enforced by: prose only (the runner blocks idle sleep and counts awake time only, but nothing marks a standby or re-dispatches after it)
 status: open
-count: 4
+count: 5
 
 ## L26 · Updating a PR branch with a merge commit breaks exam integrity
 date: 2026-12-05
