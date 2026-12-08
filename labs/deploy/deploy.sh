@@ -123,6 +123,7 @@ fi
 pull_ok=1
 "$docker" pull "$image_prefix/lf-manager:$tag" >/dev/null || pull_ok=0
 "$docker" pull "$image_prefix/lf-lab-term:latest" >/dev/null || pull_ok=0
+"$docker" pull "$image_prefix/lf-lab-java:latest" >/dev/null || pull_ok=0
 [ -z "$ghcr_token" ] || "$docker" logout "$registry" >/dev/null 2>&1 || true
 unset DOCKER_CONFIG
 rm -rf "$docker_config"
