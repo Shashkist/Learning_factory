@@ -306,6 +306,111 @@ jobs:
             echo "lf-lab-term:latest skipped: main's code has moved past $SHA (a newer run pushes it)"
           fi
 
+  image-java:
+    # Queue per ref. This does not order runs (a run enters the group only when its docker job ends, and a pending job can be replaced), so :latest is pushed only while main's code is still this commit's (D154).
+    concurrency:
+      group: image-java-${{ github.ref }}
+      cancel-in-progress: false
+    timeout-minutes: 30
+    # Push only an image whose docker exam job passed.
+    needs: docker
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      packages: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: Build lf-lab-java
+        run: docker build --build-arg APT_MIRRORS=http://azure.archive.ubuntu.com/ubuntu/ -t ghcr.io/shashkist/lf-lab-java:${{ github.sha }} -t ghcr.io/shashkist/lf-lab-java:latest labs/images/java
+      - name: Check the built image has the stock apt sources back (#545)
+        run: |
+          docker run --rm --entrypoint sh ghcr.io/shashkist/lf-lab-java:${{ github.sha }} -c "grep -q '^URIs: http://archive.ubuntu.com/ubuntu/' /etc/apt/sources.list.d/ubuntu.sources && ! grep -q mirror+file /etc/apt/sources.list.d/ubuntu.sources && ! test -e /etc/apt/lf-mirrors.txt && ! test -e /etc/apt/ubuntu.sources.lf-orig && ! ls /var/lib/apt/lists/ | grep -q -e InRelease -e Packages"
+      - name: Check the tools as student under production run flags
+        run: |
+          img=ghcr.io/shashkist/lf-lab-java:${{ github.sha }}
+          flags="--rm --cap-drop ALL --security-opt no-new-privileges --entrypoint sh -u student -w /home/student"
+          out=$(docker run $flags "$img" -c 'java -version 2>&1; javac -version 2>&1; echo "System.out.println(40 + 2)" | jshell -s 2>/dev/null')
+          echo "$out"
+          echo "$out" | grep -q 'version "21'
+          echo "$out" | grep -q '^javac 21'
+          echo "$out" | grep -qE '(^|> *)42$'
+      - name: Start a lab session the way the manager does (ttyd comes up)
+        run: |
+          img=ghcr.io/shashkist/lf-lab-java:${{ github.sha }}
+          docker run -d --name lab-java-smoke --cap-drop ALL --cap-add SETUID --cap-add SETGID --security-opt no-new-privileges -e LF_BASE_PATH=/s/x/term/ --memory 512m --memory-swap 512m --cpus 0.5 --pids-limit 256 --network none --tmpfs /var/log/lf:size=16m,mode=0700 --tmpfs /home/student:size=128m,mode=0755,uid=1001,gid=1001,exec --tmpfs /tmp:size=64m,mode=1777,exec "$img"
+          for i in $(seq 1 50); do
+            docker exec lab-java-smoke pgrep -x ttyd >/dev/null && break
+            test "$(docker inspect -f '{{.State.Running}}' lab-java-smoke)" = true
+            sleep 0.2
+          done
+          docker exec lab-java-smoke pgrep -x ttyd
+          docker exec lab-java-smoke su - student -c 'id -un; java -version 2>&1 | head -n1'
+          docker rm -f lab-java-smoke
+      - name: Maven test and package of the sample, offline, in the lab limits
+        run: |
+          img=ghcr.io/shashkist/lf-lab-java:${{ github.sha }}
+          # the sample is the seed pom plus the sources the image seeds from
+          rm -rf "$RUNNER_TEMP/sample" && mkdir -p "$RUNNER_TEMP/sample" && cp -r labs/images/java/sample/src "$RUNNER_TEMP/sample/" && cp labs/images/java/m2-seed/pom.xml "$RUNNER_TEMP/sample/"
+          tar -C "$RUNNER_TEMP/sample" -cf - . | docker run -i --rm --cap-drop ALL --security-opt no-new-privileges --entrypoint sh -u student -w /home/student --memory 512m --memory-swap 512m --cpus 1 --network none "$img" -c 'mkdir sample && tar -xf - -C sample && cd sample && mvn -o -q test && mvn -o -q package && mvn -B -q clean test'
+      - name: JVM options and offline Maven reach the student's terminal (su - student)
+        run: |
+          img=ghcr.io/shashkist/lf-lab-java:${{ github.sha }}
+          docker run -d --name lab-java-env --cap-drop ALL --cap-add SETUID --cap-add SETGID --security-opt no-new-privileges -e LF_BASE_PATH=/s/x/term/ --memory 384m --memory-swap 384m --cpus 0.5 --pids-limit 256 --network none --tmpfs /var/log/lf:size=16m,mode=0700 --tmpfs /home/student:size=128m,mode=0755,uid=1001,gid=1001,exec --tmpfs /tmp:size=64m,mode=1777,exec "$img"
+          for i in $(seq 1 50); do
+            docker exec lab-java-env pgrep -x ttyd >/dev/null && break
+            sleep 0.2
+          done
+          out=$(docker exec lab-java-env su - student -c 'echo "OPTS=[$JAVA_TOOL_OPTIONS]"; java -XX:+PrintFlagsFinal -version 2>&1 | grep -E " MaxHeapSize | TieredStopAtLevel "; test -f ~/.m2/settings.xml && echo SETTINGS=ok')
+          echo "$out"
+          echo "$out" | grep -q 'OPTS=\[.*-Xmx256m'
+          echo "$out" | grep -qE 'MaxHeapSize +:?= 268435456'
+          echo "$out" | grep -qE 'TieredStopAtLevel +:?= 1 '
+          echo "$out" | grep -q 'SETTINGS=ok'
+          # the sample, through the terminal path, without -o
+          rm -rf "$RUNNER_TEMP/sample" && mkdir -p "$RUNNER_TEMP/sample" && cp -r labs/images/java/sample/src "$RUNNER_TEMP/sample/" && cp labs/images/java/m2-seed/pom.xml "$RUNNER_TEMP/sample/"
+          tar -C "$RUNNER_TEMP/sample" -cf - . | docker exec -i -u student -w /home/student lab-java-env sh -c 'mkdir sample && tar -xf - -C sample'
+          docker exec lab-java-env su - student -c 'cd sample && mvn -B clean test' | tee "$RUNNER_TEMP/mvn.log"
+          grep -q 'BUILD SUCCESS' "$RUNNER_TEMP/mvn.log"
+          docker rm -f lab-java-env
+      - name: Hello world starts in under 2 s at 384 MB
+        run: |
+          img=ghcr.io/shashkist/lf-lab-java:${{ github.sha }}
+          script='printf "public class Hello { public static void main(String[] a) { System.out.println(\"hello\"); } }" > Hello.java && javac Hello.java && s=$(date +%s%N) && java Hello && e=$(date +%s%N) && echo MS=$(( (e - s) / 1000000 ))'
+          out=$(docker run --rm --cap-drop ALL --security-opt no-new-privileges --entrypoint sh -u student -w /home/student --memory 384m --memory-swap 384m --cpus 1 --network none "$img" -c "$script")
+          echo "$out"
+          ms=$(echo "$out" | sed -n 's/^MS=//p')
+          test "$ms" -lt 2000
+      - name: Image size
+        run: |
+          size=$(docker image inspect --format '{{.Size}}' ghcr.io/shashkist/lf-lab-java:${{ github.sha }})
+          echo "lf-lab-java image size: $((size / 1024 / 1024)) MB" | tee -a "$GITHUB_STEP_SUMMARY"
+      - name: Log in to ghcr.io
+        if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+        env:
+          GHCR_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: echo "$GHCR_TOKEN" | docker login ghcr.io -u "${{ github.actor }}" --password-stdin
+      - name: Push lf-lab-java
+        if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+        env:
+          SHA: ${{ github.sha }}
+        run: |
+          docker push ghcr.io/shashkist/lf-lab-java:"$SHA"
+          # :latest only while main's code is still this commit's (same rule as Deploy, D154).
+          # The checkout is shallow and ci_paths needs the history between the two commits.
+          if [ "$(git rev-parse --is-shallow-repository)" = true ]; then
+            git fetch -q --no-tags --unshallow origin main
+          else
+            git fetch -q --no-tags origin main
+          fi
+          git show origin/main:scripts/ci_paths.py > "$RUNNER_TEMP/ci_paths.py"
+          may=$(python3 -I "$RUNNER_TEMP/ci_paths.py" deploys "$SHA" origin/main)
+          if [ "$may" = true ]; then
+            docker push ghcr.io/shashkist/lf-lab-java:latest
+            echo "lf-lab-java:latest pushed: $SHA is still main's code"
+          else
+            echo "lf-lab-java:latest skipped: main's code has moved past $SHA (a newer run pushes it)"
+          fi
+
   image-manager:
     # Queue per ref. This does not order runs (a run enters the group only when its docker job ends, and a pending job can be replaced), so :latest is pushed only while main's code is still this commit's (D154).
     concurrency:
