@@ -17,10 +17,12 @@ from pydantic import (
     Field,
     ValidationError,
     field_validator,
+    model_validator,
 )
 
 from app import auth, db
 from app.auth import current_admin, db_guard
+from app.content import DEFAULT_COURSE, Course
 from app.smoke import NOT_SMOKE_SQL, is_smoke_cohort
 
 T = db.SCHEMA
@@ -93,12 +95,20 @@ class NewCohort(BaseModel):
     name: Name
     password: Password
     access_until: Day
+    course: Course = DEFAULT_COURSE
 
 
 class CohortEdit(BaseModel):
     name: Name | None = None
     password: Password | None = None
     access_until: Day | None = None
+
+    @model_validator(mode="before")
+    @classmethod
+    def _course_is_fixed(cls, data: Any) -> Any:
+        if isinstance(data, dict) and "course" in data:
+            raise ValueError("the course of a class cannot be changed")
+        return data
 
 
 class ImportBody(BaseModel):
@@ -118,11 +128,12 @@ def _cohort(row: Any) -> dict[str, Any]:
         "name": row["name"],
         "access_until": row["access_until"].isoformat(),
         "students": row["students"],
+        "course": row["course"],
     }
 
 
 _COHORT_SQL = (
-    "select c.id, c.name, c.access_until, "
+    "select c.id, c.name, c.access_until, c.course, "
     f"(select count(*) from {T}.students s where s.cohort_id = c.id)::int as students "
     f"from {T}.cohorts c where {NOT_SMOKE_SQL}"
 )
@@ -149,9 +160,9 @@ async def create_cohort(request: Request) -> dict[str, Any]:
     pw_hash = await auth.hash_password_bounded(body.password)
     with db_guard():
         cid = await pool.fetchval(
-            f"insert into {T}.cohorts (name, password_hash, access_until) "
-            "values ($1, $2, $3) returning id",
-            body.name, pw_hash, body.access_until,
+            f"insert into {T}.cohorts (name, password_hash, access_until, course) "
+            "values ($1, $2, $3, $4) returning id",
+            body.name, pw_hash, body.access_until, body.course,
         )
         return _cohort(await _one(pool, cid))
 

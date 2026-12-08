@@ -8,7 +8,7 @@ import sys
 from collections.abc import Iterator
 from dataclasses import dataclass, field
 from pathlib import Path
-from typing import Any
+from typing import Any, Literal
 
 import yaml
 
@@ -18,15 +18,21 @@ LANGS = ("en", "he")
 STATUSES = ("draft", "published", "internal")
 IMAGES = ("term", "code")
 KINDS = ("quiz", "hands-on")
-# module -> (first lesson, last lesson), per the final lesson plan (D16)
-MODULE_LESSONS = {  # the v2 lesson plan (D191, D211)
-    0: (1, 4),
-    1: (5, 14),
-    2: (15, 24),
-    3: (25, 33),
-    4: (34, 43),
-    5: (44, 55),
-    6: (56, 63),
+Course = Literal["multi-engineering", "java"]
+COURSES = ("multi-engineering", "java")
+DEFAULT_COURSE: Course = "multi-engineering"
+# course -> module -> (first lesson, last lesson); multi-engineering is the v2 plan (D16, D191)
+COURSE_LESSONS: dict[str, dict[int, tuple[int, int]]] = {
+    "multi-engineering": {
+        0: (1, 4),
+        1: (5, 14),
+        2: (15, 24),
+        3: (25, 33),
+        4: (34, 43),
+        5: (44, 55),
+        6: (56, 63),
+    },
+    "java": {1: (1, 3), 2: (4, 6), 3: (7, 8), 4: (9, 10), 5: (11, 12), 6: (13, 14), 7: (15, 16)},
 }
 TASK_FILES = ("task.en.md", "task.he.md", "solution.en.md", "solution.he.md")
 SCRIPTS = ("setup.sh", "check.sh")
@@ -71,6 +77,7 @@ class Lab:
     allow_domains: list[str] = field(default_factory=list)
     sudo: bool = False
     fast_lab_min: int | None = None
+    course: str = DEFAULT_COURSE
 
 
 @dataclass
@@ -162,18 +169,25 @@ def _check_tasks(lab_dir: Path, raw: Any, errs: list[str]) -> list[Task]:
     return tasks
 
 
-def _check_course_fields(data: dict[str, Any], errs: list[str]) -> None:
+def _check_course_fields(data: dict[str, Any], errs: list[str]) -> str:
+    """Check course, module and lesson together; return the course (the default when bad)."""
+    course: Any = data.get("course", DEFAULT_COURSE)
+    if not isinstance(course, str) or course not in COURSES:
+        errs.append(f"course: must be one of {', '.join(COURSES)}")
+        return DEFAULT_COURSE  # module and lesson cannot be judged without a course
+    modules = COURSE_LESSONS[course]
     module: Any = data.get("module")
     lesson: Any = data.get("lesson")
-    module_ok = _is_int(module) and module in MODULE_LESSONS
+    module_ok = _is_int(module) and module in modules
     if not module_ok:
-        errs.append("module: required, an integer 0..6")
+        errs.append(f"module: required, an integer {min(modules)}..{max(modules)}")
     if not _is_int(lesson):
-        errs.append("lesson: required, an integer 1..63")
+        errs.append("lesson: required, an integer")
     elif module_ok:
-        lo, hi = MODULE_LESSONS[module]
+        lo, hi = modules[module]
         if not lo <= lesson <= hi:
             errs.append(f"lesson: {lesson} is outside module {module} range {lo}-{hi}")
+    return str(course)
 
 
 def _validate(lab_dir: Path, data: Any) -> tuple[Lab | None, list[str]]:
@@ -211,7 +225,7 @@ def _validate(lab_dir: Path, data: Any) -> tuple[Lab | None, list[str]]:
     for d in domains:
         if not _valid_hostname(d):
             errs.append(f"allow_domains: {d!r} is not a plain lowercase hostname")
-    _check_course_fields(data, errs)
+    course = _check_course_fields(data, errs)
     tasks = _check_tasks(lab_dir, data.get("tasks"), errs)
     if errs:
         return None, errs
@@ -231,6 +245,7 @@ def _validate(lab_dir: Path, data: Any) -> tuple[Lab | None, list[str]]:
             allow_domains=list(domains),
             sudo=data.get("sudo", False),
             fast_lab_min=fast_min,
+            course=course,
         ),
         errs,
     )
