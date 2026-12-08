@@ -5,12 +5,13 @@ the smoke cohort is left out, and ending goes through the same `end_session` as 
 End lab (reason `forced`: ended by someone else). Every route needs an admin session.
 """
 import uuid
-from typing import Any
+from typing import Annotated, Any
 
-from fastapi import APIRouter, Depends, HTTPException, Request, Response
+from fastapi import APIRouter, Depends, HTTPException, Query, Request, Response
 
 from app import auth, db
 from app.auth import current_admin, db_guard
+from app.content import DEFAULT_COURSE, Course
 from app.sessions import LIVE, end_session
 from app.smoke import NOT_SMOKE_SQL
 
@@ -31,12 +32,17 @@ def _stamp(value: Any) -> str | None:
 
 
 @router.get("")
-async def live_sessions(request: Request) -> dict[str, Any]:
+async def live_sessions(
+    request: Request,
+    course: Annotated[Course, Query()] = DEFAULT_COURSE
+) -> dict[str, Any]:
     pool = auth._pool(request)
     with db_guard():
         rows = await pool.fetch(
             "select l.id, s.key, s.name, c.name as cohort, l.lab_id, l.started_at, "
-            f"l.last_heartbeat {_FROM} and {LIVE_L} order by l.started_at desc, l.id"
+            f"l.last_heartbeat {_FROM} and {LIVE_L} and c.course = $1 "
+            "order by l.started_at desc, l.id",
+            course,
         )
     labs = request.app.state.labs
     return {

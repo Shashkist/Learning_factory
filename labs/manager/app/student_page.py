@@ -15,7 +15,7 @@ from pydantic import BaseModel, Field, StrictBool, field_validator
 from app import auth, db
 from app.auth import current_admin, db_guard
 from app.classtable import SEEN_SQL, cell_status, published
-from app.content import Lab
+from app.content import Lab, course_of
 from app.smoke import NOT_SMOKE_SQL
 from app.teacher import Day, read_body
 
@@ -168,7 +168,7 @@ def assemble(
 
 _STUDENT_SQL = (
     "select s.id_hash, s.key, s.name, s.note, s.disabled, s.access_until, "
-    "c.name as cohort, c.access_until as cohort_until "
+    "c.name as cohort, c.access_until as cohort_until, c.course "
     f"from {T}.students s join {T}.cohorts c on c.id = s.cohort_id "
     f"where {NOT_SMOKE_SQL} and s.key = $1"
 )
@@ -240,9 +240,9 @@ async def _student(pool: Any, key: str) -> Row:
 
 
 async def _page(request: Request, pool: Any, key: str) -> dict[str, Any]:
-    labs = published(getattr(request.app.state, "labs", {}))
-    ids = [lab.id for lab in labs]
     s = await _student(pool, key)
+    labs = published(getattr(request.app.state, "labs", {}), course_of(s))
+    ids = [lab.id for lab in labs]
     h = s["id_hash"]
     return assemble(
         labs,
@@ -290,9 +290,10 @@ async def edit_student(key: str, request: Request) -> dict[str, Any]:
 @router.post("/{key}/flags/{flag_id}/dismiss")
 async def dismiss_flag(key: str, flag_id: str, request: Request) -> dict[str, Any]:
     pool = auth._pool(request)
-    ids = [lab.id for lab in published(getattr(request.app.state, "labs", {}))]
     with db_guard():
         s = await _student(pool, key)
+        labs = published(getattr(request.app.state, "labs", {}), course_of(s))
+        ids = [lab.id for lab in labs]
         parsed = parse_flag_id(flag_id)
         if parsed is None:
             raise HTTPException(404, "unknown_flag")

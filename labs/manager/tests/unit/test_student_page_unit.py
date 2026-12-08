@@ -40,6 +40,7 @@ STUDENT = {
     "disabled": False,
     "access_until": None,
     "cohort_until": dt.date(2027, 3, 1),
+    "course": "multi-engineering",
 }
 
 

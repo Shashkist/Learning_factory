@@ -15,7 +15,7 @@ from pydantic import BaseModel, Field
 
 from app import admission, db
 from app.auth import Principal, current_student, db_guard
-from app.content import Lab
+from app.content import COURSES, DEFAULT_COURSE, Lab, course_of
 from app.runtime import LabRuntime, container_name, container_spec, memory_limit_mb
 from app.smoke import is_smoke_member
 
@@ -45,6 +45,17 @@ async def _in_smoke_cohort(pool: Any, student: str) -> bool:
             student,
         )
     return is_smoke_member(name)
+
+
+async def student_course(pool: Any, student: str) -> str:
+    """The course of the student's class."""
+    with db_guard():
+        course = await pool.fetchval(
+            f"select c.course from {T}.students s join {T}.cohorts c on c.id = s.cohort_id "
+            "where s.id_hash = $1",
+            student,
+        )
+    return str(course) if course in COURSES else DEFAULT_COURSE
 
 
 async def remove_container(runtime: Any, session_id: Any) -> None:
@@ -176,6 +187,8 @@ async def start(
             raise HTTPException(404, "unknown_lab")  # byte-identical to a missing lab (D54)
         if pool is None:
             raise HTTPException(503, "database unavailable")
+        if course_of(lab) != await student_course(pool, p.subject):
+            raise HTTPException(404, "unknown_lab")  # another course's lab: same as a missing one
         existing = await _live(pool, p.subject)
         if existing is not None:
             if existing["lab_id"] == lab.id:

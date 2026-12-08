@@ -5,13 +5,13 @@ or a hash. The smoke cohort (D61) is left out of every query here.
 """
 import csv
 import io
-from typing import Any
+from typing import Annotated, Any
 
-from fastapi import APIRouter, Depends, HTTPException, Request, Response
+from fastapi import APIRouter, Depends, HTTPException, Query, Request, Response
 
 from app import auth, db
 from app.auth import current_admin, db_guard
-from app.content import Lab
+from app.content import DEFAULT_COURSE, Course, Lab, course_of
 from app.smoke import NOT_SMOKE_SQL
 
 T = db.SCHEMA
@@ -35,8 +35,12 @@ def cell_status(lab: Lab, passed_ids: set[str], done: bool) -> str:
     return f"{n}/{len(lab.tasks)}" if n else "none"
 
 
-def published(labs: dict[str, Lab]) -> list[Lab]:
-    found = [lab for lab in labs.values() if lab.status == "published"]
+def published(labs: dict[str, Lab], course: str | None = None) -> list[Lab]:
+    found = [
+        lab
+        for lab in labs.values()
+        if lab.status == "published" and (course is None or course_of(lab) == course)
+    ]
     return sorted(found, key=lambda lab: (lab.module, lab.lesson, lab.id))
 
 
@@ -63,9 +67,17 @@ def csv_text(table: dict[str, Any]) -> str:
     return out.getvalue()
 
 
-async def build(request: Request, cohort: int | None, flagged: int | None) -> dict[str, Any]:
+CourseParam = Annotated[Course, Query()]
+
+
+async def build(
+    request: Request,
+    cohort: int | None,
+    flagged: int | None,
+    course: Course = DEFAULT_COURSE,
+) -> dict[str, Any]:
     pool = auth._pool(request)
-    labs = published(getattr(request.app.state, "labs", {}))
+    labs = published(getattr(request.app.state, "labs", {}), course)
     lab_ids = [lab.id for lab in labs]
     if cohort is not None and not 1 <= cohort <= PG_INT_MAX:
         raise HTTPException(404, "unknown_cohort")  # asyncpg would raise DataError (a 503)
@@ -77,8 +89,10 @@ async def build(request: Request, cohort: int | None, flagged: int | None) -> di
         students = await pool.fetch(
             f"select s.id_hash, s.key, s.name, c.name as cohort from {T}.students s "
             f"join {T}.cohorts c on c.id = s.cohort_id where {NOT_SMOKE_SQL} "
-            "and ($1::int is null or c.id = $1) order by c.name, s.name, s.id_hash",
+            "and ($1::int is null or c.id = $1) and c.course = $2 "
+            "order by c.name, s.name, s.id_hash",
             cohort,
+            course,
         )
         keys = [s["id_hash"] for s in students]
         passed = await pool.fetch(
@@ -149,16 +163,22 @@ async def build(request: Request, cohort: int | None, flagged: int | None) -> di
 
 @router.get("/class")
 async def class_table(
-    request: Request, cohort: int | None = None, flagged: int | None = None
+    request: Request,
+    cohort: int | None = None,
+    flagged: int | None = None,
+    course: CourseParam = DEFAULT_COURSE,
 ) -> dict[str, Any]:
-    return await build(request, cohort, flagged)
+    return await build(request, cohort, flagged, course)
 
 
 @router.get("/class.csv")
 async def class_csv(
-    request: Request, cohort: int | None = None, flagged: int | None = None
+    request: Request,
+    cohort: int | None = None,
+    flagged: int | None = None,
+    course: CourseParam = DEFAULT_COURSE,
 ) -> Response:
-    text = csv_text(await build(request, cohort, flagged))
+    text = csv_text(await build(request, cohort, flagged, course))
     return Response(
         # The BOM makes Excel on Windows read the file as UTF-8 (Hebrew names, the bolt).
         text.encode("utf-8-sig"),

@@ -8,6 +8,14 @@ from app import sessions
 from app.runtime import KILL_BOUND_S, DockerRuntime, ExecResult
 
 
+@pytest.fixture(autouse=True)
+def _course(monkeypatch):  # the student's class course is not what these tests are about
+    async def course(pool, student):
+        return "multi-engineering"
+
+    monkeypatch.setattr(sessions, "student_course", course)
+
+
 def _runtime(results):
     rt = DockerRuntime.__new__(DockerRuntime)
     calls = []
@@ -146,7 +154,9 @@ def _env(monkeypatch, deleted="DELETE 1", runtime=None, live=None):
 
     pool = _Pool(deleted)
     removed = []
-    lab = SimpleNamespace(id="l", status="public", time_limit_min=5, title={})
+    lab = SimpleNamespace(
+        id="l", status="public", time_limit_min=5, title={}, course="multi-engineering"
+    )
     monkeypatch.setattr(sessions, "container_spec", lambda lab, sid: {})
     monkeypatch.setattr(sessions, "memory_limit_mb", lambda lab: 1)
     monkeypatch.setattr(sessions.admission, "resources_ok", lambda mb: True)
