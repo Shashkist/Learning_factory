@@ -7,7 +7,7 @@ import yaml
 from app.content import COURSE_LESSONS, COURSES, DEFAULT_COURSE, load_labs
 
 
-def _load(tmp_path: Path, **fields: Any) -> tuple[Any, list[str]]:
+def _load(tmp_path: Path, theory: bool = False, **fields: Any) -> tuple[Any, list[str]]:
     data: dict[str, Any] = {
         "id": "x",
         "title": {"en": "T", "he": "ת"},
@@ -31,6 +31,8 @@ def _load(tmp_path: Path, **fields: Any) -> tuple[Any, list[str]]:
     lab_dir = tmp_path / "c" / "x"
     lab_dir.mkdir(parents=True)
     (lab_dir / "lab.yaml").write_text(yaml.safe_dump(data), encoding="utf-8")
+    for lang in (("en", "he") if theory else ()):
+        (lab_dir / f"theory.{lang}.md").write_text("t", encoding="utf-8")
     result = load_labs(tmp_path)
     return result.labs.get("c/x") or result.labs.get("x"), next(iter(result.errors.values()), [])
 
@@ -48,7 +50,7 @@ def test_missing_course_means_multi_engineering(tmp_path: Path) -> None:
 
 
 def test_java_lab_loads(tmp_path: Path) -> None:
-    lab, errs = _load(tmp_path, course="java", module=2, lesson=5)
+    lab, errs = _load(tmp_path, theory=True, course="java", module=2, lesson=5)
     assert errs == [] and lab.course == "java"
 
 
