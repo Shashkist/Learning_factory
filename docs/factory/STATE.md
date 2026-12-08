@@ -5,6 +5,8 @@
 ## Now
 **Owner directive (D225, 2026-11-30): finish in-flight PRs, then take NEW claims only from `factory-tools pick`. The factory p1 list is closed (#161, LF #796 closed) except factory#140, which waits only on the owner trials. Lab work may resume in pick order.**
 
+**Pass lf-q7n4 (laptop, from 08:56 UTC 2026-12-08), in progress.** factory **#352 closed with evidence** (main CI 48012904254 on 05371cf green, 6997 cases 0 failed, 11/11 #352; acceptance 8m31s); `factory-352-a/b/c` and the notes folder pruned. Stole LF #832 and #835 from lf-h6m2. LF #832: code 3a2f813 was committed locally (not pushed) plus uncommitted unit-test fixes; a fresh implementer is finishing and pushing. LF #835: implementer running. Claimed factory **#330**: **D145** (factory 3360bd1) splits it: criteria 3-5 and the #331 notes here, criteria 1-2 and the #332 notes to new **#461** (p2); exam-writer running in `C:/projects/factory-330`. Retros due (factory 60 issues, LF none yet); no retro skill in v0.4.0: claimed as usual.
+
 **Pass lf-h6m2 (laptop, 15:57-~16:30 UTC 2026-12-07 and 07:09-07:50 UTC 2026-12-08; the laptop slept in between) stopped after 3 merges: factory #455 (#304, closed), #458 (#352 part B), #460 (#352 part C, a pending close). Two LF lanes in flight, claims held by lf-h6m2 with notes (take over with --steal).**
 
 Pending closes:
