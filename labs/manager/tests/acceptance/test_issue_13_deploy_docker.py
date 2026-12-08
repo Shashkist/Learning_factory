@@ -7,8 +7,9 @@ The production path in miniature, on one user-defined Docker network:
     labs/manager/Dockerfile (network alias `lf-manager`, LF_TRUSTED_PROXY = nginx's address)
 
 Observable chosen: the per-IP login rate limit (`LF_LOGIN_IP_LIMIT`, set to 3 here).
-`POST /api/auth/login` with a malformed student id answers 401 and counts one attempt for the
-caller's IP key only (no id key, no database row involved), and the 4th attempt answers 429.
+`POST /api/auth/login` with an id that is neither a valid student id nor a valid username (it has
+spaces) answers 401 and counts one attempt for the caller's IP key only (no id or username key, no
+database row involved), and the 4th attempt answers 429.
 The login route needs a database pool before it looks at the body, so the exam starts a
 throw-away `postgres` container on the same network and gives the manager its URL (the manager
 migrates it on start). The credentials are random per run and exist only inside that network.
@@ -160,7 +161,7 @@ def _curl(client: str, nginx_ip: str, path: str, *, method: str = "GET", body: s
 def _login(ctx: dict, client: str, *, xff: str | None = None) -> int:
     headers = (f"X-Forwarded-For: {xff}",) if xff else ()
     r = _curl(client, ctx["nginx_ip"], "/api/auth/login", method="POST",
-              body=json.dumps({"id": "not-a-student-id", "password": "x"}), headers=headers)
+              body=json.dumps({"id": "not a student id", "password": "x"}), headers=headers)
     assert r.returncode == 0, r.stderr
     return int(r.stdout.strip().rsplit("\n", 1)[-1])
 
