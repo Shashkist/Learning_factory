@@ -6,7 +6,7 @@ nothing of the paste is logged or stored, and error messages never repeat an id.
 import os
 import re
 from datetime import date
-from typing import Annotated, Any, NamedTuple
+from typing import Annotated, Any, Literal, NamedTuple
 
 from fastapi import APIRouter, Depends, HTTPException, Request
 from fastapi.exceptions import RequestValidationError
@@ -96,6 +96,7 @@ class NewCohort(BaseModel):
     password: Password
     access_until: Day
     course: Course = DEFAULT_COURSE
+    signin: Literal["id", "username"] = "id"
 
 
 class CohortEdit(BaseModel):
@@ -108,6 +109,8 @@ class CohortEdit(BaseModel):
     def _course_is_fixed(cls, data: Any) -> Any:
         if isinstance(data, dict) and "course" in data:
             raise ValueError("the course of a class cannot be changed")
+        if isinstance(data, dict) and "signin" in data:
+            raise ValueError("the sign-in kind of a class cannot be changed")
         return data
 
 
@@ -129,11 +132,12 @@ def _cohort(row: Any) -> dict[str, Any]:
         "access_until": row["access_until"].isoformat(),
         "students": row["students"],
         "course": course_of(row),
+        "signin": row["signin"],
     }
 
 
 _COHORT_SQL = (
-    "select c.id, c.name, c.access_until, c.course, "
+    "select c.id, c.name, c.access_until, c.course, c.signin, "
     f"(select count(*) from {T}.students s where s.cohort_id = c.id)::int as students "
     f"from {T}.cohorts c where {NOT_SMOKE_SQL}"
 )
@@ -160,9 +164,9 @@ async def create_cohort(request: Request) -> dict[str, Any]:
     pw_hash = await auth.hash_password_bounded(body.password)
     with db_guard():
         cid = await pool.fetchval(
-            f"insert into {T}.cohorts (name, password_hash, access_until, course) "
-            "values ($1, $2, $3, $4) returning id",
-            body.name, pw_hash, body.access_until, body.course,
+            f"insert into {T}.cohorts (name, password_hash, access_until, course, signin) "
+            "values ($1, $2, $3, $4, $5) returning id",
+            body.name, pw_hash, body.access_until, body.course, body.signin,
         )
         return _cohort(await _one(pool, cid))
 
@@ -212,23 +216,35 @@ def _error(line: int, code: str, message: str) -> dict[str, Any]:
     return {"line": line, "status": "error", "code": code, "message": message}
 
 
-def check_lines(lines: list[Line]) -> dict[int, dict[str, Any]]:
-    """Per-line errors found without the database (invalid id, missing name, duplicate)."""
+def check_lines(lines: list[Line], signin: str = "id") -> dict[int, dict[str, Any]]:
+    """Per-line errors found without the database (invalid id or username, missing name,
+    duplicate). `signin` is the kind of the class: the first column is an ID or a username."""
+    by_name = signin == "username"
+    valid = auth.valid_username if by_name else auth.valid_id
+    norm = auth.normalize_username if by_name else auth.normalize
     errors: dict[int, dict[str, Any]] = {}
     seen: set[str] = set()
     for ln in lines:
-        if not auth.valid_id(ln.id):
-            errors[ln.line] = _error(ln.line, "invalid_id", "the ID is not valid.")
+        if not valid(ln.id):
+            errors[ln.line] = (
+                _error(ln.line, "invalid_username", "the username is not valid.")
+                if by_name
+                else _error(ln.line, "invalid_id", "the ID is not valid.")
+            )
         elif not ln.name:
             errors[ln.line] = _error(ln.line, "missing_name", "the name is missing.")
         elif len(ln.name) > MAX_NAME or not printable(ln.name):
             errors[ln.line] = _error(
                 ln.line, "invalid_name", "the name is too long or has control characters."
             )
-        elif (norm := auth.normalize(ln.id)) in seen:
-            errors[ln.line] = _error(ln.line, "duplicate_in_paste", "same ID as an earlier line.")
+        elif norm(ln.id) in seen:
+            errors[ln.line] = _error(
+                ln.line,
+                "duplicate_in_paste",
+                "same username as an earlier line." if by_name else "same ID as an earlier line.",
+            )
         else:
-            seen.add(norm)
+            seen.add(norm(ln.id))
     return errors
 
 
@@ -240,11 +256,14 @@ async def import_students(cohort_id: int, request: Request) -> dict[str, Any]:
     if not secret:
         raise HTTPException(503, "login not configured")
     lines = split_lines(body.text)
-    errors = check_lines(lines)
-    good = [(auth.id_hash(ln.id, secret), ln) for ln in lines if ln.line not in errors]
-    result: dict[int, dict[str, Any]] = dict(errors)
     with db_guard():
-        await _one(pool, cohort_id)
+        by_name = (await _one(pool, cohort_id))["signin"] == "username"
+    hasher = auth.username_hash if by_name else auth.id_hash
+    errors = check_lines(lines, "username" if by_name else "id")
+    good = [(hasher(ln.id, secret), ln) for ln in lines if ln.line not in errors]
+    result: dict[int, dict[str, Any]] = dict(errors)
+    taken = "this username is already a student." if by_name else "this ID is already a student."
+    with db_guard():
         async with pool.acquire() as conn, conn.transaction():
             # In id_hash order: overlapping imports lock rows in the same order (no deadlock).
             for h, ln in sorted(good, key=lambda g: g[0]):
@@ -255,7 +274,7 @@ async def import_students(cohort_id: int, request: Request) -> dict[str, Any]:
                 )
                 result[ln.line] = (
                     {"line": ln.line, "status": "added"} if saved
-                    else _error(ln.line, "already_exists", "this ID is already a student.")
+                    else _error(ln.line, "already_exists", taken)
                 )
     rows = [result[ln.line] for ln in lines]
     return {"added": sum(r["status"] == "added" for r in rows), "rows": rows}
