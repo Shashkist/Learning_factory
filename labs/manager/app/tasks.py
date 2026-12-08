@@ -350,6 +350,7 @@ async def task_list(ctx: Annotated[_Ctx, Depends(_ctx)]) -> dict[str, Any]:
                 "kind": t.kind,
                 "title": _title(ctx.lab, t),
                 "state": _state(by_id.get(t.id)),
+                "has_hint": t.has_hint,
             }
             for i, t in enumerate(ctx.lab.tasks, 1)
         ],
@@ -658,3 +659,50 @@ async def solution(
         raise HTTPException(403, "solution_locked")
     response.headers["Cache-Control"] = "no-store"
     return {"solution": {"en": en, "he": he}}
+
+
+@router.post("/{task_id}/hint")
+async def hint(
+    task_id: str, response: Response, ctx: Annotated[_Ctx, Depends(_ctx)]
+) -> dict[str, Any]:
+    """The hint text; records the first view only. Unlike the solution it needs no attempt, and
+    a task never shown gets a result row without `shown_at`, so the view is kept and nothing
+    else changes (the task stays not started)."""
+    task = ctx.task(task_id)
+    if task is None:
+        raise HTTPException(404, "unknown_task")
+    if not task.has_hint:
+        raise HTTPException(404, "no_hint")
+    en = _read(ctx.lab, task, "hint.en.md")
+    he = _read(ctx.lab, task, "hint.he.md")
+    await _bounded(
+        ctx,
+        lambda conn: conn.execute(
+            f"insert into {T}.task_results (student, lab_id, session_id, task_id, hint_viewed_at) "
+            "values ($1, $2, $3, $4, now()) on conflict (session_id, task_id) do update "
+            "set hint_viewed_at = coalesce(task_results.hint_viewed_at, now())",
+            ctx.student,
+            ctx.lab.id,
+            ctx.sid,
+            task.id,
+        ),
+    )
+    response.headers["Cache-Control"] = "no-store"
+    return {"hint": {"en": en, "he": he}}
+
+
+theory_router = APIRouter(prefix="/api/sessions/{session}")
+
+
+@theory_router.get("/theory")
+async def theory(response: Response, ctx: Annotated[_Ctx, Depends(_ctx)]) -> dict[str, Any]:
+    """The lab's theory text, in both languages, at once (no task shown, no attempt)."""
+    if not ctx.lab.has_theory:
+        raise HTTPException(404, "no_theory")
+    response.headers["Cache-Control"] = "no-store"
+    return {
+        "theory": {
+            lang: (ctx.lab.path / f"theory.{lang}.md").read_text(encoding="utf-8")
+            for lang in LANGS
+        }
+    }

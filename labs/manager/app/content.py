@@ -68,6 +68,7 @@ class Task:
     correct: int | None = None
     checklist: list[dict[str, str]] = field(default_factory=list)
     min_task_seconds: int = DEFAULT_MIN_TASK_SECONDS
+    has_hint: bool = False
 
 
 @dataclass
@@ -87,6 +88,7 @@ class Lab:
     sudo: bool = False
     fast_lab_min: int | None = None
     course: str = DEFAULT_COURSE
+    has_theory: bool = False
 
 
 @dataclass
@@ -121,7 +123,14 @@ def _bilingual_list(value: Any, name: str, errs: list[str]) -> list[dict[str, st
     return [_bilingual(item, f"{name}[{i}]", errs) for i, item in enumerate(value)]
 
 
-def _check_hands_on(lab_dir: Path, task: dict[str, Any], tid: str, errs: list[str]) -> Task:
+def _both_langs(directory: Path, stem: str) -> bool:
+    """Both `<stem>.en.md` and `<stem>.he.md` exist; one language alone does not count."""
+    return all((directory / f"{stem}.{lang}.md").is_file() for lang in LANGS)
+
+
+def _check_hands_on(
+    lab_dir: Path, task: dict[str, Any], tid: str, errs: list[str], need_hint: bool = False
+) -> Task:
     checklist = _bilingual_list(task.get("checklist"), f"task {tid} checklist", errs)
     min_seconds: Any = task.get("min_task_seconds", DEFAULT_MIN_TASK_SECONDS)
     if not _is_int(min_seconds) or min_seconds < 0:
@@ -132,6 +141,9 @@ def _check_hands_on(lab_dir: Path, task: dict[str, Any], tid: str, errs: list[st
     if not tdir.is_dir():
         errs.append(f"task {tid}: directory tasks/{tid}/ is missing")
         return result
+    result.has_hint = _both_langs(tdir, "hint")
+    if need_hint and not result.has_hint:
+        errs.append(f"task {tid}: hint.en.md and hint.he.md are both required (hint missing)")
     for name in (*TASK_FILES, *SCRIPTS):
         path = tdir / name
         if not path.is_file():
@@ -152,7 +164,9 @@ def _check_quiz(task: dict[str, Any], tid: str, errs: list[str]) -> Task:
     return Task(id=tid, kind="quiz", question=question, options=options, correct=correct)
 
 
-def _check_tasks(lab_dir: Path, raw: Any, errs: list[str]) -> list[Task]:
+def _check_tasks(
+    lab_dir: Path, raw: Any, errs: list[str], need_hint: bool = False
+) -> list[Task]:
     if not isinstance(raw, list) or not raw:
         errs.append("tasks: must be a non-empty list")
         return []
@@ -172,7 +186,7 @@ def _check_tasks(lab_dir: Path, raw: Any, errs: list[str]) -> list[Task]:
         if kind == "quiz":
             tasks.append(_check_quiz(task, tid, errs))
         elif kind == "hands-on":
-            tasks.append(_check_hands_on(lab_dir, task, tid, errs))
+            tasks.append(_check_hands_on(lab_dir, task, tid, errs, need_hint))
         else:
             errs.append(f"task {tid}: kind must be one of {', '.join(KINDS)}")
     return tasks
@@ -235,7 +249,10 @@ def _validate(lab_dir: Path, data: Any) -> tuple[Lab | None, list[str]]:
         if not _valid_hostname(d):
             errs.append(f"allow_domains: {d!r} is not a plain lowercase hostname")
     course = _check_course_fields(data, errs)
-    tasks = _check_tasks(lab_dir, data.get("tasks"), errs)
+    has_theory = _both_langs(lab_dir, "theory")
+    if course == "java" and not has_theory:
+        errs.append("theory missing: theory.en.md and theory.he.md are required for java")
+    tasks = _check_tasks(lab_dir, data.get("tasks"), errs, need_hint=course == "java")
     if errs:
         return None, errs
     return (
@@ -255,6 +272,7 @@ def _validate(lab_dir: Path, data: Any) -> tuple[Lab | None, list[str]]:
             sudo=data.get("sudo", False),
             fast_lab_min=fast_min,
             course=course,
+            has_theory=has_theory,
         ),
         errs,
     )
