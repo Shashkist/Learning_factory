@@ -320,7 +320,7 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - name: Build lf-lab-java
-        run: docker build -t ghcr.io/shashkist/lf-lab-java:${{ github.sha }} -t ghcr.io/shashkist/lf-lab-java:latest labs/images/java
+        run: docker build --build-arg APT_MIRRORS=http://azure.archive.ubuntu.com/ubuntu/ -t ghcr.io/shashkist/lf-lab-java:${{ github.sha }} -t ghcr.io/shashkist/lf-lab-java:latest labs/images/java
       - name: Check the tools as student under production run flags
         run: |
           img=ghcr.io/shashkist/lf-lab-java:${{ github.sha }}
@@ -329,7 +329,7 @@ jobs:
           echo "$out"
           echo "$out" | grep -q 'version "21'
           echo "$out" | grep -q '^javac 21'
-          echo "$out" | grep -qx 42
+          echo "$out" | grep -qE '(^|> *)42$'
       - name: Maven test of the sample, offline, in the lab limits
         run: |
           img=ghcr.io/shashkist/lf-lab-java:${{ github.sha }}

@@ -4,7 +4,21 @@ LABEL org.opencontainers.image.source="https://github.com/Shashkist/Learning_fac
       org.opencontainers.image.description="Learning Factory Java lab image (JDK 21, Maven, offline repository)" \
       lf="1"
 
-RUN apt-get update \
+# Space-separated Ubuntu mirrors tried before archive.ubuntu.com; empty keeps the stock apt sources (#545).
+ARG APT_MIRRORS=""
+
+RUN printf 'Acquire::Retries "3";\nAcquire::http::Timeout "30";\n' > /etc/apt/apt.conf.d/80-lf-retries \
+ && if [ -n "$APT_MIRRORS" ]; then \
+      ( \
+        set -f; \
+        for m in $APT_MIRRORS; do \
+          printf '%s\tpriority:1\n' "$m"; \
+        done \
+      ) > /etc/apt/lf-mirrors.txt \
+      && echo http://archive.ubuntu.com/ubuntu/ >> /etc/apt/lf-mirrors.txt \
+      && sed -i 's|^URIs:.*|URIs: mirror+file:/etc/apt/lf-mirrors.txt|' /etc/apt/sources.list.d/ubuntu.sources; \
+    fi \
+ && apt-get update \
  && apt-get install -y --no-install-recommends ca-certificates openjdk-21-jdk-headless maven \
  && rm -rf /var/lib/apt/lists/* \
  && useradd --uid 1001 --create-home --home-dir /home/student --shell /bin/bash student
