@@ -322,6 +322,9 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - name: Build lf-lab-java
         run: docker build --build-arg APT_MIRRORS=http://azure.archive.ubuntu.com/ubuntu/ -t ghcr.io/shashkist/lf-lab-java:${{ github.sha }} -t ghcr.io/shashkist/lf-lab-java:latest labs/images/java
+      - name: Check the built image has the stock apt sources back (#545)
+        run: |
+          docker run --rm --entrypoint sh ghcr.io/shashkist/lf-lab-java:${{ github.sha }} -c "grep -q '^URIs: http://archive.ubuntu.com/ubuntu/' /etc/apt/sources.list.d/ubuntu.sources && ! grep -q mirror+file /etc/apt/sources.list.d/ubuntu.sources && ! test -e /etc/apt/lf-mirrors.txt && ! test -e /etc/apt/ubuntu.sources.lf-orig && ! ls /var/lib/apt/lists/ | grep -q -e InRelease -e Packages"
       - name: Check the tools as student under production run flags
         run: |
           img=ghcr.io/shashkist/lf-lab-java:${{ github.sha }}
@@ -348,7 +351,27 @@ jobs:
           img=ghcr.io/shashkist/lf-lab-java:${{ github.sha }}
           # the sample is the seed pom plus the sources the image seeds from
           rm -rf "$RUNNER_TEMP/sample" && mkdir -p "$RUNNER_TEMP/sample" && cp -r labs/images/java/sample/src "$RUNNER_TEMP/sample/" && cp labs/images/java/m2-seed/pom.xml "$RUNNER_TEMP/sample/"
-          tar -C "$RUNNER_TEMP/sample" -cf - . | docker run -i --rm --cap-drop ALL --security-opt no-new-privileges --entrypoint sh -u student -w /home/student --memory 512m --memory-swap 512m --cpus 1 --network none "$img" -c 'mkdir sample && tar -xf - -C sample && cd sample && mvn -o -q test && mvn -o -q package'
+          tar -C "$RUNNER_TEMP/sample" -cf - . | docker run -i --rm --cap-drop ALL --security-opt no-new-privileges --entrypoint sh -u student -w /home/student --memory 512m --memory-swap 512m --cpus 1 --network none "$img" -c 'mkdir sample && tar -xf - -C sample && cd sample && mvn -o -q test && mvn -o -q package && mvn -B -q clean test'
+      - name: JVM options and offline Maven reach the student's terminal (su - student)
+        run: |
+          img=ghcr.io/shashkist/lf-lab-java:${{ github.sha }}
+          docker run -d --name lab-java-env --cap-drop ALL --cap-add SETUID --cap-add SETGID --security-opt no-new-privileges -e LF_BASE_PATH=/s/x/term/ --memory 384m --memory-swap 384m --cpus 0.5 --pids-limit 256 --network none --tmpfs /var/log/lf:size=16m,mode=0700 --tmpfs /home/student:size=128m,mode=0755,uid=1001,gid=1001,exec --tmpfs /tmp:size=64m,mode=1777,exec "$img"
+          for i in $(seq 1 50); do
+            docker exec lab-java-env pgrep -x ttyd >/dev/null && break
+            sleep 0.2
+          done
+          out=$(docker exec lab-java-env su - student -c 'echo "OPTS=[$JAVA_TOOL_OPTIONS]"; java -XX:+PrintFlagsFinal -version 2>&1 | grep -E " MaxHeapSize | TieredStopAtLevel "; test -f ~/.m2/settings.xml && echo SETTINGS=ok')
+          echo "$out"
+          echo "$out" | grep -q 'OPTS=\[.*-Xmx256m'
+          echo "$out" | grep -qE 'MaxHeapSize +:?= 268435456'
+          echo "$out" | grep -qE 'TieredStopAtLevel +:?= 1 '
+          echo "$out" | grep -q 'SETTINGS=ok'
+          # the sample, through the terminal path, without -o
+          rm -rf "$RUNNER_TEMP/sample" && mkdir -p "$RUNNER_TEMP/sample" && cp -r labs/images/java/sample/src "$RUNNER_TEMP/sample/" && cp labs/images/java/m2-seed/pom.xml "$RUNNER_TEMP/sample/"
+          tar -C "$RUNNER_TEMP/sample" -cf - . | docker exec -i -u student -w /home/student lab-java-env sh -c 'mkdir sample && tar -xf - -C sample'
+          docker exec lab-java-env su - student -c 'cd sample && mvn -B clean test' | tee "$RUNNER_TEMP/mvn.log"
+          grep -q 'BUILD SUCCESS' "$RUNNER_TEMP/mvn.log"
+          docker rm -f lab-java-env
       - name: Hello world starts in under 2 s at 384 MB
         run: |
           img=ghcr.io/shashkist/lf-lab-java:${{ github.sha }}

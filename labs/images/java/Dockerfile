@@ -11,7 +11,8 @@ ARG TTYD_SHA256=8a217c968aba172e0dbf3f34447218dc015bc4d5e59bf51db2f2cd12b7be4f55
 
 RUN printf 'Acquire::Retries "3";\nAcquire::http::Timeout "30";\n' > /etc/apt/apt.conf.d/80-lf-retries \
  && if [ -n "$APT_MIRRORS" ]; then \
-      ( \
+      cp /etc/apt/sources.list.d/ubuntu.sources /etc/apt/ubuntu.sources.lf-orig \
+      && ( \
         set -f; \
         for m in $APT_MIRRORS; do \
           printf '%s\tpriority:1\n' "$m"; \
@@ -22,19 +23,26 @@ RUN printf 'Acquire::Retries "3";\nAcquire::http::Timeout "30";\n' > /etc/apt/ap
     fi \
  && apt-get update \
  && apt-get install -y --no-install-recommends ca-certificates curl tini nano less procps openjdk-21-jdk-headless maven \
+ && if [ -f /etc/apt/ubuntu.sources.lf-orig ]; then \
+      mv /etc/apt/ubuntu.sources.lf-orig /etc/apt/sources.list.d/ubuntu.sources; \
+    fi \
+ && rm -f /etc/apt/lf-mirrors.txt \
  && rm -rf /var/lib/apt/lists/* \
  && curl -fsSL --retry 5 --retry-delay 5 --retry-all-errors --max-time 120 -o /usr/local/bin/ttyd \
       "https://github.com/tsl0922/ttyd/releases/download/${TTYD_VERSION}/ttyd.x86_64" \
  && echo "${TTYD_SHA256}  /usr/local/bin/ttyd" | sha256sum -c - \
  && chmod 0755 /usr/local/bin/ttyd \
  && useradd --uid 1001 --create-home --home-dir /home/student --shell /bin/bash student \
+ && groupadd team \
+ && usermod -aG team student \
  && mkdir -p /var/log/lf \
  && chown root:root /var/log/lf \
  && chmod 0700 /var/log/lf
 
 # Fill /opt/m2 once at build time, then make it read-only: labs have no network.
 # The seed builds the real sample (JUnit test, H2 + Hibernate entity) through `package`, so the
-# surefire, jar and install plugins are cached too. Downloads are bounded (connect/request timeouts).
+# clean, resources, compiler, surefire and jar plugins are cached. `mvn install` cannot work: it
+# needs to write to the read-only repository. Downloads are bounded (connect/request timeouts).
 COPY m2-seed/pom.xml /tmp/seed/pom.xml
 COPY sample/src /tmp/seed/src
 RUN mkdir -p /opt/m2 \
@@ -45,10 +53,16 @@ RUN mkdir -p /opt/m2 \
  && chmod -R a-w /opt/m2 \
  && rm -rf /tmp/seed
 
+# Maven honours <offline> only in user settings: install the file for the student too (the entrypoint
+# copies /etc/skel into the tmpfs home that hides /home/student).
 COPY settings.xml /etc/maven/settings.xml
+COPY --chown=student:student settings.xml /home/student/.m2/settings.xml
+COPY settings.xml /etc/skel/.m2/settings.xml
 
 # Serial GC, small heap, class-data sharing, C1 only: fits a 384 MB lab and starts fast.
+# `su - student` clears the environment, so the same options go to /etc/environment (pam_env, read by su).
 ENV JAVA_TOOL_OPTIONS="-XX:+UseSerialGC -Xmx256m -Xshare:auto -XX:TieredStopAtLevel=1"
+RUN echo 'JAVA_TOOL_OPTIONS="-XX:+UseSerialGC -Xmx256m -Xshare:auto -XX:TieredStopAtLevel=1"' >> /etc/environment
 
 COPY entrypoint.sh /usr/local/bin/lf-entrypoint
 RUN chmod 0755 /usr/local/bin/lf-entrypoint
