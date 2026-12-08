@@ -2456,3 +2456,9 @@ in force · factory · 2026-12-08 · revertible
 **Why.** The base-copy exam-integrity check cannot let one PR change both the exam and the CI that runs it; code first keeps main green between the two PRs.
 **Alternatives.** None that keep exam integrity.
 **Revert.** Revert PR 1 (removes the image, its CI job and the deploy pull line).
+
+**Amendment 1 (review round 2 of #858, the last, CHANGES at 0ae3d0b).**
+Decides: #858 round 3
+
+Round 2 found two blocking faults, both real and both cheap: `JAVA_TOOL_OPTIONS` set by `ENV` never reaches the student's terminal (`su - student` clears the environment), and `<offline>` in the global `/etc/maven/settings.xml` is ignored by Maven, so `mvn clean` without `-o` goes online. Fixed in one code commit on the same branch, no exam change: the options are also written to `/etc/environment` (read by `pam_env` for `su`), the settings file is also installed as the student's user settings (`/etc/skel/.m2/settings.xml` and the image's `/home/student/.m2/settings.xml`), and the `image-java` CI job checks both from `su - student` (the JVM flags, and `mvn -B clean test` without `-o` under `--network none`). The cheap non-blocking notes go in the same commit: drop the sudo branch from the Java entrypoint (no sudo in the image), restore the stock apt sources after an `APT_MIRRORS` build, add the student to the `team` group as in term, correct the Dockerfile comment about `install`. A fresh reviewer verifies the fix and re-runs the round 1 and 2 repros as round 3. The exam (5212168) keeps pinning the `ENV` line and the global settings file; both stay.
+**Revert.** Revert the fix commit; the round 2 behaviour comes back.
