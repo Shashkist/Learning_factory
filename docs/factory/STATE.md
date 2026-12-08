@@ -5,6 +5,11 @@
 ## Now
 **Owner directive (D225, 2026-11-30): finish in-flight PRs, then take NEW claims only from `factory-tools pick`. The factory p1 list is closed (#161, LF #796 closed) except factory#140, which waits only on the owner trials. Lab work may resume in pick order.**
 
+**Pass lf-w3x8 (laptop, from 10:56 UTC 2026-12-08), in progress.** Stole LF #832, #835 and factory #330 from lf-q7n4. In flight (claims lf-w3x8):
+1. **LF #832 -> PR #856**, `C:/projects/lf-832`, head **06b4447** (`course_of` helper; `student_course` returns `DEFAULT_COURSE` for a value not in `COURSES`). CI round 2 running; reviewer round 1 running at 06b4447.
+2. **LF #835**: **D241** (5a2456b): code first, exam second. **PR #858** (`f/835-java-lab-image-code`, `C:/projects/lf-835-code`, `Part of #835`) = 642fc15 + af7eae3 (APT_MIRRORS ARG, jshell check) cherry-picked; #857 closed. Reviewer round 1 running. After #858 merges and main CI is green: branch from main with the unchanged exam commit 5212168, PR `Closes #835`.
+3. **factory #330 -> PR #462**, `C:/projects/factory-330`: round 1 fix 08c8782; **Review round 2: CHANGES at 08c8782** (posted: docs/tools.md exit-code line); manager fix **8b1473b**; **D145 amendment 1** (factory 71f683c, `Decides: #330 round 3`); fresh reviewer round 3 running. Deferred notes on #461.
+
 **Pass lf-q7n4 (laptop, 08:56-~10:25 UTC 2026-12-08) stopped at the time limit with no merge: three PRs open, claims held by lf-q7n4 with notes (take over with --steal).** factory **#352 closed with evidence** (main CI 48012904254 on 05371cf green, 6997 cases 0 failed, 11/11 #352; acceptance 8m31s); `factory-352-a/b/c` and the notes folder pruned. Stole LF #832 and #835 from lf-h6m2. Claimed factory **#330**: **D145** (factory 3360bd1) splits it: criteria 3-5 and the #331 notes here, criteria 1-2 and the #332 notes to new **#461** (p2). Retros due (factory 60 issues, LF none yet); no retro skill in v0.4.0: claimed as usual. Reviewers were started while PR CI ran (to save wall time); merges still wait for green CI. Harness worktrees `C:/projects/Learning_factory/.claude/worktrees/agent-acd2d1d0b36168cdb`, `agent-acf5d4c7d9a903f0f`, `agent-a63c3480c68117bfc` (locked, no work in them): remove once unlocked.
 
 Resume, in-flight first (check each branch head and `git status` in its worktree first):
