@@ -22,7 +22,7 @@ from pydantic import (
 
 from app import auth, db
 from app.auth import current_admin, db_guard
-from app.content import DEFAULT_COURSE, Course
+from app.content import DEFAULT_COURSE, Course, course_of
 from app.smoke import NOT_SMOKE_SQL, is_smoke_cohort
 
 T = db.SCHEMA
@@ -128,7 +128,7 @@ def _cohort(row: Any) -> dict[str, Any]:
         "name": row["name"],
         "access_until": row["access_until"].isoformat(),
         "students": row["students"],
-        "course": row["course"],
+        "course": course_of(row),
     }
 
 

@@ -7,7 +7,7 @@ from fastapi import APIRouter, Depends, HTTPException, Request
 
 from app import db
 from app.auth import Principal, current_student, db_guard
-from app.content import Lab
+from app.content import Lab, course_of
 from app.sessions import LIVE_STATUSES, student_course
 
 T = db.SCHEMA
@@ -61,7 +61,7 @@ async def catalog(
     for r in sessions:
         by_lab.setdefault(r["lab_id"], []).append(r)
     labs = sorted(
-        (x for x in state.labs.values() if x.status == "published" and x.course == course),
+        (x for x in state.labs.values() if x.status == "published" and course_of(x) == course),
         key=lambda x: (x.module, x.lesson, x.id),
     )
     out: list[dict[str, Any]] = []

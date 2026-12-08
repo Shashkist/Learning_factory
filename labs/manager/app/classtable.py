@@ -11,7 +11,7 @@ from fastapi import APIRouter, Depends, HTTPException, Query, Request, Response
 
 from app import auth, db
 from app.auth import current_admin, db_guard
-from app.content import DEFAULT_COURSE, Course, Lab
+from app.content import DEFAULT_COURSE, Course, Lab, course_of
 from app.smoke import NOT_SMOKE_SQL
 
 T = db.SCHEMA
@@ -39,7 +39,7 @@ def published(labs: dict[str, Lab], course: str | None = None) -> list[Lab]:
     found = [
         lab
         for lab in labs.values()
-        if lab.status == "published" and (course is None or lab.course == course)
+        if lab.status == "published" and (course is None or course_of(lab) == course)
     ]
     return sorted(found, key=lambda lab: (lab.module, lab.lesson, lab.id))
 

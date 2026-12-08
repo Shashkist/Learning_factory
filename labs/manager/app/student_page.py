@@ -15,7 +15,7 @@ from pydantic import BaseModel, Field, StrictBool, field_validator
 from app import auth, db
 from app.auth import current_admin, db_guard
 from app.classtable import SEEN_SQL, cell_status, published
-from app.content import Lab
+from app.content import Lab, course_of
 from app.smoke import NOT_SMOKE_SQL
 from app.teacher import Day, read_body
 
@@ -241,7 +241,7 @@ async def _student(pool: Any, key: str) -> Row:
 
 async def _page(request: Request, pool: Any, key: str) -> dict[str, Any]:
     s = await _student(pool, key)
-    labs = published(getattr(request.app.state, "labs", {}), s["course"])
+    labs = published(getattr(request.app.state, "labs", {}), course_of(s))
     ids = [lab.id for lab in labs]
     h = s["id_hash"]
     return assemble(
@@ -292,7 +292,8 @@ async def dismiss_flag(key: str, flag_id: str, request: Request) -> dict[str, An
     pool = auth._pool(request)
     with db_guard():
         s = await _student(pool, key)
-        ids = [lab.id for lab in published(getattr(request.app.state, "labs", {}), s["course"])]
+        labs = published(getattr(request.app.state, "labs", {}), course_of(s))
+        ids = [lab.id for lab in labs]
         parsed = parse_flag_id(flag_id)
         if parsed is None:
             raise HTTPException(404, "unknown_flag")

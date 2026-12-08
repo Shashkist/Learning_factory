@@ -21,6 +21,15 @@ KINDS = ("quiz", "hands-on")
 Course = Literal["multi-engineering", "java"]
 COURSES = ("multi-engineering", "java")
 DEFAULT_COURSE: Course = "multi-engineering"
+
+
+def course_of(item: Any) -> str:
+    """Course of a lab or a row; one without a course is in the default course."""
+    try:
+        got = item["course"]
+    except (KeyError, TypeError):
+        got = getattr(item, "course", None)
+    return str(got or DEFAULT_COURSE)
 # course -> module -> (first lesson, last lesson); multi-engineering is the v2 plan (D16, D191)
 COURSE_LESSONS: dict[str, dict[int, tuple[int, int]]] = {
     "multi-engineering": {
