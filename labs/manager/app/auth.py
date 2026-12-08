@@ -12,6 +12,7 @@ import ipaddress
 import logging
 import math
 import os
+import re
 import secrets
 import socket
 import threading
@@ -71,6 +72,36 @@ def valid_id(raw_id: str) -> bool:
     Cohort/student import must apply the same rule, or a student could not log in."""
     norm = normalize(raw_id)
     return norm.isascii() and norm.isdigit() and len(norm) <= MAX_ID_LEN
+
+
+_USERNAME_RE = re.compile(r"[a-z][a-z0-9._-]{2,31}")
+
+
+def normalize_username(raw: str) -> str:
+    """Strip, then lowercase."""
+    return raw.strip().lower()
+
+
+def valid_username(raw: str) -> bool:
+    """ASCII letter first, then 2..31 of letters, digits, dot, underscore, hyphen."""
+    return _USERNAME_RE.fullmatch(normalize_username(raw)) is not None
+
+
+def username_hash(raw: str, secret: str) -> str:
+    """Hex HMAC-SHA256 of "u:" + the normalized username: what students.id_hash holds for one."""
+    msg = "u:" + normalize_username(raw)
+    return hmac.new(secret.encode(), msg.encode(), hashlib.sha256).hexdigest()
+
+
+def login_hash(raw: str, secret: str) -> tuple[str, str] | None:
+    """(hash, "id" | "username") by the shape of the input; None when it is neither."""
+    if valid_id(raw):
+        h = id_hash(raw, secret)
+        if h:
+            return h, "id"
+    if valid_username(raw):
+        return username_hash(raw, secret), "username"
+    return None
 
 
 def hash_password(password: str) -> str:
@@ -560,7 +591,7 @@ def _today() -> dt.date:
 
 
 _STUDENT_SQL = f"""
-select s.name, s.disabled, c.password_hash,
+select s.name, s.disabled, c.password_hash, c.signin,
        coalesce(s.access_until, c.access_until) as until
 from {T}.students s join {T}.cohorts c on c.id = s.cohort_id
 where s.id_hash = $1
@@ -643,7 +674,8 @@ async def login(body: StudentLogin, request: Request, response: Response) -> dic
     secret = os.environ.get("LF_ID_SECRET")
     if not secret:
         raise HTTPException(503, "login not configured")
-    h = id_hash(body.id, secret) if valid_id(body.id) else ""
+    found = login_hash(body.id, secret)
+    h, kind = found if found else ("", "")
     keys = (
         (f"ip:{client_ip(request)}", _env_limit("LF_LOGIN_IP_LIMIT")),
         (f"id:{h}" if h else "", _env_limit("LF_LOGIN_ID_LIMIT")),
@@ -657,12 +689,14 @@ async def login(body: StudentLogin, request: Request, response: Response) -> dic
     try:
         with db_guard():
             row = await pool.fetchrow(_STUDENT_SQL, h)
+        if row is not None and row["signin"] != kind:
+            row = None  # a hash of the other kind: fails like an unknown student
         ok = await verify_password(row["password_hash"] if row else None, body.password)
     except HTTPException:
         limiter.forgive(*keys)
         raise
     if row is None or not ok:
-        log.info("student login failed (id %s)", h[:8])
+        log.info("student login failed (%s %s)", kind, h[:8])
         raise _invalid()
     limiter.forgive(*keys)
     if row["disabled"]:
