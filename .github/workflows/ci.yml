@@ -311,6 +311,7 @@ jobs:
     concurrency:
       group: image-java-${{ github.ref }}
       cancel-in-progress: false
+    timeout-minutes: 30
     # Push only an image whose docker exam job passed.
     needs: docker
     runs-on: ubuntu-latest
@@ -330,10 +331,24 @@ jobs:
           echo "$out" | grep -q 'version "21'
           echo "$out" | grep -q '^javac 21'
           echo "$out" | grep -qE '(^|> *)42$'
-      - name: Maven test of the sample, offline, in the lab limits
+      - name: Start a lab session the way the manager does (ttyd comes up)
         run: |
           img=ghcr.io/shashkist/lf-lab-java:${{ github.sha }}
-          tar -C labs/images/java/sample -cf - . | docker run -i --rm --cap-drop ALL --security-opt no-new-privileges --entrypoint sh -u student -w /home/student --memory 512m --memory-swap 512m --cpus 1 --network none "$img" -c 'mkdir sample && tar -xf - -C sample && cd sample && mvn -o -q test'
+          docker run -d --name lab-java-smoke --cap-drop ALL --cap-add SETUID --cap-add SETGID --security-opt no-new-privileges -e LF_BASE_PATH=/s/x/term/ --memory 512m --memory-swap 512m --cpus 0.5 --pids-limit 256 --network none --tmpfs /var/log/lf:size=16m,mode=0700 --tmpfs /home/student:size=128m,mode=0755,uid=1001,gid=1001,exec --tmpfs /tmp:size=64m,mode=1777,exec "$img"
+          for i in $(seq 1 50); do
+            docker exec lab-java-smoke pgrep -x ttyd >/dev/null && break
+            test "$(docker inspect -f '{{.State.Running}}' lab-java-smoke)" = true
+            sleep 0.2
+          done
+          docker exec lab-java-smoke pgrep -x ttyd
+          docker exec lab-java-smoke su - student -c 'id -un; java -version 2>&1 | head -n1'
+          docker rm -f lab-java-smoke
+      - name: Maven test and package of the sample, offline, in the lab limits
+        run: |
+          img=ghcr.io/shashkist/lf-lab-java:${{ github.sha }}
+          # the sample is the seed pom plus the sources the image seeds from
+          rm -rf "$RUNNER_TEMP/sample" && mkdir -p "$RUNNER_TEMP/sample" && cp -r labs/images/java/sample/src "$RUNNER_TEMP/sample/" && cp labs/images/java/m2-seed/pom.xml "$RUNNER_TEMP/sample/"
+          tar -C "$RUNNER_TEMP/sample" -cf - . | docker run -i --rm --cap-drop ALL --security-opt no-new-privileges --entrypoint sh -u student -w /home/student --memory 512m --memory-swap 512m --cpus 1 --network none "$img" -c 'mkdir sample && tar -xf - -C sample && cd sample && mvn -o -q test && mvn -o -q package'
       - name: Hello world starts in under 2 s at 384 MB
         run: |
           img=ghcr.io/shashkist/lf-lab-java:${{ github.sha }}

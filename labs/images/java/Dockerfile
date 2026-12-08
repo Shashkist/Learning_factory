@@ -6,6 +6,8 @@ LABEL org.opencontainers.image.source="https://github.com/Shashkist/Learning_fac
 
 # Space-separated Ubuntu mirrors tried before archive.ubuntu.com; empty keeps the stock apt sources (#545).
 ARG APT_MIRRORS=""
+ARG TTYD_VERSION=1.7.7
+ARG TTYD_SHA256=8a217c968aba172e0dbf3f34447218dc015bc4d5e59bf51db2f2cd12b7be4f55
 
 RUN printf 'Acquire::Retries "3";\nAcquire::http::Timeout "30";\n' > /etc/apt/apt.conf.d/80-lf-retries \
  && if [ -n "$APT_MIRRORS" ]; then \
@@ -19,17 +21,27 @@ RUN printf 'Acquire::Retries "3";\nAcquire::http::Timeout "30";\n' > /etc/apt/ap
       && sed -i 's|^URIs:.*|URIs: mirror+file:/etc/apt/lf-mirrors.txt|' /etc/apt/sources.list.d/ubuntu.sources; \
     fi \
  && apt-get update \
- && apt-get install -y --no-install-recommends ca-certificates openjdk-21-jdk-headless maven \
+ && apt-get install -y --no-install-recommends ca-certificates curl tini nano less procps openjdk-21-jdk-headless maven \
  && rm -rf /var/lib/apt/lists/* \
- && useradd --uid 1001 --create-home --home-dir /home/student --shell /bin/bash student
+ && curl -fsSL --retry 5 --retry-delay 5 --retry-all-errors --max-time 120 -o /usr/local/bin/ttyd \
+      "https://github.com/tsl0922/ttyd/releases/download/${TTYD_VERSION}/ttyd.x86_64" \
+ && echo "${TTYD_SHA256}  /usr/local/bin/ttyd" | sha256sum -c - \
+ && chmod 0755 /usr/local/bin/ttyd \
+ && useradd --uid 1001 --create-home --home-dir /home/student --shell /bin/bash student \
+ && mkdir -p /var/log/lf \
+ && chown root:root /var/log/lf \
+ && chmod 0700 /var/log/lf
 
 # Fill /opt/m2 once at build time, then make it read-only: labs have no network.
-# The seed runs a real *Test so surefire's JUnit platform provider is cached too.
+# The seed builds the real sample (JUnit test, H2 + Hibernate entity) through `package`, so the
+# surefire, jar and install plugins are cached too. Downloads are bounded (connect/request timeouts).
 COPY m2-seed/pom.xml /tmp/seed/pom.xml
-RUN mkdir -p /opt/m2 /tmp/seed/src/test/java/s \
- && printf 'package s;\nimport org.junit.jupiter.api.Test;\nclass SeedTest{@Test void t(){}}\n' > /tmp/seed/src/test/java/s/SeedTest.java \
+COPY sample/src /tmp/seed/src
+RUN mkdir -p /opt/m2 \
  && cd /tmp/seed \
- && mvn -q -B test dependency:go-offline -Dmaven.repo.local=/opt/m2 \
+ && mvn -q -B package dependency:go-offline -Dmaven.repo.local=/opt/m2 \
+      -Daether.connector.connectTimeout=30000 -Daether.connector.requestTimeout=60000 \
+      -Dmaven.wagon.http.retryHandler.count=3 \
  && chmod -R a-w /opt/m2 \
  && rm -rf /tmp/seed
 
@@ -37,3 +49,11 @@ COPY settings.xml /etc/maven/settings.xml
 
 # Serial GC, small heap, class-data sharing, C1 only: fits a 384 MB lab and starts fast.
 ENV JAVA_TOOL_OPTIONS="-XX:+UseSerialGC -Xmx256m -Xshare:auto -XX:TieredStopAtLevel=1"
+
+COPY entrypoint.sh /usr/local/bin/lf-entrypoint
+RUN chmod 0755 /usr/local/bin/lf-entrypoint
+
+ENV LF_BASE_PATH=/
+EXPOSE 7681
+# Same terminal layer as the term image: ttyd runs as root, `su - student` drops to the student.
+ENTRYPOINT ["/usr/bin/tini", "--", "/usr/local/bin/lf-entrypoint"]
