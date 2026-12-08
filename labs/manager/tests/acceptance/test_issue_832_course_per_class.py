@@ -116,6 +116,9 @@ def write_lab(root: Path, lab_id, course, module, lesson, status="published", wh
     for lang in ("en", "he"):
         (td / f"task.{lang}.md").write_text("# Task\n\nBODY\n", encoding="utf-8")
         (td / f"solution.{lang}.md").write_text("SOLUTION-x\n", encoding="utf-8")
+        if course == JAVA:  # spec section 6 P3: a java lab needs theory, a hands-on task a hint
+            (d / f"theory.{lang}.md").write_text(f"# Theory {lab_id}\n", encoding="utf-8")
+            (td / f"hint.{lang}.md").write_text("HINT-x\n", encoding="utf-8")
     (td / "setup.sh").write_text("#!/bin/sh\nexit 0\n", encoding="utf-8")
     (td / "check.sh").write_text("#!/bin/sh\nexit 0\n", encoding="utf-8")
     for name in ("setup.sh", "check.sh"):
