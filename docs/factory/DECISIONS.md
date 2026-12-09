@@ -2560,3 +2560,10 @@ in force · 2026-12-09 · revertible
 **Why.** The cap turns an invisible hang into a named failure, and the table refresh balances the shards. Neither touches `ci.yml`, so #891 and #893 do not need to be re-applied (D249).
 **Alternatives.** Add a ninth or tenth shard now (edits `ci.yml` and the #727, #774 and #815 exams, and adds runner load). Raise the step timeout (hides the hang).
 **Revert.** Revert the #885 squash commit.
+
+**Amendment 1 (2026-12-09, pass lf-w3c6; `Decides: #898 round 1`).** Round 1 of PR #898 measured the #835 build in recent shards at 48.9-319.4 s (319.4 s on main 48350802184; 237.7 s on 48329955776's re-run) and the same Dockerfile's `image-java` step at up to 389 s. A 300 s cap would kill healthy builds on a slow-mirror day, and a killed apt step is not cached, so the retry starts from zero. It also retried after any non-zero exit, which lets an intermittent real build failure pass. Point 1 becomes:
+- attempt 1 is capped at **540 s** (39 % over the slowest build seen);
+- **only a timeout** is retried, once, capped at **300 s**, so the build costs at most 840 s (shard 7 in #899's packing: 1434 s measured, at most about 2200 s with two timeouts, under the 2400 s step);
+- a non-zero exit fails the fixture at once with its own message; the failure line keeps every attempt's reason (a timeout then a failure names both);
+- no assertion changes. The exam-writer makes this as an exam-only commit on `f/885-java-build-cap`, and the PR body's build times are corrected.
+Alternatives: 2 x 450 s (less headroom on attempt 1, where the cache is cold anyway); 600 s plus a shared 800 s deadline (more code in an exam fixture). Revert: set the caps back in that commit. The PR closing #885 is now #898 (`Closes #885`); #899 (table) merges first as `Part of #885`.
