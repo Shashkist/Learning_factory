@@ -26,7 +26,7 @@ const MOVE = /\/api\/sessions\/[0-9a-f-]{36}\/tasks\/current\/(next|skip)$/;
 async function startLab(page: Page, labId: string, labTitle: string): Promise<string> {
   await page.addInitScript(() => window.localStorage.setItem("lf-lang", "en"));
   await page.goto("/");
-  await page.getByLabel("ID number").fill(need("LF_E2E_ID"));
+  await page.getByLabel("ID or username").fill(need("LF_E2E_ID"));
   await page.getByLabel("Class password").fill(need("LF_E2E_PASSWORD"));
   await page.getByRole("button", { name: "Sign in", exact: true }).click();
   await expect(page.getByRole("heading", { name: "My labs" })).toBeVisible();

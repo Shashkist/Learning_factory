@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 
+import { CourseSwitch, courseParam, useCourse } from "./CourseSwitch";
 import { useI18n } from "./i18n";
 import { localStamp } from "./localStamp";
 
@@ -24,6 +25,7 @@ async function gone(r: Response): Promise<boolean> {
 
 export default function LiveSessions({ open }: { open: (key: string) => void }) {
   const { t, lang } = useI18n();
+  const [course, setCourse] = useCourse();
   const [rows, setRows] = useState<Sess[] | null>(null);
   const [failed, setFailed] = useState(false);
   const [asking, setAsking] = useState<string[]>([]); // ids with an open confirm
@@ -31,14 +33,25 @@ export default function LiveSessions({ open }: { open: (key: string) => void }) 
   const [endFailed, setEndFailed] = useState(false);
 
   useEffect(() => {
-    fetch("/api/admin/live", { credentials: "same-origin" })
+    let stale = false;
+    setRows(null);
+    setFailed(false);
+    const param = courseParam(course);
+    fetch(`/api/admin/live${param ? `?course=${param}` : ""}`, { credentials: "same-origin" })
       .then((r) => {
         if (!r.ok) throw new Error(String(r.status));
         return r.json();
       })
-      .then((body) => setRows((body as { sessions: Sess[] }).sessions))
-      .catch(() => setFailed(true));
-  }, []);
+      .then((body) => {
+        if (!stale) setRows((body as { sessions: Sess[] }).sessions);
+      })
+      .catch(() => {
+        if (!stale) setFailed(true);
+      });
+    return () => {
+      stale = true;
+    };
+  }, [course]);
 
   const ask = (id: string, on: boolean) =>
     setAsking((a) => (on ? [...a, id] : a.filter((x) => x !== id)));
@@ -67,6 +80,7 @@ export default function LiveSessions({ open }: { open: (key: string) => void }) 
   return (
     <section className="teacher-page">
       <h1>{t("admin.live.title")}</h1>
+      <CourseSwitch course={course} onChange={setCourse} />
       {failed && <p role="alert">{t("admin.live.error")}</p>}
       {endFailed && <p role="alert">{t("admin.live.end_error")}</p>}
       {rows && rows.length === 0 && <p>{t("admin.live.empty")}</p>}

@@ -1,13 +1,14 @@
 import { useEffect, useState } from "react";
 
+import { CourseSwitch, courseParam, useCourse } from "./CourseSwitch";
 import { useI18n } from "./i18n";
 import { localStamp } from "./localStamp";
 
-type Cell = { status: string; flag: boolean; solution_viewed?: boolean };
+type Cell = { status: string; flag: boolean; solution_viewed?: boolean; hint_viewed?: boolean };
 type Row = { key?: string; name: string; cohort: string; last_activity: string | null; cells: Record<string, Cell> };
 type Lab = { id: string; title: { en: string; he: string } };
 type Table = { labs: Lab[]; rows: Row[] };
-type Cohort = { id: number; name: string };
+type Cohort = { id: number; name: string; course?: string };
 
 function mark(status: string): string {
   if (status === "done") return "✓";
@@ -16,6 +17,7 @@ function mark(status: string): string {
 
 export default function ClassTable({ open }: { open?: (key: string) => void } = {}) {
   const { t, lang } = useI18n();
+  const [course, setCourse] = useCourse();
   const [cohort, setCohort] = useState("");
   const [flagged, setFlagged] = useState(false);
   const [cohorts, setCohorts] = useState<Cohort[]>([]);
@@ -25,6 +27,7 @@ export default function ClassTable({ open }: { open?: (key: string) => void } = 
   const query = new URLSearchParams();
   if (cohort) query.set("cohort", cohort);
   if (flagged) query.set("flagged", "1");
+  if (courseParam(course)) query.set("course", course);
   const qs = query.toString() ? `?${query.toString()}` : "";
 
   useEffect(() => {
@@ -60,11 +63,12 @@ export default function ClassTable({ open }: { open?: (key: string) => void } = 
     <section className="teacher-page">
       <h1>{t("admin.class.title")}</h1>
       <div className="toolbar">
+      <CourseSwitch course={course} onChange={setCourse} />
       <label>
         {t("admin.class.cohort")}
         <select value={cohort} onChange={(e) => setCohort(e.target.value)}>
           <option value="">{t("admin.class.all_cohorts")}</option>
-          {cohorts.map((c) => (
+          {cohorts.filter((c) => (c.course ?? "multi-engineering") === course).map((c) => (
             <option key={c.id} value={String(c.id)}>
               {c.name}
             </option>
@@ -123,6 +127,11 @@ export default function ClassTable({ open }: { open?: (key: string) => void } = 
                       {c.solution_viewed && (
                         <span role="img" aria-label={t("admin.class.solution_viewed")} title={t("admin.class.solution_viewed")}>
                           📖
+                        </span>
+                      )}
+                      {c.hint_viewed && (
+                        <span role="img" aria-label={t("admin.class.hint_viewed")} title={t("admin.class.hint_viewed")}>
+                          💡
                         </span>
                       )}
                       {c.flag && (
