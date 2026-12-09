@@ -83,12 +83,14 @@ def assemble(
     last_activity: Any = None,
     active_seconds: float = 0,
     views: Iterable[Row] = (),
+    hint_views: Iterable[Row] = (),
 ) -> dict[str, Any]:
     """The page body from the query rows (no database here, so it is unit-tested)."""
     by_task = {(r["lab_id"], r["task_id"]): r for r in tasks}
     first = {(r["lab_id"], r["task_id"]): r["secs"] for r in firsts}
     median = {(r["lab_id"], r["task_id"]): r["median"] for r in medians}
     viewed = {(r["lab_id"], r["task_id"]): r["at"] for r in views}
+    hinted = {(r["lab_id"], r["task_id"]): r["at"] for r in hint_views}
     done_ids = {r["lab_id"] for r in done}
     flags_by: dict[str, list[Row]] = {}
     for f in flags:
@@ -128,6 +130,9 @@ def assemble(
                         "median_seconds": _seconds(median.get((lab.id, t.id))),
                         "solution_viewed_at": at.isoformat()
                         if (at := viewed.get((lab.id, t.id)))
+                        else None,
+                        "hint_viewed_at": at.isoformat()
+                        if (at := hinted.get((lab.id, t.id)))
                         else None,
                     }
                     for t in lab.tasks
@@ -194,6 +199,13 @@ _VIEWS_SQL = (
     "and solution_viewed_at is not null group by lab_id, task_id"
 )
 
+# The first time the student opened a task's hint (#834), over all their sessions.
+_HINT_VIEWS_SQL = (
+    "select lab_id, task_id, min(hint_viewed_at) as at "
+    f"from {T}.task_results where student = $1 and lab_id = any($2) "
+    "and hint_viewed_at is not null group by lab_id, task_id"
+)
+
 # Every student's first completion, all cohorts but the smoke cohort, no minimum count (D64).
 _MEDIANS_SQL = f"""
 with firsts as (
@@ -255,6 +267,7 @@ async def _page(request: Request, pool: Any, key: str) -> dict[str, Any]:
         await pool.fetchval("select max(at) from (" + SEEN_SQL + ") q", [h]),
         await pool.fetchval(_ACTIVE_SQL, h),
         await pool.fetch(_VIEWS_SQL, h, ids),
+        await pool.fetch(_HINT_VIEWS_SQL, h, ids),
     )
 
 

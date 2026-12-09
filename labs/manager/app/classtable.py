@@ -121,6 +121,12 @@ async def build(
             keys,
             lab_ids,
         )
+        hinted = await pool.fetch(
+            f"select distinct student, lab_id, task_id from {T}.task_results "
+            "where hint_viewed_at is not null and student = any($1) and lab_id = any($2)",
+            keys,
+            lab_ids,
+        )
         seen = await pool.fetch(SEEN_SQL, keys)
     passed_by: dict[tuple[str, str], set[str]] = {}
     for r in passed:
@@ -131,6 +137,9 @@ async def build(
     task_ids = {lab.id: {t.id for t in lab.tasks} for lab in labs}
     viewed_set = {
         (r["student"], r["lab_id"]) for r in viewed if r["task_id"] in task_ids.get(r["lab_id"], ())
+    }
+    hinted_set = {
+        (r["student"], r["lab_id"]) for r in hinted if r["task_id"] in task_ids.get(r["lab_id"], ())
     }
     last = {r["student"]: r["at"] for r in seen}
     rows = []
@@ -143,6 +152,7 @@ async def build(
                 ),
                 "flag": (key, lab.id) in flag_set,
                 "solution_viewed": (key, lab.id) in viewed_set,
+                "hint_viewed": (key, lab.id) in hinted_set,
             }
             for lab in labs
         }

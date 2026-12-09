@@ -221,7 +221,7 @@ def test_every_class_cell_carries_solution_viewed_false_by_default(env, admin):
     assert set(got) == {"stu-a", "stu-b", "stu-med"}
     for lab, cell in got.items():
         assert cell["solution_viewed"] is False, lab
-        assert set(cell) == {"status", "flag", "solution_viewed"}, lab
+        assert set(cell) == {"status", "flag", "solution_viewed", "hint_viewed"}, lab
 
 
 def test_one_view_among_several_tasks_marks_the_lab_cell(env, admin):

@@ -131,11 +131,11 @@ def test_assemble_counts_tasks_attempts_times_and_medians():
     a, b, c = x["tasks"]
     assert a == {
         "id": "a", "passed": False, "attempts": 2, "seconds": None, "median_seconds": None,
-        "solution_viewed_at": None,
+        "solution_viewed_at": None, "hint_viewed_at": None,
     }
     assert b == {
         "id": "b", "passed": True, "attempts": 3, "seconds": 41.0, "median_seconds": 25.0,
-        "solution_viewed_at": None,
+        "solution_viewed_at": None, "hint_viewed_at": None,
     }
     assert c["attempts"] == 0 and c["passed"] is False
     assert x["flags"] == []
