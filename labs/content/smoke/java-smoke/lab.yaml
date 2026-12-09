@@ -1,0 +1,24 @@
+id: java-smoke
+title:
+  en: Smoke test, Java
+  he: בדיקת עשן, ג'אווה
+description:
+  en: Internal lab used by the post-deploy smoke test. Not for students.
+  he: מעבדה פנימית לבדיקת העשן אחרי פריסה. לא לתלמידים.
+course: java
+image: java
+time_limit_min: 10
+internet: false
+allow_domains: []
+sudo: false
+status: internal
+module: 1
+lesson: 1
+tasks:
+  - id: 01-print-four
+    kind: hands-on
+    checklist:
+      - en: The file hello/Main.java exists
+        he: הקובץ ‎hello/Main.java‎ קיים
+      - en: Running Main prints 4
+        he: הרצת Main מדפיסה 4
