@@ -15,10 +15,12 @@ import java.nio.file.Path;
 import java.nio.file.Paths;
 import java.security.Permission;
 import java.util.ArrayList;
+import java.util.Comparator;
 import java.util.List;
 import java.util.Locale;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
+import java.util.stream.Stream;
 import javax.tools.Diagnostic;
 import javax.tools.DiagnosticCollector;
 import javax.tools.JavaCompiler;
@@ -32,6 +34,35 @@ public class JavaCheck {
     static class ExitException extends SecurityException {
         ExitException() {
             super("exit");
+        }
+    }
+
+    /** Keeps the first max bytes and drops the rest, so a case that prints forever cannot fill the heap. */
+    static class Cap extends java.io.OutputStream {
+        private final ByteArrayOutputStream buf = new ByteArrayOutputStream();
+        private final int max;
+
+        Cap(int max) {
+            this.max = max;
+        }
+
+        @Override
+        public synchronized void write(int b) {
+            if (buf.size() < max) {
+                buf.write(b);
+            }
+        }
+
+        @Override
+        public synchronized void write(byte[] b, int off, int len) {
+            int room = max - buf.size();
+            if (room > 0) {
+                buf.write(b, off, Math.min(len, room));
+            }
+        }
+
+        synchronized String text() {
+            return new String(buf.toByteArray(), StandardCharsets.UTF_8);
         }
     }
 
@@ -98,11 +129,38 @@ public class JavaCheck {
         return message(he, "other", "", "");
     }
 
-    /** Runs one case on its own thread; returns 0, 1, 124 or 137. */
-    static int runCase(Method main, String[] args, int timeoutS) throws InterruptedException {
+    static String oneLine(String text) {
+        if (text.endsWith("\n")) {
+            text = text.substring(0, text.length() - 1);
+        }
+        return text.replace("\n", "|");
+    }
+
+    static void deleteTree(Path dir) {
+        try (Stream<Path> s = Files.walk(dir)) {
+            s.sorted(Comparator.reverseOrder()).forEach(p -> p.toFile().delete());
+        } catch (Exception e) {
+            // best effort
+        }
+    }
+
+    /** Ends the JVM; halt, so an abandoned case cannot keep it alive. */
+    static void finish(PrintStream real, Path tmp) {
+        real.flush();
+        System.setSecurityManager(null); // Runtime.halt would otherwise hit checkExit
+        deleteTree(tmp);
+        Runtime.getRuntime().halt(0);
+    }
+
+    /** Runs one case like a separate `java Main args`; returns 0, 1, 124 or 137. */
+    static int runCase(Path classes, String mainName, String[] args, int n, long deadline) throws Exception {
         int[] rc = {0};
-        Thread t = new Thread(() -> {
+        ThreadGroup group = new ThreadGroup("case" + n);
+        URLClassLoader loader = new URLClassLoader(new URL[] {classes.toUri().toURL()});
+        Thread t = new Thread(group, () -> {
             try {
+                Method main = loader.loadClass(mainName).getDeclaredMethod("main", String[].class);
+                main.setAccessible(true);
                 main.invoke(null, (Object) args);
             } catch (InvocationTargetException e) {
                 rc[0] = e.getCause() instanceof OutOfMemoryError ? 137 : 1;
@@ -112,18 +170,42 @@ public class JavaCheck {
                 rc[0] = 1;
             }
         });
-        t.setDaemon(true);
         t.start();
-        t.join(timeoutS * 1000L);
-        return t.isAlive() ? 124 : rc[0];
+        // Like a real JVM: wait for every non-daemon thread of the case, until the deadline.
+        while (true) {
+            Thread[] all = new Thread[64];
+            int c = group.enumerate(all, true);
+            Thread live = null;
+            for (int i = 0; i < c; i++) {
+                if (all[i].isAlive() && !all[i].isDaemon()) {
+                    live = all[i];
+                    break;
+                }
+            }
+            if (live == null) {
+                break;
+            }
+            long left = (deadline - System.nanoTime()) / 1000000L;
+            if (left <= 0) {
+                return 124;
+            }
+            live.join(Math.min(left, 20));
+        }
+        try {
+            loader.close();
+        } catch (Exception e) {
+            // best effort
+        }
+        return rc[0];
     }
 
     public static void main(String[] args) throws Exception {
         PrintStream real = new PrintStream(new FileOutputStream(FileDescriptor.out), true, "UTF-8");
         boolean he = false;
-        int timeoutS = 4;
+        int timeoutS = 0;
         List<String> pos = new ArrayList<>();
         try {
+            timeoutS = 4;
             for (int i = 0; i < args.length; i++) {
                 if (args[i].equals("--lang")) {
                     he = args[++i].equals("he");
@@ -136,7 +218,7 @@ public class JavaCheck {
         } catch (RuntimeException e) {
             pos.clear();
         }
-        if (pos.size() != 3) {
+        if (pos.size() != 3 || timeoutS < 1) {
             System.err.println("usage: lf-javacheck <src-dir> <MainClass> <cases-file> [--case-timeout-s N] [--lang en|he]");
             System.exit(2);
         }
@@ -148,6 +230,10 @@ public class JavaCheck {
                 files.add(p.toFile());
             }
         }
+        if (files.isEmpty()) {
+            real.println("C fail 0 " + message(he, "other", "", ""));
+            finish(real, out);
+        }
         JavaCompiler javac = ToolProvider.getSystemJavaCompiler();
         DiagnosticCollector<JavaFileObject> diags = new DiagnosticCollector<>();
         StandardJavaFileManager fm = javac.getStandardFileManager(diags, Locale.ENGLISH, StandardCharsets.UTF_8);
@@ -156,12 +242,13 @@ public class JavaCheck {
         if (!ok) {
             for (Diagnostic<? extends JavaFileObject> d : diags.getDiagnostics()) {
                 if (d.getKind() == Diagnostic.Kind.ERROR) {
-                    real.println("C fail " + d.getLineNumber() + " " + plain(he, d));
+                    String file = d.getSource() == null ? "" : Paths.get(d.getSource().getName()).getFileName().toString();
+                    String suffix = file.isEmpty() || file.equals(pos.get(1) + ".java") ? "" : " (" + file + ")";
+                    real.println("C fail " + d.getLineNumber() + " " + plain(he, d) + suffix);
                     break;
                 }
             }
-            real.flush();
-            Runtime.getRuntime().halt(0);
+            finish(real, out);
         }
         real.println("C ok");
 
@@ -172,9 +259,8 @@ public class JavaCheck {
                 cases.add(t.split("\\s+"));
             }
         }
-        URLClassLoader loader = new URLClassLoader(new URL[] {out.toUri().toURL()});
-        Method main = loader.loadClass(pos.get(1)).getMethod("main", String[].class);
         // System.exit and Runtime.halt both go through checkExit; needs -Djava.security.manager=allow.
+        // The JDK prints its setSecurityManager warning on the original stderr; the wrapper drops it.
         System.setSecurityManager(new SecurityManager() {
             @Override
             public void checkExit(int status) {
@@ -185,26 +271,25 @@ public class JavaCheck {
             public void checkPermission(Permission p) {
             }
         });
+        PrintStream sink = new PrintStream(java.io.OutputStream.nullOutputStream());
         int n = 0;
         for (String[] a : cases) {
             n++;
-            ByteArrayOutputStream buf = new ByteArrayOutputStream();
-            PrintStream ps = new PrintStream(buf, true, "UTF-8");
-            System.setOut(ps);
-            System.setErr(new PrintStream(new ByteArrayOutputStream()));
+            Cap buf = new Cap(256 * 1024);
+            System.setOut(new PrintStream(buf, true, "UTF-8"));
+            System.setErr(sink);
             System.setIn(new ByteArrayInputStream(new byte[0]));
-            int rc = runCase(main, a, timeoutS);
-            ps.flush();
-            String text = buf.toString("UTF-8");
-            if (text.endsWith("\n")) {
-                text = text.substring(0, text.length() - 1);
-            }
-            text = text.replace("\n", "|");
+            int rc = runCase(out, pos.get(1), a, n, System.nanoTime() + timeoutS * 1000000000L);
+            String text = oneLine(buf.text());
             real.println("X " + n + " " + rc + (text.isEmpty() ? "" : " " + text));
+            real.flush();
+            if (rc == 124) {
+                for (int k = n + 1; k <= cases.size(); k++) {
+                    real.println("X " + k + " T");
+                }
+                break;
+            }
         }
-        real.flush();
-        // Reset first: halt would otherwise hit checkExit. Halt, so abandoned loops cannot keep the JVM alive.
-        System.setSecurityManager(null);
-        Runtime.getRuntime().halt(0);
+        finish(real, out);
     }
 }
