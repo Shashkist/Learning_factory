@@ -32,6 +32,7 @@ import os
 import re
 import subprocess
 import tarfile
+import time
 from pathlib import Path
 
 import pytest
@@ -46,7 +47,9 @@ SAMPLE = HERE / "java_sample"
 JOB = "image-java"
 IMAGE_REPO = "ghcr.io/shashkist/lf-lab-java"
 EXAM_TAG = "lf-lab-java:exam"
-BUILD_TIMEOUT = 1500
+# D250 amendment 1 (#885): attempt 1 capped at 540 s; only a timeout is retried, once, at 300 s
+# (at most 840 s in total); a non-zero exit fails the fixture at once.
+BUILD_CAPS = (540, 300)
 
 
 # ------------------------------------------------------------------ static helpers
@@ -455,17 +458,31 @@ def _build_java_image() -> str:
     if mirrors:
         cmd += ["--build-arg", f"APT_MIRRORS={mirrors}"]
     cmd.append(str(JAVA_DIR))
-    try:
-        res = subprocess.run(cmd, capture_output=True, timeout=BUILD_TIMEOUT)
-    except subprocess.TimeoutExpired:
-        _BUILT["error"] = f"docker build of {EXAM_TAG} timed out after {BUILD_TIMEOUT} s"
-        raise AssertionError(_BUILT["error"]) from None
-    if res.returncode != 0:
-        tail = "\n".join((_text(res.stdout) + "\n" + _text(res.stderr)).strip().splitlines()[-20:])
-        _BUILT["error"] = f"docker build of {EXAM_TAG} failed (exit {res.returncode}):\n{tail}"
-        raise AssertionError(_BUILT["error"])
-    _BUILT["tag"] = EXAM_TAG
-    return EXAM_TAG
+    started = time.monotonic()
+    reasons: list[str] = []
+    for attempt, cap in enumerate(BUILD_CAPS, start=1):
+        try:
+            # subprocess.run kills the docker client when the timeout expires and reaps it
+            res = subprocess.run(cmd, capture_output=True, timeout=cap)
+        except subprocess.TimeoutExpired as exc:
+            partial = _text(exc.stdout or b"") + "\n" + _text(exc.stderr or b"")
+            tail = "\n".join(partial.strip().splitlines()[-20:])
+            reasons.append(f"attempt {attempt} timed out after {cap} s; last output:\n{tail}")
+            continue  # only a timeout is retried
+        if res.returncode == 0:
+            _BUILT["tag"] = EXAM_TAG
+            return EXAM_TAG
+        out = _text(res.stdout) + "\n" + _text(res.stderr)
+        tail = "\n".join(out.strip().splitlines()[-20:])
+        reasons.append(f"attempt {attempt} failed (exit {res.returncode}); last output:\n{tail}")
+        break  # a build that ran and failed is not retried
+    elapsed = round(time.monotonic() - started)
+    _BUILT["error"] = (
+        f"docker build of {EXAM_TAG} did not succeed ({elapsed} s elapsed; "
+        f"caps {BUILD_CAPS[0]} s, then {BUILD_CAPS[1]} s after a timeout); "
+        + "; ".join(reasons)
+    )
+    raise AssertionError(_BUILT["error"])
 
 
 @pytest.fixture(scope="module")
