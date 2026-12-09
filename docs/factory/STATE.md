@@ -7,19 +7,20 @@
 
 **Pass lf-t5v8 (laptop, 15:26-~16:45 UTC 2026-12-09) stopped at the time limit with 2 merges: #887 (#880 exam, 387bf2b) and #894 (#864 code part, 511701d).** Stole #880, #836 from lf-m4k9. **Closed with evidence: #880** (main CI 48337268186 on 387bf2b green) and **#838** (main CI 48329955776 green on re-run; Deploy 48345875059 `smoke / smoke` green; live bundle `index-CUeijV5S.js` contains "ID or username"). **Main CI went red on 78623ce** (shard 2 killed at the 40 m step timeout): the re-run is green, and the cause was found. The #835 exam's java image build hung (same as #882), and its 1500 s timeout outlives the step. **#885 is now a p0 incident** (D250). New decisions **D250** (LF), **D146 + amendment 1** (factory). New follow-up **#895** (p3, #864 exam notes). Closed **#893** (exam and `ci.yml` in one PR: exam integrity refuses it), replaced by #894 plus the exam PR #897.
 
-**Lesson: exam integrity's CI surface here is `.github/workflows/ci.yml`.** A PR that changes it never carries an exam: code PR first (`Part of #n`), then the exam unchanged (`Closes #n`). `scripts/ci/**` is not CI surface.
+**Lesson: exam integrity's CI surface here is `.github/workflows/ci.yml` and `scripts/ci/**`** (the `ci-paths` input in `ci.yml`; the job log prints only its first line). A PR that changes either never carries an exam. Ship the code PR first (`Part of #n`), then the exam unchanged (`Closes #n`), or the reverse when they are independent. Both #893 and #896 were refused for this.
 **Lesson: #891 must be re-applied onto main again (D249).** #894 changed `ci.yml` on main after #891 branched.
 
 Pending closes: none.
 
 Resume, in-flight first (claims lf-t5v8; take over with --steal):
-1. **LF #885 (p0 incident) -> PR #896** (`f/885-docker-shard-budget`, `C:/projects/lf-885`, head **a046a6c**, `Closes #885`).
-   - Exam-only e1d2f90: the #835 java build is capped at 300 s with one retry, no assertion changed.
-   - Code a046a6c: `docker_shard_times.json` holds the mean of runs 48333041567 and 48314049758. The predicted worst shard against the real times is 1434 s; the old table measured 1828 s.
-   - CI started 16:34.
-   - Next: CI green with every shard under 1800 s in the `docker` gate. Then a fresh reviewer, round 1: the exam got no weaker (the retry is an infra retry, the cap is stricter), the table numbers, and #727/#774 unchanged. Then gate (from `C:/projects/factory` main with `--decisions`), merge, main CI green (CI-only), and close.
-   - If a shard is still over 1800 s, add a ninth shard per D250 point 3. That edits `ci.yml` and the #727, #774 and #815 exams: two PRs.
-   - Worktree `C:/projects/lf-885-code` (local branch `f/885-shard-times-code`, not pushed) can be pruned.
+1. **LF #885 (p0 incident)**, two independent PRs (PR #896 had both commits; exam integrity refused it, so it was closed):
+   - **PR #898**, exam only (`f/885-java-build-cap`, `C:/projects/lf-885-cap`, head **522b776** = e1d2f90, `Part of #885`): the #835 java build is capped at 300 s with one retry, no assertion changed.
+   - **PR #899**, code only (`f/885-shard-times`, `C:/projects/lf-885-times`, head **170ade4** = a046a6c, `Closes #885`): `docker_shard_times.json` holds the mean of runs 48333041567 and 48314049758. The predicted worst shard against the real times is 1434 s; the old table measured 1828 s.
+   - CI on both started 16:41.
+   - Next for each: CI green with every shard under 1800 s in the `docker` gate. A fresh reviewer, round 1, checks that the exam got no weaker (the retry is an infra retry, the cap is stricter), the table numbers, and that #727/#774 are unchanged. Then gate (from `C:/projects/factory` main with `--decisions`), merge one at a time, and main CI green (CI-only).
+   - Merge #898 before #899, so `Closes` lands last. Then close #885 with evidence.
+   - If a shard is still over 1800 s, add a ninth shard per D250 point 3. That edits `ci.yml` and the #727, #774 and #815 exams, so it is two PRs.
+   - Prune `C:/projects/lf-885` (`f/885-docker-shard-budget`, PR #896 closed) and `C:/projects/lf-885-code` (local branch `f/885-shard-times-code`, not pushed).
 2. **LF #864 exam part -> PR #897** (`f/864-jshell-check-exam`, `C:/projects/lf-864-exam`, head **5b995b3** = f6562d0 unchanged, `Closes #864`, exam-only).
    - Verdicts: #893 Review round 1 CHANGES at e70a84b (exam integrity); #894 **Review round 1: APPROVE at 456f3d2**, which also approves f6562d0 unchanged for this PR. Post a round 1 verdict on #897 from a fresh reviewer: it checks equality with f6562d0 (24/24 on main 511701d).
    - Then CI, gate, merge, main CI green, and close #864 with evidence: #894's `image-java` log shows `->  42`, step green.
