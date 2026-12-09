@@ -12,3 +12,8 @@
   clone: C:\projects\factory
   ship: main-ci
   docker_check: false
+- repo: Shashkist/e-sign
+  clone: C:\projects\e-sign
+  ship: deploy-smoke
+  default: false
+  visibility: private
