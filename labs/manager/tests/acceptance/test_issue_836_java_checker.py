@@ -1160,3 +1160,71 @@ def test_docker_no_lfjc_folder_and_no_java_process_is_left_after_the_round_3_cas
     assert round3.java_left is False, "a java process outlived the checker"
     assert round3.tmp_left == [], f"left in /tmp: {round3.tmp_left}"
     _no_warning(round3.stderr, "")
+
+
+# ------------------------------------------------------------------ docker: review round 4 (D245)
+#
+# The contract these cases add (every earlier case above stays as it is):
+#   - `CompletableFuture.orTimeout`, `completeOnTimeout` and `delayedExecutor` (spec section 7,
+#     lab 13) print their lines in every case, as in case 1: the JDK's shared delay-scheduler
+#     thread is created by whichever case uses it first and must not lose its output in later
+#     cases. This holds when the first use is in case 1 and when it is in case 2.
+
+ROUND4_TIMEOUT_S = 5
+
+DELAY_OUT = {
+    "ortimeout": ["orTimeout fired TimeoutException", "main done"],
+    "complete": ["completeOnTimeout dflt", "main done"],
+    "delayed": ["delayed run", "main done"],
+    "plain": ["plain"],
+}
+
+
+def _round4_specs() -> list[Spec]:
+    cap = f"--case-timeout-s {ROUND4_TIMEOUT_S}"
+    names = ["ortimeout", "complete", "delayed", "late_a", "late_b", "late_c"]
+    return [Spec(f"delay_{n}", "delay", cases=f"{n}.txt", extra=cap, wrap_s=60) for n in names]
+
+
+@pytest.fixture(scope="module")
+def round4(java_image) -> Group:
+    return _group(java_image, "root_su", _round4_specs())
+
+
+def _r4_check(g: Group, name: str, modes: list[str]) -> None:
+    r = _r1(g, name)
+    assert r.lines[:1] == ["C ok"], _debug(r, g)
+    x = _x(r)
+    got = {k: (rc, out.split("|") if out else []) for k, (rc, out) in x.items()}
+    want = {k: ("0", DELAY_OUT[m]) for k, m in enumerate(modes, 1)}
+    assert got == want, f"{name}:\nwanted {want}\ngot    {got}\n{_debug(r, g)}"
+    assert r.rc == 0, _debug(r, g)
+
+
+@pytest.mark.docker
+@pytest.mark.parametrize("api", ["ortimeout", "complete", "delayed"])
+def test_docker_the_delay_scheduler_apis_print_in_cases_1_2_and_3_alike(round4, api):
+    _r4_check(round4, f"delay_{api}", [api, api, api])
+
+
+@pytest.mark.docker
+def test_docker_the_delay_scheduler_first_used_in_case_2_still_prints_in_cases_2_3_and_4_a(round4):
+    _r4_check(round4, "delay_late_a", ["plain", "ortimeout", "complete", "delayed"])
+
+
+@pytest.mark.docker
+def test_docker_the_delay_scheduler_first_used_in_case_2_still_prints_in_cases_2_3_and_4_b(round4):
+    _r4_check(round4, "delay_late_b", ["plain", "delayed", "ortimeout", "complete"])
+
+
+@pytest.mark.docker
+def test_docker_the_delay_scheduler_first_used_in_case_2_still_prints_in_cases_2_3_and_4_c(round4):
+    _r4_check(round4, "delay_late_c", ["plain", "complete", "delayed", "ortimeout"])
+
+
+@pytest.mark.docker
+def test_docker_no_lfjc_folder_and_no_java_process_is_left_after_the_round_4_cases(round4):
+    assert all(r.rc is not None for r in round4.runs.values())
+    assert round4.java_left is False, "a java process outlived the checker"
+    assert round4.tmp_left == [], f"left in /tmp: {round4.tmp_left}"
+    _no_warning(round4.stderr, "")
