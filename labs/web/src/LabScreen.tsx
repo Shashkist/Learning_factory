@@ -154,7 +154,11 @@ export default function LabScreen({
   const [task, setTask] = useState<Task | null>(null);
   const [fatal, setFatal] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
-  const [tab, setTab] = useState<"task" | "solution">("task");
+  const [tab, setTab] = useState<"theory" | "task" | "solution">("task");
+  const [theory, setTheory] = useState<Bi | null>(null); // null: this lab has none
+  const theoryOpened = useRef(false); // the theory comes first once, with the first task
+  const [hinted, setHinted] = useState<string[]>([]); // task ids whose list entry says has_hint
+  const [hints, setHints] = useState<Record<string, Bi>>({}); // per task id, fetched on click
   const [rows, setRows] = useState<Record<number, Row> | null>(null);
   const [checkFailed, setCheckFailed] = useState(false);
   const [passed, setPassed] = useState(false);
@@ -312,7 +316,40 @@ export default function LabScreen({
     return () => clearInterval(clockId);
   }, [sid, phase, expires]);
 
-  const wantSolution = tab === "solution" && task?.solution_available ? task.id : null;
+  // The theory (404 no_theory: none) and which tasks have a hint. Neither is needed to work, so a failure shows nothing.
+  // The theory route is also the probe: only a manager that answers it (200 or no_theory) knows hints, so only then the
+  // task list is read for `has_hint`.
+  useEffect(() => {
+    if (!sid) return;
+    const tasksOf = () =>
+      call<{ tasks: { id: string; has_hint?: boolean }[] }>("GET", `/api/sessions/${sid}/tasks`)
+        .then((r) => {
+          if (alive.current) setHinted(r.tasks.filter((x) => x.has_hint).map((x) => x.id));
+        })
+        .catch(() => {});
+    // A start-up 409, a 5xx or a dropped request is retried a few times, so it does not hide the theory for the visit.
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    const load = (attempt: number) =>
+      call<{ theory: Bi }>("GET", `/api/sessions/${sid}/theory`)
+        .then((r) => {
+          if (alive.current) setTheory(r.theory);
+          return tasksOf();
+        })
+        .catch((e) => {
+          if (e instanceof Failure && e.status === 404 && e.detail === "no_theory") return tasksOf();
+          if (attempt < 4 && alive.current) timer = setTimeout(() => load(attempt + 1), 2000 * (attempt + 1));
+        });
+    load(0);
+    return () => clearTimeout(timer);
+  }, [sid]);
+
+  useEffect(() => {
+    if (!theory || task?.index !== 1 || theoryOpened.current) return;
+    theoryOpened.current = true;
+    setTab("theory");
+  }, [theory, task]);
+
+  const wantSolution =tab === "solution" && task?.solution_available ? task.id : null;
   useEffect(() => {
     if (!sid || !wantSolution || asked.current.has(wantSolution)) return;
     asked.current.add(wantSolution);
@@ -535,11 +572,17 @@ export default function LabScreen({
       ending.current = false;
     }
   };
+  const tabs: ("theory" | "task" | "solution")[] = theory ? ["theory", "task", "solution"] : ["task", "solution"];
+  const showHint = () =>
+    run(async () => {
+      const r = await call<{ hint: Bi }>("POST", `${base}/${task.id}/hint`);
+      setHints((prev) => ({ ...prev, [task.id]: r.hint }));
+    });
   const arrow = (e: KeyboardEvent) => {
     const d = e.key === "ArrowRight" ? 1 : e.key === "ArrowLeft" ? -1 : 0;
     if (!d) return;
     e.preventDefault();
-    const next = tab === "task" ? "solution" : "task"; // two tabs: either arrow wraps to the other
+    const next = tabs[(tabs.indexOf(tab) + d + tabs.length) % tabs.length]; // wraps around
     setTab(next);
     document.getElementById(`lab-tab-${next}`)?.focus();
   };
@@ -639,7 +682,7 @@ export default function LabScreen({
           {t("lab.question")} {task.index} {t("lab.of")} {task.total}
         </p>
         <div role="tablist" className="lab-tabs" onKeyDown={arrow}>
-          {(["task", "solution"] as const).map((k) => (
+          {tabs.map((k) => (
             <button
               key={k}
               id={`lab-tab-${k}`}
@@ -708,6 +751,8 @@ export default function LabScreen({
                     </ul>
                 ) : done ? (
                   <p>{toLabs}</p>
+                ) : tab === "theory" && theory ? (
+                  <Text md={theory[lang]} title="" />
                 ) : tab === "solution" ? (
                   solutions[task.id] ? (
                     <Text md={solutions[task.id]![lang]} title="" />
@@ -775,6 +820,14 @@ export default function LabScreen({
                         </button>
                       </>
                     )}
+                    {hinted.includes(task.id) &&
+                      (hints[task.id] ? (
+                        <Text md={hints[task.id][lang]} title="" />
+                      ) : (
+                        <button onClick={showHint} disabled={pending} aria-busy={pending}>
+                          {t("lab.hint.button")}
+                        </button>
+                      ))}
                     <div aria-live="polite">
                       {verdictText && (
                         <p

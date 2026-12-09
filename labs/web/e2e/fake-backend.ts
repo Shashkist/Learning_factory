@@ -75,6 +75,10 @@ export async function fakeBackend(page: Page) {
         return json(route, session, 201);
       case key === "GET /api/sessions/current":
         return session ? json(route, session) : json(route, { detail: "no_session" }, 404);
+      case key === `GET /api/sessions/${SESSION_ID}/theory`:
+        return json(route, { detail: "no_theory" }, 404);
+      case key === `GET /api/sessions/${SESSION_ID}/tasks`:
+        return json(route, { tasks: TASKS.map((t) => ({ id: t.id, has_hint: false })) });
       case key === `GET /api/sessions/${SESSION_ID}/tasks/current`:
         return json(route, task(index));
       case key === `POST /api/sessions/${SESSION_ID}/tasks/${TASKS[index]?.id}/check`:

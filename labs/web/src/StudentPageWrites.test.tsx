@@ -110,7 +110,7 @@ test("a failed write in the queue shows its error and the next write still goes 
 test("a note typed while its save is queued keeps the draft", async () => {
   const calls = queued();
   const p = await open();
-  const box = within(p).getByRole("textbox") as HTMLTextAreaElement;
+  const box = within(p).getByLabelText(EN["admin.student.note"]) as HTMLTextAreaElement;
   fireEvent.change(box, { target: { value: "sent" } });
   fireEvent.click(within(p).getByRole("button", { name: EN["admin.student.save_note"] }));
   fireEvent.change(box, { target: { value: "typed later" } });
@@ -154,7 +154,7 @@ test.each([["success", { status: 200, body: dismissed() }], ["failure", { status
     const calls = queued();
     const p = await open();
     fireEvent.click(dismissButton(p)!);
-    const box = within(p).getByRole("textbox") as HTMLTextAreaElement;
+    const box = within(p).getByLabelText(EN["admin.student.note"]) as HTMLTextAreaElement;
     box.focus();
     await waitFor(() => expect(calls).toHaveLength(1));
     calls[0].open(reply as Reply);
@@ -176,7 +176,7 @@ test("only the control whose write failed is marked invalid, and the alert names
   await waitFor(() => expect(dismissButton(p)).toBeNull());
   const alert = screen.getByRole("alert");
   expect(alert.textContent).toContain(EN["admin.student.note"]);
-  const box = within(p).getByRole("textbox");
+  const box = within(p).getByLabelText(EN["admin.student.note"]);
   expect(box.getAttribute("aria-invalid")).toBe("true");
   expect(box.getAttribute("aria-describedby")).toBe(alert.id);
   expect(within(p).getByLabelText(EN["admin.student.access"]).getAttribute("aria-invalid")).toBeNull();

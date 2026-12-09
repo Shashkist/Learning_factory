@@ -3,8 +3,8 @@ import { expect, test, type Page } from "@playwright/test";
 import { DANA, FLAG, fakeAdminBackend } from "./admin-backend";
 
 const TEXT = {
-  en: { dir: "ltr", students: "2 students", title: "Cohorts", name: "Cohort name", password: "Class password", access: "Access until", create: "Create cohort" },
-  he: { dir: "rtl", students: "2 תלמידים", title: "קבוצות", name: "שם הקבוצה", password: "סיסמת הכיתה", access: "גישה עד", create: "יצירת קבוצה" },
+  en: { dir: "ltr", students: "2 students", title: "Cohorts", name: "Cohort name", password: "Class password", access: "Access until", create: "Create cohort", importInto: "Import into cohort" },
+  he: { dir: "rtl", students: "2 תלמידים", title: "קבוצות", name: "שם הקבוצה", password: "סיסמת הכיתה", access: "גישה עד", create: "יצירת קבוצה", importInto: "ייבוא לקבוצה" },
 } as const;
 
 async function open(page: Page, path: string, lang: "en" | "he" = "en") {
@@ -34,7 +34,7 @@ for (const lang of ["en", "he"] as const) {
     ]);
 
     // One bad ID (line 2): reported; the two good lines are still imported.
-    await page.locator("select").selectOption("3");
+    await page.getByLabel(x.importInto).selectOption("3");
     await page.locator("textarea").fill("000000018, Avi\n12a, Bad\n000000026, Lior");
     await page.locator("form:has(textarea) button[type=submit]").click();
     await expect(page.getByTestId("import-summary")).toContainText("2");
@@ -67,10 +67,10 @@ test("class table: cohort filter and a flagged row", async ({ page }) => {
   await expect(page.getByRole("img", { name: "Finished unusually fast" })).toHaveCount(1);
   await expect(page.getByTestId("class-cell-0-linux-basics")).toContainText("✓");
 
-  await page.locator("select").selectOption({ label: "Beta" });
+  await page.getByLabel(/^Cohort/).selectOption({ label: "Beta" });
   await expect(page.getByTestId("class-table")).not.toContainText("Dana");
   await expect(page.getByTestId("class-table")).toContainText("Noa");
-  await page.locator("select").selectOption({ label: "All cohorts" });
+  await page.getByLabel(/^Cohort/).selectOption({ label: "All cohorts" });
   await expect(page.getByTestId("class-table")).toContainText("Noa");
   await expect(page.getByTestId("class-table")).toContainText("Dana");
 

@@ -48,7 +48,7 @@ export default function Login({ onUser }: { onUser: (u: User) => void }) {
       <p className="login-card__intro">{t("login.intro")}</p>
       <label>
         {t("login.id")}
-        <input dir="ltr" autoComplete="username" inputMode="numeric" required value={id} onChange={(e) => setId(e.target.value)} />
+        <input dir="ltr" autoComplete="username" required value={id} onChange={(e) => setId(e.target.value)} />
       </label>
       <label>
         {t("login.password")}
