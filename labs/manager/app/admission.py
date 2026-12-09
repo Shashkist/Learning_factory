@@ -81,7 +81,10 @@ def resources_ok(new_memory_mb: int) -> bool:
 
 async def cap_ok(pool: Any, lab: Lab, labs: dict[str, Lab]) -> bool:
     """True while live sessions of the lab's image kind are under that kind's cap."""
-    cap = int(env_num("LF_MAX_CODE", 8) if lab.image == "code" else env_num("LF_MAX_TERM", 20))
+    var, default = {"java": ("LF_MAX_JAVA", 6), "code": ("LF_MAX_CODE", 8)}.get(
+        lab.image, ("LF_MAX_TERM", 20)
+    )
+    cap = int(env_num(var, default))
     ids = [i for i, other in labs.items() if other.image == lab.image]
     live = await pool.fetchval(
         f"select count(*) from {db.SCHEMA}.lab_sessions where {LIVE} and lab_id = any($1::text[])",

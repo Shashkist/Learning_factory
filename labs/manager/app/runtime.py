@@ -40,6 +40,8 @@ class ExecResult:
 
 
 def memory_limit_mb(lab: Lab) -> int:
+    if lab.image == "java":
+        return lab.memory_mb
     return 768 if lab.image == "code" else 256
 
 
@@ -49,7 +51,9 @@ def container_name(session_id: Any) -> str:
 
 def container_spec(lab: Lab, session_id: str) -> dict[str, Any]:
     """The Engine API create body plus a top-level `name` (the API takes it as a query)."""
-    if lab.image == "code":
+    if lab.image == "java":
+        image = os.environ.get("LF_LAB_JAVA_IMAGE", "ghcr.io/shashkist/lf-lab-java:latest")
+    elif lab.image == "code":
         image = os.environ.get("LF_LAB_CODE_IMAGE", "ghcr.io/shashkist/lf-lab-code:latest")
     else:
         image = os.environ.get("LF_LAB_TERM_IMAGE", "ghcr.io/shashkist/lf-lab-term:latest")
@@ -69,7 +73,7 @@ def container_spec(lab: Lab, session_id: str) -> dict[str, Any]:
             "NetworkMode": os.environ.get("LF_LAB_NETWORK", "lf-labs"),
             "Memory": memory,
             "MemorySwap": memory,
-            "NanoCpus": 500_000_000,
+            "NanoCpus": lab.cpus * 1_000_000_000 if lab.image == "java" else 500_000_000,
             "PidsLimit": 256,
             "CapDrop": ["ALL"],
             "CapAdd": caps,

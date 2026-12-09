@@ -206,7 +206,7 @@ def _check_ctx(tmp_path, spent):
     rt = _Rt()
     ctx = SimpleNamespace(
         sid="x",
-        lab=SimpleNamespace(id="l", path=tmp_path),
+        lab=SimpleNamespace(id="l", path=tmp_path, check_timeout_s=tasks.CHECK_TIMEOUT_S),
         started=time.monotonic() - spent,
         request=SimpleNamespace(app=SimpleNamespace(state=SimpleNamespace(runtime=rt))),
     )
