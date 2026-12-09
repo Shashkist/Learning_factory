@@ -161,11 +161,6 @@ jobs:
         working-directory: .
         run: |
           set -o pipefail
-          curl -fsSL https://gvisor.dev/archive.key | sudo gpg --dearmor -o /usr/share/keyrings/gvisor-archive-keyring.gpg
-          echo "deb [arch=$(dpkg --print-architecture) signed-by=/usr/share/keyrings/gvisor-archive-keyring.gpg] https://storage.googleapis.com/gvisor/releases release main" | sudo tee /etc/apt/sources.list.d/gvisor.list
-          sudo apt-get update
-          sudo apt-get install -y runsc
-          sudo runsc install
           # runsc-suid (D179, D181) runs what the server runs: the release pinned in bootstrap.sh
           # (sha512 checked) with the server's runsc args plus --allow-suid. It lives outside
           # /usr/local/bin: the #50 exam allows no other runsc* file next to the runsc it installs.
@@ -177,6 +172,7 @@ jobs:
           echo "$sum  $RUNNER_TEMP/runsc" | sha512sum -c -
           sudo install -D -m 0755 "$RUNNER_TEMP/runsc" /opt/lf-runsc/runsc
           /opt/lf-runsc/runsc --version | head -n 1
+          sudo /opt/lf-runsc/runsc install
           sudo jq --arg o "$overlay" '.runtimes["runsc-suid"] = {"path": "/opt/lf-runsc/runsc", "runtimeArgs": [$o, "--allow-suid"]}' /etc/docker/daemon.json > "$RUNNER_TEMP/daemon.json"
           sudo install -m 0644 "$RUNNER_TEMP/daemon.json" /etc/docker/daemon.json
           sudo systemctl reload docker || sudo systemctl restart docker
