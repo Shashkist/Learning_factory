@@ -168,13 +168,24 @@ def test_explicit_multi_engineering_and_java_load_with_their_course(tmp_path):
     assert result.labs["lab-ja"].course == JAVA
 
 
-def test_every_real_lab_still_loads_with_multi_engineering():
+def test_every_real_lab_loads_with_its_declared_course_or_multi_engineering():
+    import yaml
+
     from app.content import load_labs
 
     result = load_labs(REAL_CONTENT)
     assert result.errors == {}
     assert result.labs, "the real content tree loaded no lab"
-    assert {lab.course for lab in result.labs.values()} == {ME}
+    declared = {}
+    for path in REAL_CONTENT.rglob("lab.yaml"):
+        data = yaml.safe_load(path.read_text(encoding="utf-8"))
+        if isinstance(data, dict) and data.get("id") in result.labs:
+            declared[data["id"]] = data
+    assert set(declared) == set(result.labs), "a loaded real lab has no lab.yaml"
+    for lab_id, data in declared.items():
+        want = data["course"] if "course" in data else ME
+        assert result.labs[lab_id].course == want, lab_id
+    assert any(lab.course == ME for lab in result.labs.values())
 
 
 @pytest.mark.parametrize(
