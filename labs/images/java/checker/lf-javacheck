@@ -1,0 +1,6 @@
+#!/bin/sh
+# One JVM for all cases. The image's JAVA_TOOL_OPTIONS makes every JVM print a "Picked up" line, so pass
+# the options as arguments instead.
+opts="$JAVA_TOOL_OPTIONS"
+unset JAVA_TOOL_OPTIONS
+exec java $opts -Djava.security.manager=allow -Dfile.encoding=UTF-8 -cp /opt/lf/javacheck.jar JavaCheck "$@"
