@@ -59,10 +59,10 @@ _n = itertools.count(1)
 
 
 def lab_yaml_path() -> Path:
-    found = sorted(SMOKE_ROOT.glob("**/lab.yaml")) if SMOKE_ROOT.is_dir() else []
-    assert found, "labs/content/smoke/**/lab.yaml is missing (the smoke lab, D54)"
-    assert len(found) == 1, f"expected exactly one smoke lab, found {found}"
-    return found[0]
+    # the lab is picked by its folder: other smoke labs sit beside it (java-smoke, #839, D251)
+    path = SMOKE_ROOT / LAB_ID / "lab.yaml"
+    assert path.is_file(), "labs/content/smoke/smoke-tasks/lab.yaml is missing (the smoke lab, D54)"
+    return path
 
 
 def lab_data() -> dict:
