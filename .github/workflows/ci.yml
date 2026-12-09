@@ -214,8 +214,9 @@ jobs:
           # left no docker exam to run, the job fails instead of going green.
           # Stop pytest (SIGINT) well before the 47-minute job limit (the steps before this
           # take ~2 min since #167), so it still prints the failures so far and writes the report; the step then fails (124 or 137).
-          timeout -s INT -k 60 40m uv run pytest tests/acceptance -q --confcutdir=tests -o addopts="" -m docker -p docker_shard --junitxml=docker-acceptance.xml
-          python3 ../../scripts/ci/junit_gate.py docker-acceptance.xml
+          # SCRATCH (#905): only shard 1 runs, the #306 file once (mutant) or 10 times; never merge.
+          [ "${{ matrix.shard }}" = 1 ] || exit 0
+          for i in $(seq 1 10); do echo "== run $i"; uv run pytest tests/acceptance/test_issue_306_stale_killer.py -v --confcutdir=tests -o addopts="" -m docker -p no:randomly -rA || exit 1; done
       - name: Upload the shard report and its partition
         if: ${{ always() }}
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
