@@ -312,6 +312,7 @@ class Spec:
     cases: str = "cases.txt"
     extra: str = ""
     open_stdin: bool = False
+    wrap_s: int = 0  # >0: run under `timeout <wrap_s>` so a checker that waits forever cannot hang
 
 
 @dataclass
@@ -353,7 +354,8 @@ def _script(mode: str, specs: list[Spec]) -> str:
         "L 'mkdir -p /home/student/w && tar -xf - -C /home/student/w' || echo '@@PREP_FAILED'",
     ]
     for s in specs:
-        cmd = f"cd /home/student/w/{s.dir} && lf-javacheck . {s.main} {s.cases} {s.extra}"
+        guard = f"timeout {s.wrap_s} " if s.wrap_s else ""
+        cmd = f"cd /home/student/w/{s.dir} && {guard}lf-javacheck . {s.main} {s.cases} {s.extra}"
         pipe = "(sleep 25 2>/dev/null &) | " if s.open_stdin else ""
         parts.append(f"{pipe}R '{s.name}' '{cmd}'")
     parts.append("sleep 1")
@@ -391,7 +393,7 @@ def _group(image: str, mode: str, specs: list[Spec]) -> Group:
     key = (
         image,
         mode,
-        tuple((s.name, s.dir, s.main, s.cases, s.extra, s.open_stdin) for s in specs),
+        tuple((s.name, s.dir, s.main, s.cases, s.extra, s.open_stdin, s.wrap_s) for s in specs),
     )
     if key in _GROUPS:
         return _GROUPS[key]
@@ -737,3 +739,214 @@ def test_docker_no_java_process_is_left_after_a_correct_run(java_image):
     r, g = _ok_run(java_image, "root_su")
     assert r.lines[:1] == ["C ok"], _debug(r, g)
     assert g.java_left is False, "a java process outlived the checker"
+
+
+# ------------------------------------------------------------------ docker: review round 1 (D245)
+#
+# The contract these cases add (every earlier case above stays as it is):
+#   - One case's trouble never ends the checker, whatever the case prints. A case that prints
+#     without end is `X <case> 124`, and the cases after it get a verdict or `T`.
+#   - After the FIRST 124 the checker does not run another case: every later case is printed as
+#     `X <case> T` (exactly that line) and the checker exits 0. So a check with many spinning cases
+#     takes the case timeout plus the compile and JVM start, never one timeout per case: at most
+#     ROUND1_SLACK_MS beyond the timeout (the 384 MB / 1 CPU start of the sample check is ~3-4 s).
+#   - Output of an abandoned case never shows in a later case's line.
+#   - The output of one case is capped: no `X` line is longer than MAX_X_LINE characters (2 MB of
+#     output was one line before). The first part of the output stays; the cap is the implementer's
+#     choice at or below that line length.
+#   - The case runs like `java <Main> <args>`: `class Main` need not be public; static fields
+#     and static initialisers start fresh in every case (a class loader per case); threads the
+#     program started and did not mark as daemon are waited for, and their output belongs to
+#     their own case, within the case time limit (a thread that never ends is 124); daemon
+#     threads are not waited for.
+#   - The checker's stderr is empty of JVM and security-manager warnings
+#     (`WARNING: ... setSecurityManager ...`, `Picked up JAVA_TOOL_OPTIONS`).
+#   - `--case-timeout-s` below 1 (0, -1) is a usage error: exit 2, no `C ok`, no `X` line.
+
+ROUND1_TIMEOUT_S = 2
+ROUND1_SLACK_MS = 6000
+MAX_X_LINE = 1_000_000
+
+
+def _round1_specs() -> list[Spec]:
+    cap = f"--case-timeout-s {ROUND1_TIMEOUT_S}"
+    return [
+        Spec("printloop", "printloop", extra=cap, wrap_s=90),
+        Spec("leak", "leak", extra=cap, wrap_s=90),
+        Spec("spinmany", "spinmany", extra=cap, wrap_s=90),
+        Spec("nonpublic", "nonpublic", wrap_s=60),
+        Spec("statics", "statics", wrap_s=60),
+        Spec("threads", "threads", wrap_s=60),
+        Spec("daemon", "threads", cases="daemon.txt", wrap_s=60),
+        Spec("hang", "threads", cases="hang.txt", extra=cap, wrap_s=60),
+        Spec("zero", "ok", extra="--case-timeout-s 0", wrap_s=60),
+        Spec("negative", "ok", extra="--case-timeout-s -1", wrap_s=60),
+    ]
+
+
+@pytest.fixture(scope="module")
+def round1(java_image) -> Group:
+    return _group(java_image, "root_su", _round1_specs())
+
+
+def _r1(g: Group, name: str) -> Run:
+    assert name in g.runs, f"the run {name} never started:\n{g.stdout[-1500:]}\n{g.stderr[-800:]}"
+    return g.runs[name]
+
+
+@pytest.mark.docker
+def test_docker_a_printing_endless_loop_is_rc_124_and_never_ends_the_checker(round1):
+    r = _r1(round1, "printloop")
+    x = _x(r)
+    assert r.lines[:1] == ["C ok"], _debug(r, round1)
+    assert x.get(1, ("", ""))[0] == "124", f"case 1 must be `X 1 124`:\n{_debug(r, round1)}"
+    for k, word in ((2, "two"), (3, "three")):
+        assert k in x, f"no verdict line for case {k}:\n{_debug(r, round1)}"
+        assert x[k] in (("0", word), ("T", "")), _debug(r, round1)
+    assert r.rc == 0, _debug(r, round1)
+
+
+@pytest.mark.docker
+def test_docker_the_output_of_one_case_is_capped(round1):
+    r = _r1(round1, "printloop")
+    assert r.lines[:1] == ["C ok"], _debug(r, round1)
+    longest = max((len(ln) for ln in r.lines), default=0)
+    assert longest <= MAX_X_LINE, f"an X line of {longest} characters; the output is not capped"
+    assert r.rc == 0, _debug(r, round1)
+
+
+@pytest.mark.docker
+def test_docker_the_checker_with_a_printing_loop_ends_within_the_timeout_and_a_small_bound(round1):
+    r = _r1(round1, "printloop")
+    assert r.lines[:1] == ["C ok"], _debug(r, round1)
+    assert _x(r).get(1, ("", ""))[0] == "124", _debug(r, round1)
+    limit = ROUND1_TIMEOUT_S * 1000 + ROUND1_SLACK_MS
+    assert r.ms is not None and r.ms < limit, f"took {r.ms} ms, limit {limit}"
+
+
+@pytest.mark.docker
+def test_docker_after_the_first_124_every_other_case_is_t_and_the_check_ends_in_time(round1):
+    r = _r1(round1, "spinmany")
+    assert r.lines[0] == "C ok", _debug(r, round1)
+    assert r.lines[1].startswith("X 1 124"), f"case 1 must be rc 124:\n{_debug(r, round1)}"
+    assert r.lines[2:] == [f"X {k} T" for k in range(2, 11)], (
+        f"after the first 124 each later case must be exactly `X <k> T`:\n{_debug(r, round1)}"
+    )
+    assert r.rc == 0, _debug(r, round1)
+
+
+@pytest.mark.docker
+def test_docker_ten_spinning_cases_take_the_case_timeout_plus_a_small_bound(round1):
+    r = _r1(round1, "spinmany")
+    assert r.lines[:1] == ["C ok"], _debug(r, round1)
+    limit = ROUND1_TIMEOUT_S * 1000 + ROUND1_SLACK_MS
+    assert r.ms is not None and r.ms < limit, (
+        f"10 cases that never end took {r.ms} ms (limit {limit} = the case timeout of "
+        f"{ROUND1_TIMEOUT_S} s plus {ROUND1_SLACK_MS} ms); a student would wait for each case"
+    )
+
+
+@pytest.mark.docker
+def test_docker_the_output_of_an_abandoned_case_never_shows_in_a_later_case(round1):
+    r = _r1(round1, "leak")
+    x = _x(r)
+    assert r.lines[:1] == ["C ok"], _debug(r, round1)
+    assert x.get(1, ("", ""))[0] == "124", _debug(r, round1)
+    for k, word in ((2, "ok a"), (3, "ok b")):
+        assert k in x, f"no verdict line for case {k}:\n{_debug(r, round1)}"
+        assert x[k] in (("0", word), ("T", "")), f"case {k} shows the output of case 1:\n{x[k]}"
+    assert not [ln for ln in r.lines[2:] if "LEAK" in ln], _debug(r, round1)
+
+
+@pytest.mark.docker
+def test_docker_a_class_main_that_is_not_public_runs(round1):
+    r = _r1(round1, "nonpublic")
+    x = _x(r)
+    assert r.lines[:1] == ["C ok"], _debug(r, round1)
+    assert x.get(1) == ("0", "hi a"), f"`class Main` without public must run:\n{_debug(r, round1)}"
+    assert x.get(2) == ("0", "hi b"), _debug(r, round1)
+
+
+@pytest.mark.docker
+def test_docker_static_fields_and_initialisers_start_fresh_in_every_case(round1):
+    r = _r1(round1, "statics")
+    x = _x(r)
+    assert r.lines[:1] == ["C ok"], _debug(r, round1)
+    for k, arg in ((1, "a"), (2, "b"), (3, "c")):
+        assert x.get(k) == ("0", f"init|[{arg}] 1"), (
+            f"case {k}: results must equal separate `java Main {arg}` runs:\n{_debug(r, round1)}"
+        )
+
+
+@pytest.mark.docker
+def test_docker_the_output_of_a_non_daemon_thread_is_in_its_own_case(round1):
+    r = _r1(round1, "threads")
+    x = _x(r)
+    assert r.lines[:1] == ["C ok"], _debug(r, round1)
+    assert x.get(1) == ("0", "main a|late a"), f"the late thread was cut off:\n{_debug(r, round1)}"
+    assert x.get(2) == ("0", "main b|late b"), _debug(r, round1)
+    assert x.get(3) == ("0", "plain c"), (
+        f"a thread of case 2 leaked into case 3:\n{_debug(r, round1)}"
+    )
+
+
+@pytest.mark.docker
+def test_docker_a_daemon_thread_is_not_waited_for(round1):
+    r = _r1(round1, "daemon")
+    x = _x(r)
+    assert r.lines[:1] == ["C ok"], _debug(r, round1)
+    assert x.get(1) == ("0", "daemon a"), (
+        f"a daemon thread must not hold the case:\n{_debug(r, round1)}"
+    )
+    assert x.get(2) == ("0", "plain b"), _debug(r, round1)
+
+
+@pytest.mark.docker
+def test_docker_a_non_daemon_thread_that_never_ends_is_rc_124_within_the_time_limit(round1):
+    r = _r1(round1, "hang")
+    assert r.lines[:1] == ["C ok"], _debug(r, round1)
+    assert r.lines[1:] == ["X 1 124 hang", "X 2 T", "X 3 T"] or r.lines[1:] == [
+        "X 1 124",
+        "X 2 T",
+        "X 3 T",
+    ], f"a JVM waits for non-daemon threads, so this case never ends (124):\n{_debug(r, round1)}"
+    limit = ROUND1_TIMEOUT_S * 1000 + ROUND1_SLACK_MS
+    assert r.ms is not None and r.ms < limit, f"took {r.ms} ms, limit {limit}"
+
+
+@pytest.mark.docker
+@pytest.mark.parametrize("mode", list(MODES))
+def test_docker_stderr_shows_no_security_manager_warning_after_a_correct_run(java_image, mode):
+    r, g = _ok_run(java_image, mode)
+    assert r.lines[:1] == ["C ok"], _debug(r, g)
+    _no_warning(g.stderr, "\n".join(r.lines))
+
+
+def _no_warning(stderr: str, stdout: str) -> None:
+    for text in (stderr, stdout):
+        low = text.lower()
+        assert "warning" not in low, f"a warning reached the student:\n{text[-1500:]}"
+        assert "securitymanager" not in low and "security manager" not in low, text[-1500:]
+        assert "picked up" not in low, text[-1500:]
+
+
+@pytest.mark.docker
+def test_docker_stderr_shows_no_warning_after_system_exit_and_timeouts(java_image, round1):
+    r, g = _one(java_image, "root_su", Spec("exit", "exit"))
+    assert r.lines[:1] == ["C ok"], _debug(r, g)
+    _no_warning(g.stderr, "\n".join(r.lines))
+    _no_warning(round1.stderr, "")
+
+
+@pytest.mark.docker
+@pytest.mark.parametrize("name", ["zero", "negative"])
+def test_docker_case_timeout_s_below_1_is_a_usage_error(round1, name):
+    r = _r1(round1, name)
+    assert r.rc == 2, f"--case-timeout-s below 1 must exit 2, got {r.rc}:\n{_debug(r, round1)}"
+    assert "C ok" not in r.lines and not _x(r), _debug(r, round1)
+
+
+@pytest.mark.docker
+def test_docker_no_java_process_is_left_after_the_round_1_cases(round1):
+    assert all(r.rc is not None for r in round1.runs.values())
+    assert round1.java_left is False, "a java process outlived the checker"
