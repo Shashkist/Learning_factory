@@ -16,7 +16,7 @@ from app.flags import DEFAULT_MIN_TASK_SECONDS
 
 LANGS = ("en", "he")
 STATUSES = ("draft", "published", "internal")
-IMAGES = ("term", "code")
+IMAGES = ("term", "code", "java")
 KINDS = ("quiz", "hands-on")
 Course = Literal["multi-engineering", "java"]
 COURSES = ("multi-engineering", "java")
@@ -89,6 +89,9 @@ class Lab:
     fast_lab_min: int | None = None
     course: str = DEFAULT_COURSE
     has_theory: bool = False
+    memory_mb: int = 384
+    cpus: int = 1
+    check_timeout_s: int = 20
 
 
 @dataclass
@@ -213,6 +216,29 @@ def _check_course_fields(data: dict[str, Any], errs: list[str]) -> str:
     return str(course)
 
 
+def _check_java_limits(data: dict[str, Any], image: Any, errs: list[str]) -> tuple[int, int, int]:
+    """memory_mb, cpus (java labs only) and check_timeout_s (any lab); defaults when bad."""
+    out = []
+    for name, default, ok, rule in (
+        ("memory_mb", 384, lambda v: 384 <= v <= 512, "an integer 384..512"),
+        ("cpus", 1, lambda v: v in (1, 2), "1 or 2"),
+        ("check_timeout_s", 20, lambda v: 20 <= v <= 40, "an integer 20..40"),
+    ):
+        if name not in data:
+            out.append(default)
+            continue
+        value = data[name]
+        if name != "check_timeout_s" and image != "java":
+            errs.append(f"{name}: only for a java lab")
+        elif not _is_int(value) or not ok(value):
+            errs.append(f"{name}: must be {rule}")
+        else:
+            out.append(value)
+            continue
+        out.append(default)
+    return out[0], out[1], out[2]
+
+
 def _validate(lab_dir: Path, data: Any) -> tuple[Lab | None, list[str]]:
     errs: list[str] = []
     if not isinstance(data, dict):
@@ -248,6 +274,7 @@ def _validate(lab_dir: Path, data: Any) -> tuple[Lab | None, list[str]]:
     for d in domains:
         if not _valid_hostname(d):
             errs.append(f"allow_domains: {d!r} is not a plain lowercase hostname")
+    limits = _check_java_limits(data, image, errs)
     course = _check_course_fields(data, errs)
     has_theory = _both_langs(lab_dir, "theory")
     if course == "java" and not has_theory:
@@ -273,6 +300,9 @@ def _validate(lab_dir: Path, data: Any) -> tuple[Lab | None, list[str]]:
             fast_lab_min=fast_min,
             course=course,
             has_theory=has_theory,
+            memory_mb=limits[0],
+            cpus=limits[1],
+            check_timeout_s=limits[2],
         ),
         errs,
     )

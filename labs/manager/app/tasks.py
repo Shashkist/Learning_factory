@@ -567,7 +567,7 @@ async def _run_check(ctx: _Ctx, task: Task) -> tuple[str | None, str, bool]:
     except TimeoutError:
         log.error("check of %s in session %s found no free exec slot", task.id, ctx.sid)
         return "error", "", False
-    budget = min(CHECK_TIMEOUT_S, _left(ctx) - KILL_BOUND_S - DB_STEP_BOUND_S)
+    budget = min(ctx.lab.check_timeout_s, _left(ctx) - KILL_BOUND_S - DB_STEP_BOUND_S)
     if budget <= 0:
         _EXECS.release()
         log.error("check of %s in session %s had no time left", task.id, ctx.sid)
