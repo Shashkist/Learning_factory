@@ -37,7 +37,7 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           repository: Shashkist/factory
-          ref: ecad6318a590db1dde2adf6698f6f634e9e2f917
+          ref: 4f0a202ca66dd19a84acfc90d6a398add260cb7f # v0.4.0
           path: factory-src
           persist-credentials: false
       - uses: astral-sh/setup-uv@1db35dd8eee11c5894872e0b383ae6c406cf738d # v10.4.0
