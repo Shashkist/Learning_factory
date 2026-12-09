@@ -1,0 +1,739 @@
+"""Exam for #836: the one-JVM checker `lf-javacheck` of the Java image (spec P5, plan task 6).
+
+Static cases (no Docker) read files:
+  - labs/images/java/checker/ : Java sources (plain JDK, no libraries) and README.md
+  - labs/images/java/Dockerfile : builds /opt/lf/javacheck.jar, installs /usr/local/bin/lf-javacheck
+  - .github/workflows/ci.yml, job `image-java` : a step before the push starts 6 containers at
+    `--memory 384m --cpus 1` at once and fails when a check takes 15 s or more (the capacity
+    criterion; it is a CI step, never a load test on the server)
+
+Docker cases (`@pytest.mark.docker`, run in CI's docker shards) build labs/images/java (or use
+$LF_LAB_JAVA_IMAGE) and run the checker inside it with production-like flags: `--network none`,
+`--memory 384m` (swap equal), `--cpus 1`, `--cap-drop ALL`, tmpfs on /home/student and /tmp.
+The fixtures are the folders under java_checker/ (Java sources and cases files).
+
+The contract this exam pins (the plan leaves these details open)
+----------------------------------------------------------------
+Command: `lf-javacheck <src-dir> <MainClass> <cases-file> [--case-timeout-s N] [--lang en|he]`,
+run as `student`. It must work through each of: `su student -s /bin/sh -c '...'` started by root
+(the path of the check scripts; the container has SETUID and SETGID), `docker run -u student`,
+and `su - student -c '...'`. It is a wrapper script in /usr/local/bin that starts one JVM from
+/opt/lf/javacheck.jar. Exit code 0 whenever it printed verdicts, compile failure included; a
+usage error (wrong number of arguments) exits 2.
+
+Cases file: one case per line, the arguments of `main` split on blanks. Empty lines and lines
+starting with `#` are not cases. Cases are numbered 1, 2, ... in file order. Every case gets the
+same empty stdin (end of input at once, even when the checker's own stdin is an open pipe).
+
+Language: `--lang en` (default) or `--lang he` picks the language of the plain compile messages.
+
+Output, on stdout, UTF-8 whatever the container locale is (the image has no locale, so the
+checker must not rely on the default stdout encoding), nothing else:
+  - compile failed: exactly one line `C fail <line> <message>` (the first error; <line> is the
+    line number javac reports for it) and no `X` lines.
+  - compile worked: the line `C ok`, then one line per case in case order:
+    `X <case> <rc> <stdout of the case with line breaks written as |>` (the final line break of
+    the output is dropped, so "Hello\\nWorld\\n" is `Hello|World`; a case with no output is
+    `X <case> <rc>`), or `X <case> T` for a case that was not run because time ran out.
+  Return codes: 0 main returned; 1 System.exit (any status) or an uncaught exception; 124 the
+  case ran longer than the per-case limit (default 4 s, `--case-timeout-s N` overrides it); 137
+  out of memory. `T` is only allowed for cases that come after a case that had to be abandoned
+  (124); in every other run each case gets a real verdict. One case never ends the checker.
+  The line `Picked up JAVA_TOOL_OPTIONS: ...` (every JVM of the image prints it on stderr) is
+  neither shown to the student (stdout and stderr of the checker) nor taken for a compile error.
+  The checker compiles `<src-dir>/*.java` once and runs all cases in one JVM; when it returns,
+  no `java` process is left.
+
+Plain compile messages (match is on key words, in the order of the plan's list):
+  1 missing `;`           en: contains `;` and "missing"
+  2 unknown name          the message contains the unknown name
+  3 incompatible types    contains both type names, here `String` and `int`
+  4 missing return        contains `return`
+  5 public class in a wrongly named file: contains the class name
+  6 unclosed string       en: contains "string" or "quote"
+  7 missing `}`           contains `}`
+  he: the same facts (the code tokens above stay as they are) with at least one Hebrew letter,
+  and a message that is not the en one. Neither language shows javac's own wording ("cannot find
+  symbol", "incompatible types", "reached end of file", "unclosed string literal", "missing
+  return statement", "should be declared in a file named", "error:", ".java:").
+
+Docker shards: docker_shard.py packs files it has no time for by their case count, so no entry
+in scripts/ci/docker_shard_times.json is needed for this file.
+"""
+
+from __future__ import annotations
+
+import io
+import os
+import re
+import subprocess
+import tarfile
+from dataclasses import dataclass, field
+from pathlib import Path
+
+import pytest
+
+HERE = Path(__file__).resolve().parent
+REPO_ROOT = next(p for p in HERE.parents if (p / "labs").is_dir() and (p / ".github").is_dir())
+JAVA_DIR = REPO_ROOT / "labs" / "images" / "java"
+CHECKER_DIR = JAVA_DIR / "checker"
+CI = REPO_ROOT / ".github" / "workflows" / "ci.yml"
+FIXTURES = HERE / "java_checker"
+JOB = "image-java"
+IMAGE_REPO = "ghcr.io/shashkist/lf-lab-java"
+EXAM_TAG = "lf-lab-java:exam"
+BUILD_TIMEOUT = 1500
+HEBREW = re.compile("[֐-׿]")
+RAW_JAVAC = (
+    "cannot find symbol",
+    "incompatible types",
+    "reached end of file",
+    "unclosed string literal",
+    "missing return statement",
+    "should be declared in a file named",
+    "error:",
+    ".java:",
+)
+
+
+# ------------------------------------------------------------------ static helpers
+
+
+def _read(path: Path) -> str:
+    assert path.is_file(), f"{path.relative_to(REPO_ROOT)} is missing"
+    return path.read_text(encoding="utf-8")
+
+
+def _logical(text: str) -> str:
+    return re.sub(r"\\\r?\n", " ", text)
+
+
+def _job() -> dict:
+    yaml = pytest.importorskip("yaml")
+    jobs = (yaml.safe_load(_read(CI)) or {}).get("jobs") or {}
+    assert JOB in jobs, f"ci.yml has no job {JOB}"
+    return jobs[JOB]
+
+
+def _steps() -> list[dict]:
+    steps = _job().get("steps") or []
+    assert steps, f"{JOB} has no steps"
+    return steps
+
+
+def _run(step: dict) -> str:
+    return str(step.get("run", ""))
+
+
+def _checker_sources() -> list[Path]:
+    assert CHECKER_DIR.is_dir(), "labs/images/java/checker/ is missing"
+    return sorted(CHECKER_DIR.rglob("*.java"))
+
+
+# ------------------------------------------------------------------ static: files
+
+
+def test_checker_folder_has_java_sources_and_a_readme():
+    assert _checker_sources(), "labs/images/java/checker/ holds no .java source"
+    assert (CHECKER_DIR / "README.md").is_file(), "labs/images/java/checker/README.md is missing"
+
+
+def test_checker_sources_are_plain_jdk_without_libraries():
+    sources = _checker_sources()
+    assert sources, "no checker sources"
+    for src in sources:
+        for imp in re.findall(r"^\s*import\s+(?:static\s+)?([\w.]+)", _read(src), re.M):
+            assert re.match(r"(java|javax|jdk)\.", imp), f"{src.name} imports {imp}, not the JDK"
+
+
+def test_dockerfile_builds_the_jar_and_installs_the_wrapper():
+    flat = _logical(_read(JAVA_DIR / "Dockerfile"))
+    assert "/opt/lf/javacheck.jar" in flat, "the Dockerfile never makes /opt/lf/javacheck.jar"
+    assert "/usr/local/bin/lf-javacheck" in flat, "the Dockerfile never installs the wrapper"
+    assert re.search(r"COPY\s+(?:--\S+\s+)*checker\b", flat), (
+        "checker/ is not copied into the image"
+    )
+    assert re.search(r"\bjavac\b", flat) and re.search(r"\bjar\b", flat), (
+        "the jar is not built from the sources with javac and jar"
+    )
+    assert re.search(r"chmod\b[^&;|]*\b(0?755|a\+x|\+x)\b", flat), (
+        "the wrapper is not made executable"
+    )
+
+
+def test_readme_documents_the_interface_for_content_authors():
+    text = _read(CHECKER_DIR / "README.md")
+    for needle in (
+        "lf-javacheck",
+        "--case-timeout-s",
+        "--lang",
+        "C ok",
+        "C fail",
+        "X ",
+        "124",
+        "137",
+        "System.exit",
+        "stdin",
+        "he",
+    ):
+        assert needle in text, f"the README does not mention {needle!r}"
+    assert re.search(r"\bT\b", text), "the README does not explain the `T` result"
+    assert re.search(r"cases", text, re.I), "the README does not describe the cases file"
+
+
+# ------------------------------------------------------------------ static: ci.yml
+
+
+def _capacity_step() -> str:
+    """Run text of the steps of image-java between the build and the first push."""
+    steps = _steps()
+    first_build = next(i for i, s in enumerate(steps) if re.search(r"docker\s+build", _run(s)))
+    pushes = [i for i, s in enumerate(steps) if "docker push" in _run(s)]
+    assert pushes, "no docker push step"
+    cands = [
+        _logical(_run(s)) for s in steps[first_build + 1 : pushes[0]] if "lf-javacheck" in _run(s)
+    ]
+    assert cands, "no step between the build and the push runs lf-javacheck"
+    return "\n".join(cands)
+
+
+def test_ci_capacity_step_runs_the_checker_in_six_containers_at_once_before_pushing():
+    run = _capacity_step()
+    assert re.search(
+        r"seq\s+1\s+6\b|\{1\.\.6\}|\b1 2 3 4 5 6\b|-le\s+6\b|-lt\s+7\b|<=?\s*6\b", run
+    ), "the capacity step does not start 6 containers"
+    assert re.search(r"&\s*$|&\s*\n|&\s*;|&\s*done", run), (
+        "the 6 checks are not started in parallel"
+    )
+    assert re.search(r"^\s*wait\b|;\s*wait\b|\bwait\s+\$", run, re.M), (
+        "the step never waits for them"
+    )
+    assert re.search(rf"{re.escape(IMAGE_REPO)}:\$\{{\{{\s*github\.sha\s*\}}\}}", run), (
+        "the capacity step does not use the image built for this commit"
+    )
+
+
+def test_ci_capacity_step_uses_the_production_limits_as_student():
+    run = _capacity_step()
+    assert re.search(r"--memory[ =]384m|-m\s+384m", run), "no --memory 384m"
+    assert re.search(r"--cpus[ =]1\b", run), "no --cpus 1"
+    assert re.search(r"--network[ =]none", run), "no --network none"
+    assert re.search(r"-u\s+student|--user[ =]student|su\s+(-\s+)?student|-u\s+1001", run), (
+        "the checker is not run as student"
+    )
+
+
+def test_ci_capacity_step_fails_a_check_that_takes_15_seconds_or_more():
+    run = _capacity_step()
+    bound = (
+        r"(-lt|-le|-gt|-ge)\s+\$?\{?\(?15\b|(<|>)=?\s*15\b|\b15000\b|\btimeout\s+(-\S+\s+)*15\b"
+        r"|\b15\s*s\b|\bMAX_S=15\b|\b15\b.*(too slow|slower|limit)"
+    )
+    assert re.search(bound, run), "the 15 s bound is not stated in the capacity step"
+    assert re.search(
+        r"\bexit\s+1\b|\bfalse\b|\|\|\s*\{?\s*(echo|exit)|\bset -e\b|\bwait\s+\$", run
+    ), "nothing makes the step fail when a check is slower"
+
+
+# ------------------------------------------------------------------ docker helpers
+
+
+def _docker(*args: str, timeout: int = 600, stdin: bytes | None = None):
+    return subprocess.run(["docker", *args], capture_output=True, timeout=timeout, input=stdin)
+
+
+def _text(b: bytes) -> str:
+    return b.decode("utf-8", errors="replace")
+
+
+_BUILT: dict[str, object] = {}
+
+
+def _build_java_image() -> str:
+    env = os.environ.get("LF_LAB_JAVA_IMAGE")
+    if env:
+        return env
+    if "tag" in _BUILT:
+        return str(_BUILT["tag"])
+    if "error" in _BUILT:
+        raise AssertionError(str(_BUILT["error"]))
+    if not (JAVA_DIR / "Dockerfile").is_file():
+        _BUILT["error"] = "labs/images/java/Dockerfile is missing"
+        raise AssertionError(_BUILT["error"])
+    cmd = ["docker", "build", "-t", EXAM_TAG]
+    mirrors = os.environ.get("LF_APT_MIRRORS")
+    if mirrors:
+        cmd += ["--build-arg", f"APT_MIRRORS={mirrors}"]
+    cmd.append(str(JAVA_DIR))
+    try:
+        res = subprocess.run(cmd, capture_output=True, timeout=BUILD_TIMEOUT)
+    except subprocess.TimeoutExpired:
+        _BUILT["error"] = f"docker build of {EXAM_TAG} timed out after {BUILD_TIMEOUT} s"
+        raise AssertionError(_BUILT["error"]) from None
+    if res.returncode != 0:
+        tail = "\n".join((_text(res.stdout) + "\n" + _text(res.stderr)).strip().splitlines()[-20:])
+        _BUILT["error"] = f"docker build of {EXAM_TAG} failed (exit {res.returncode}):\n{tail}"
+        raise AssertionError(_BUILT["error"])
+    _BUILT["tag"] = EXAM_TAG
+    return EXAM_TAG
+
+
+@pytest.fixture(scope="module")
+def java_image() -> str:
+    return _build_java_image()
+
+
+def _fixture_tar() -> bytes:
+    buf = io.BytesIO()
+    with tarfile.open(fileobj=buf, mode="w") as tar:
+        for p in sorted(FIXTURES.rglob("*")):
+            name = str(p.relative_to(FIXTURES)).replace(os.sep, "/")
+            if p.is_dir():
+                info = tarfile.TarInfo(name)
+                info.type = tarfile.DIRTYPE
+                info.mode = 0o755
+                tar.addfile(info)
+                continue
+            data = p.read_bytes()
+            info = tarfile.TarInfo(name)
+            info.size = len(data)
+            info.mode = 0o644
+            tar.addfile(info, io.BytesIO(data))
+    return buf.getvalue()
+
+
+@dataclass
+class Spec:
+    """One run of lf-javacheck inside the container."""
+
+    name: str
+    dir: str
+    main: str = "Main"
+    cases: str = "cases.txt"
+    extra: str = ""
+    open_stdin: bool = False
+
+
+@dataclass
+class Run:
+    lines: list[str] = field(default_factory=list)
+    rc: int | None = None
+    ms: int | None = None
+
+
+@dataclass
+class Group:
+    runs: dict[str, Run]
+    stderr: str
+    stdout: str
+    java_left: bool | None
+    docker_rc: int
+
+
+# How the check scripts start things: root, `su student -s /bin/sh -c`, caps SETUID/SETGID.
+MODES = {
+    "root_su": (
+        'su student -s /bin/sh -c "$1"',
+        ["-u", "root", "--cap-add", "SETUID", "--cap-add", "SETGID"],
+    ),
+    "su_login": (
+        'su - student -c "$1"',
+        ["-u", "root", "--cap-add", "SETUID", "--cap-add", "SETGID"],
+    ),
+    "student": ('sh -c "$1"', ["-u", "student"]),
+}
+
+
+def _script(mode: str, specs: list[Spec]) -> str:
+    launch = MODES[mode][0]
+    parts = [
+        f"L() {{ {launch}; }}",
+        'R() { echo "@@BEGIN $1"; s=$(date +%s%N); L "$2"; rc=$?; e=$(date +%s%N); echo; '
+        'echo "@@RC $rc"; echo "@@MS $(( (e - s) / 1000000 ))"; echo "@@END"; }',
+        "L 'mkdir -p /home/student/w && tar -xf - -C /home/student/w' || echo '@@PREP_FAILED'",
+    ]
+    for s in specs:
+        cmd = f"cd /home/student/w/{s.dir} && lf-javacheck . {s.main} {s.cases} {s.extra}"
+        pipe = "(sleep 25 2>/dev/null &) | " if s.open_stdin else ""
+        parts.append(f"{pipe}R '{s.name}' '{cmd}'")
+    parts.append("sleep 1")
+    parts.append(
+        "if pgrep -x java >/dev/null; then echo '@@JAVA left'; else echo '@@JAVA none'; fi"
+    )
+    return "\n".join(parts) + "\n"
+
+
+def _parse(out: str) -> tuple[dict[str, Run], bool | None]:
+    runs: dict[str, Run] = {}
+    cur: Run | None = None
+    java_left: bool | None = None
+    for raw in out.splitlines():
+        line = raw.rstrip("\r")
+        if line.startswith("@@BEGIN "):
+            cur = runs.setdefault(line[8:], Run())
+        elif line.startswith("@@RC ") and cur:
+            cur.rc = int(line[5:])
+        elif line.startswith("@@MS ") and cur:
+            cur.ms = int(line[5:])
+        elif line == "@@END":
+            cur = None
+        elif line.startswith("@@JAVA "):
+            java_left = line.endswith("left")
+        elif cur is not None and line.strip():
+            cur.lines.append(line)
+    return runs, java_left
+
+
+_GROUPS: dict[tuple, Group] = {}
+
+
+def _group(image: str, mode: str, specs: list[Spec]) -> Group:
+    key = (
+        image,
+        mode,
+        tuple((s.name, s.dir, s.main, s.cases, s.extra, s.open_stdin) for s in specs),
+    )
+    if key in _GROUPS:
+        return _GROUPS[key]
+    flags = [
+        "--rm",
+        "-i",
+        "--entrypoint",
+        "sh",
+        *MODES[mode][1],
+        "--cap-drop",
+        "ALL",
+        "--security-opt",
+        "no-new-privileges",
+        "-w",
+        "/home/student",
+        "--memory",
+        "384m",
+        "--memory-swap",
+        "384m",
+        "--cpus",
+        "1",
+        "--network",
+        "none",
+        "--pids-limit",
+        "256",
+        "--tmpfs",
+        "/home/student:size=128m,mode=0755,uid=1001,gid=1001,exec",
+        "--tmpfs",
+        "/tmp:size=64m,mode=1777,exec",
+    ]
+    res = _docker(
+        "run", *flags, image, "-c", _script(mode, specs), timeout=900, stdin=_fixture_tar()
+    )
+    out = _text(res.stdout)
+    runs, java_left = _parse(out)
+    group = Group(runs, _text(res.stderr), out, java_left, res.returncode)
+    assert "@@PREP_FAILED" not in out, f"could not copy the fixtures in:\n{out}\n{group.stderr}"
+    _GROUPS[key] = group
+    return group
+
+
+def _one(image: str, mode: str, spec: Spec) -> tuple[Run, Group]:
+    g = _group(image, mode, [spec])
+    assert spec.name in g.runs, f"the run never started:\n{g.stdout}\n{g.stderr}"
+    return g.runs[spec.name], g
+
+
+VERDICT = re.compile(r"^(C ok|C fail \d+ .+|X \d+ (\d+|T)( .*)?)$")
+
+
+def _x(run: Run) -> dict[int, tuple[str, str]]:
+    """case number -> (rc or T, output)."""
+    out = {}
+    for ln in run.lines:
+        m = re.match(r"^X (\d+) (\d+|T)(?: (.*))?$", ln)
+        if m:
+            out[int(m.group(1))] = (m.group(2), m.group(3) or "")
+    return out
+
+
+def _debug(run: Run, g: Group) -> str:
+    return f"stdout lines: {run.lines}\nrc: {run.rc}\ncontainer stderr:\n{g.stderr[-1500:]}"
+
+
+def _no_picked_up(run: Run, g: Group) -> None:
+    assert "Picked up" not in "\n".join(run.lines), f"the JVM notice reached stdout:\n{run.lines}"
+    assert "Picked up" not in g.stderr, f"the JVM notice reached stderr:\n{g.stderr[-1500:]}"
+    assert "JAVA_TOOL_OPTIONS" not in "\n".join(run.lines), run.lines
+
+
+# ------------------------------------------------------------------ docker: the image
+
+
+@pytest.mark.docker
+def test_docker_image_builds(java_image):
+    assert java_image
+
+
+@pytest.mark.docker
+def test_docker_the_jar_and_the_wrapper_are_in_the_image(java_image):
+    res = _docker(
+        "run",
+        "--rm",
+        "--entrypoint",
+        "sh",
+        "-u",
+        "student",
+        java_image,
+        "-c",
+        "test -f /opt/lf/javacheck.jar && echo JAR; "
+        "test -x /usr/local/bin/lf-javacheck && echo BIN",
+    )
+    out = _text(res.stdout)
+    assert "JAR" in out and "BIN" in out, f"{out}\n{_text(res.stderr)}"
+
+
+@pytest.mark.docker
+def test_docker_a_wrong_number_of_arguments_is_a_usage_error(java_image):
+    r, g = _one(java_image, "student", Spec("usage", "ok", main="", cases=""))
+    assert r.rc == 2, f"a usage error must exit 2, got {r.rc}"
+    assert "C ok" not in r.lines, _debug(r, g)
+
+
+# ------------------------------------------------------------------ docker: a correct program
+
+OK_SPEC = Spec("ok", "ok")
+
+
+def _ok_run(image: str, mode: str) -> tuple[Run, Group]:
+    return _one(image, mode, OK_SPEC)
+
+
+@pytest.mark.docker
+@pytest.mark.parametrize("mode", list(MODES))
+def test_docker_a_correct_program_passes_all_cases_in_one_jvm_start(java_image, mode):
+    r, g = _ok_run(java_image, mode)
+    assert r.rc == 0, _debug(r, g)
+    lines = r.lines
+    assert lines[:1] == ["C ok"], _debug(r, g)
+    assert all(VERDICT.match(ln) for ln in lines), f"a line outside the format:\n{_debug(r, g)}"
+    x = _x(r)
+    assert sorted(x) == [1, 2, 3, 4, 5, 6], _debug(r, g)
+    assert x[1] == ("0", "5"), _debug(r, g)
+    assert x[2] == ("0", "30"), _debug(r, g)
+    assert x[3][0] == "0" and re.fullmatch(r"Hello\|World\|?", x[3][1]), _debug(r, g)
+    pids = {x[k][1].strip().rstrip("|") for k in (4, 5, 6)}
+    assert all(x[k][0] == "0" for k in (4, 5, 6)), _debug(r, g)
+    assert len(pids) == 1 and next(iter(pids)).isdigit(), (
+        f"cases 4-6 ran in different JVMs (pids {sorted(pids)}):\n{_debug(r, g)}"
+    )
+
+
+@pytest.mark.docker
+@pytest.mark.parametrize("mode", list(MODES))
+def test_docker_the_jvm_options_notice_never_reaches_the_student(java_image, mode):
+    r, g = _ok_run(java_image, mode)
+    assert r.lines, _debug(r, g)
+    _no_picked_up(r, g)
+
+
+@pytest.mark.docker
+def test_docker_a_check_at_384m_and_one_cpu_takes_under_15_seconds(java_image):
+    r, g = _ok_run(java_image, "root_su")
+    assert r.lines[:1] == ["C ok"], _debug(r, g)
+    assert r.ms is not None and r.ms < 15000, f"the sample check took {r.ms} ms\n{_debug(r, g)}"
+
+
+# ------------------------------------------------------------------ docker: compile errors
+
+# name -> (directory, main class, expected line, words in the en message, tokens kept in he)
+COMPILE = {
+    "semicolon": ("err_semicolon", "Main", 3, [";", "missing"], [";"]),
+    "unknown_name": ("err_unknown", "Main", 4, ["totl"], ["totl"]),
+    "incompatible_types": ("err_types", "Main", 3, ["String", "int"], ["String", "int"]),
+    "missing_return": ("err_return", "Main", 6, ["return"], ["return"]),
+    "wrong_file_name": ("err_public", "Greeter", 3, ["Greeter"], ["Greeter"]),
+    "unclosed_string": ("err_string", "Main", 3, [], []),
+    "missing_brace": ("err_brace", "Main", 4, ["}"], ["}"]),
+}
+
+
+def _compile_specs() -> list[Spec]:
+    specs = []
+    for name, (d, main, *_rest) in COMPILE.items():
+        for lang in ("en", "he"):
+            specs.append(Spec(f"{name}.{lang}", d, main, "../one_case.txt", f"--lang {lang}"))
+    specs.append(Spec("default_lang", "err_semicolon", "Main", "../one_case.txt"))
+    specs.append(Spec("two_errors", "err_two", "Main", "../one_case.txt"))
+    return specs
+
+
+@pytest.fixture(scope="module")
+def compile_group(java_image) -> Group:
+    return _group(java_image, "root_su", _compile_specs())
+
+
+def _fail_line(g: Group, name: str) -> tuple[int, str]:
+    assert name in g.runs, f"the run {name} never started:\n{g.stdout[-1500:]}\n{g.stderr[-800:]}"
+    r = g.runs[name]
+    assert r.lines, f"{name}: no output at all (rc {r.rc})\n{g.stderr[-800:]}"
+    assert len(r.lines) == 1, f"a compile failure must print one `C fail` line only:\n{r.lines}"
+    m = re.match(r"^C fail (\d+) (.+)$", r.lines[0])
+    assert m, f"not a `C fail <line> <message>` line: {r.lines[0]!r}"
+    assert r.rc == 0, f"{name}: the checker exited {r.rc} after printing a verdict"
+    return int(m.group(1)), m.group(2)
+
+
+@pytest.mark.docker
+@pytest.mark.parametrize("name", list(COMPILE))
+def test_docker_compile_error_in_english_gives_the_line_and_a_plain_message(compile_group, name):
+    _d, _main, line, words, _tokens = COMPILE[name]
+    got_line, msg = _fail_line(compile_group, f"{name}.en")
+    assert got_line == line, f"line {got_line}, expected {line}: {msg}"
+    for w in words:
+        assert w.lower() in msg.lower(), f"the message {msg!r} lacks {w!r}"
+    if name == "unclosed_string":
+        assert re.search(r"string|quote", msg, re.I), msg
+    low = msg.lower()
+    assert not [p for p in RAW_JAVAC if p in low], f"raw javac wording in {msg!r}"
+    assert len(msg.split()) >= 3, f"too short to be a plain sentence: {msg!r}"
+
+
+@pytest.mark.docker
+@pytest.mark.parametrize("name", list(COMPILE))
+def test_docker_compile_error_in_hebrew_gives_the_same_line_and_a_hebrew_message(
+    compile_group, name
+):
+    _d, _main, line, _words, tokens = COMPILE[name]
+    got_line, msg = _fail_line(compile_group, f"{name}.he")
+    assert got_line == line, f"line {got_line}, expected {line}: {msg}"
+    assert HEBREW.search(msg), f"no Hebrew letter in {msg!r} (is stdout UTF-8 without a locale?)"
+    for t in tokens:
+        assert t in msg, f"the message {msg!r} lacks {t!r}"
+    _l, en_msg = _fail_line(compile_group, f"{name}.en")
+    assert msg != en_msg
+    assert not [p for p in RAW_JAVAC if p in msg.lower()], f"raw javac wording in {msg!r}"
+
+
+@pytest.mark.docker
+def test_docker_hebrew_survives_a_container_without_a_locale(java_image):
+    # `docker run -u student` has no LANG (POSIX); only `su` brings C.UTF-8 in. The checker must
+    # write UTF-8 itself.
+    spec = Spec("he_plain", "err_semicolon", "Main", "../one_case.txt", "--lang he")
+    r, g = _one(java_image, "student", spec)
+    assert len(r.lines) == 1, _debug(r, g)
+    assert HEBREW.search(r.lines[0]), f"the Hebrew message was written as {r.lines[0]!r}"
+
+
+@pytest.mark.docker
+def test_docker_the_default_language_is_english(compile_group):
+    default = _fail_line(compile_group, "default_lang")
+    assert default == _fail_line(compile_group, "semicolon.en")
+
+
+@pytest.mark.docker
+def test_docker_only_the_first_compile_error_is_reported(compile_group):
+    line, msg = _fail_line(compile_group, "two_errors")
+    assert line == 3 and "first" in msg and "second" not in msg, (line, msg)
+
+
+@pytest.mark.docker
+def test_docker_a_compile_failure_never_shows_the_jvm_options_notice(compile_group):
+    assert "Picked up" not in compile_group.stderr, compile_group.stderr[-1500:]
+    for name, r in compile_group.runs.items():
+        assert "Picked up" not in "\n".join(r.lines), f"{name}: {r.lines}"
+        assert not r.lines[0].startswith("C fail") or "JAVA_TOOL" not in r.lines[0], r.lines
+
+
+@pytest.mark.docker
+def test_docker_no_java_process_is_left_after_compile_errors(compile_group):
+    assert all(r.lines for r in compile_group.runs.values()), "the checker printed nothing"
+    assert compile_group.java_left is False, "a java process outlived the checker"
+
+
+# ------------------------------------------------------------------ docker: bad cases
+
+
+@pytest.mark.docker
+def test_docker_system_exit_in_case_2_still_gives_verdicts_for_cases_1_and_3(java_image):
+    r, g = _one(java_image, "root_su", Spec("exit", "exit"))
+    x = _x(r)
+    assert r.lines[:1] == ["C ok"], _debug(r, g)
+    assert x[1][0] == "0" and x[1][1].startswith("one"), _debug(r, g)
+    assert x[2][0] == "1", f"System.exit must give rc 1:\n{_debug(r, g)}"
+    assert x[3][0] == "0" and x[3][1].startswith("three"), _debug(r, g)
+    assert "after quit" not in x[2][1], "code after System.exit ran"
+    assert r.rc == 0, _debug(r, g)
+    assert g.java_left is False, "a java process is left after System.exit"
+
+
+@pytest.mark.docker
+def test_docker_an_uncaught_exception_ends_only_that_case_with_rc_1(java_image):
+    r, g = _one(java_image, "root_su", Spec("boom", "boom"))
+    x = _x(r)
+    assert x[1] == ("0", "a"), _debug(r, g)
+    assert x[2][0] == "1" and x[2][1].startswith("before"), _debug(r, g)
+    assert x[3] == ("0", "b"), _debug(r, g)
+
+
+@pytest.mark.docker
+def test_docker_an_endless_loop_in_case_1_is_rc_124_and_later_cases_run_or_show_t(java_image):
+    r, g = _one(java_image, "root_su", Spec("loop", "loop"))
+    x = _x(r)
+    assert r.lines[:1] == ["C ok"], _debug(r, g)
+    assert x.get(1, ("", ""))[0] == "124", f"an endless loop must be rc 124:\n{_debug(r, g)}"
+    for k, word in ((2, "two"), (3, "three")):
+        assert k in x, f"no verdict line for case {k}:\n{_debug(r, g)}"
+        assert x[k] == ("0", word) or x[k] == ("T", ""), _debug(r, g)
+    assert r.rc == 0, _debug(r, g)
+    assert g.java_left is False, "the endless loop left a java process behind"
+
+
+@pytest.mark.docker
+def test_docker_the_default_case_timeout_is_4_seconds(java_image):
+    r, g = _one(java_image, "root_su", Spec("loop", "loop"))
+    assert r.ms is not None and 3500 <= r.ms <= 30000, (
+        f"the whole check took {r.ms} ms: expected one 4 s wait for case 1 and no more than "
+        f"a few seconds besides\n{_debug(r, g)}"
+    )
+
+
+@pytest.mark.docker
+def test_docker_case_timeout_s_option_sets_the_limit(java_image):
+    specs = [
+        Spec("short", "loop", extra="--case-timeout-s 1"),
+        Spec("long", "loop", extra="--case-timeout-s 7"),
+    ]
+    g = _group(java_image, "root_su", specs)
+    short, long_ = g.runs["short"], g.runs["long"]
+    assert _x(short).get(1, ("",))[0] == "124", _debug(short, g)
+    assert _x(long_).get(1, ("",))[0] == "124", _debug(long_, g)
+    assert short.ms is not None and long_.ms is not None
+    assert long_.ms - short.ms >= 3000, (
+        f"--case-timeout-s 1 took {short.ms} ms and 7 took {long_.ms} ms; the option is ignored"
+    )
+    assert g.java_left is False
+
+
+@pytest.mark.docker
+def test_docker_a_heap_filling_case_is_rc_137_and_the_checker_goes_on(java_image):
+    r, g = _one(java_image, "root_su", Spec("oom", "oom"))
+    x = _x(r)
+    assert r.lines[:1] == ["C ok"], _debug(r, g)
+    assert x.get(1, ("", ""))[0] == "137", f"out of memory must be rc 137:\n{_debug(r, g)}"
+    assert 2 in x and x[2] in (("0", "two"), ("T", "")), _debug(r, g)
+    assert r.rc == 0, _debug(r, g)
+    assert g.java_left is False, "a java process is left after the out-of-memory case"
+
+
+@pytest.mark.docker
+def test_docker_reading_system_in_gets_end_of_input_at_once_even_on_an_open_pipe(java_image):
+    r, g = _one(java_image, "root_su", Spec("stdin", "stdin", open_stdin=True))
+    x = _x(r)
+    assert x.get(1) == ("0", "byte -1"), f"System.in.read() must give -1:\n{_debug(r, g)}"
+    assert x.get(2) == ("0", "line null"), _debug(r, g)
+    assert x.get(3) == ("0", "scanner false"), _debug(r, g)
+    assert r.ms is not None and r.ms < 15000, f"stdin reads made the check wait ({r.ms} ms)"
+    assert g.java_left is False
+
+
+@pytest.mark.docker
+def test_docker_no_java_process_is_left_after_a_correct_run(java_image):
+    r, g = _ok_run(java_image, "root_su")
+    assert r.lines[:1] == ["C ok"], _debug(r, g)
+    assert g.java_left is False, "a java process outlived the checker"
