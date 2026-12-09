@@ -144,59 +144,38 @@ def exec_command(script: str) -> list[str]:
 # pids it was given, as the student (D56). Zombies are not targets.
 # Not `timeout -s KILL` around the script (a script's background jobs would live on)
 # and not the exec Pid (under gVisor it is a host pid).
+# SCRATCH MUTANT (#905): the pre-#318 killer; never merge.
 KILL_SCRIPT = r"""
-id="$1"
+want="$1"
 collect() {
-  roots=$(grep -l -a -z -x "LF_EXEC_ID=$id" /proc/[0-9]*/environ 2>/dev/null |
-    sed 's#^/proc/\([0-9]*\)/environ$#\1#' | tr '\n' ' ')
-  [ -n "$roots" ] || return 0
-  ps -eo pid=,ppid=,ruid=,rgid=,stat= | awk -v roots="$roots" '
-    BEGIN { n = split(roots, r, " "); for (i = 1; i <= n; i++) mark[r[i]] = 1 }
-    { pid=$1; pp[pid]=$2; uid[pid]=$3; gid[pid]=$4; st[pid]=$5 }
+  ps -eo pid=,ppid=,ruid=,rgid=,args= | awk -v want="$want" '
+    BEGIN { sub(/ +$/, "", want) }
+    { pid=$1; pp[pid]=$2; uid[pid]=$3; gid[pid]=$4
+      a=$0; sub(/^ *[0-9]+ +[0-9]+ +[0-9]+ +[0-9]+ +/, "", a); sub(/ +$/, "", a); args[pid]=a }
     END {
+      for (p in pp) if (uid[p] == 0 && pp[p] == 0 && args[p] == want) mark[p] = 1
       do { n = 0
         for (p in pp) if (!(p in mark) && (pp[p] in mark)) { mark[p] = 1; n = 1 }
       } while (n)
-      for (p in mark) if ((p in pp) && st[p] !~ /^Z/) {
-        k = uid[p] " " gid[p]; by[k] = by[k] " " p
-      }
+      for (p in mark) { k = uid[p] " " gid[p]; by[k] = by[k] " " p }
       for (k in by) print k by[k]
     }'
 }
 send() {
-  printf '%s
-' "$2" | {
-    kids=""; rootpids=""
-    while read -r u g pids; do
-      [ -n "$pids" ] || continue
-      if [ "$u" = 0 ]; then rootpids="$rootpids $pids"
-      else
-        setpriv --reuid="$u" --regid="$g" --clear-groups kill -"$1" $pids \
-          </dev/null >/dev/null 2>&1 &
-        kids="$kids $!"
-      fi
-    done
-    # Stopping root orphans nothing: STOP root at once. Before a root KILL, give the student
-    # groups' kill children a few rounds (one `ps` each) so the tree does not orphan itself.
-    if [ "$1" = KILL ] && [ -n "$kids" ]; then
-      i=0
-      while [ "$i" -lt 4 ]; do
-        ps -o stat= -p "$(echo $kids | tr ' ' ',')" 2>/dev/null | grep -qv '^ *Z' || break
-        sleep 0.05; i=$((i + 1))
-      done
+  printf '%s\n' "$2" | while read -r u g pids; do
+    [ -n "$pids" ] || continue
+    if [ "$u" = 0 ]; then kill -"$1" $pids 2>/dev/null
+    else setpriv --reuid="$u" --regid="$g" --clear-groups kill -"$1" $pids 2>/dev/null
     fi
-    [ -z "$rootpids" ] || kill -"$1" $rootpids 2>/dev/null
-  }
+  done
 }
-for _ in 1 2 3 4 5 6 7 8 9 10 11 12 13 14 15; do
+for _ in 1 2 3; do
   a=$(collect)
   [ -n "$a" ] || exit 0
   send STOP "$a"
-  sleep 0.1
   b=$(collect)
   send KILL "$a"
   send KILL "$b"
-  sleep 0.2
 done
 """
 
@@ -206,7 +185,7 @@ def kill_command(marker: str, deadline_s: float) -> list[str]:
     signals its whole group, so the pipeline subshells go too). The command is not itself a
     `timeout ...` wrapper: it stays a second exec that runs a kill program (#117)."""
     wrapper = 'exec timeout -s KILL "$1" /bin/sh -c "$2" sh "$3"'
-    return ["/bin/sh", "-c", wrapper, "sh", f"{deadline_s:.1f}", KILL_SCRIPT, marker]
+    return ["/bin/sh", "-c", KILL_SCRIPT, "sh", marker]  # SCRATCH MUTANT: marker is the argv
 
 
 def _is_gvisor(entry: object) -> bool:
@@ -302,13 +281,13 @@ class DockerRuntime:
         except Exception as exc:
             timed_out = isinstance(exc, TimeoutError) and deadline.expired()
             if ids:  # returns only once the script has stopped, so the session lock outlives it
-                await self._kill_shielded(name, marker, ids[0], timeout)
+                await self._kill_shielded(name, " ".join(exec_command(script)), ids[0], timeout)
             if not timed_out:
                 raise  # a failure (even a timeout while connecting), not a slow script
             return ExecResult(None, out.decode("utf-8", "replace"), True)
         except asyncio.CancelledError:
             if ids:  # a cancel (shutdown, outer timeout) must not leave the script running
-                await self._kill_shielded(name, marker, ids[0], timeout)
+                await self._kill_shielded(name, " ".join(exec_command(script)), ids[0], timeout)
             raise
 
     async def _kill_shielded(self, name: str, marker: str, exec_id: str, timeout: float) -> None:
