@@ -329,6 +329,7 @@ class Group:
     stdout: str
     java_left: bool | None
     docker_rc: int
+    tmp_left: list[str] = field(default_factory=list)  # /tmp/lfjc* entries after the runs
 
 
 # How the check scripts start things: root, `su student -s /bin/sh -c`, caps SETUID/SETGID.
@@ -362,6 +363,7 @@ def _script(mode: str, specs: list[Spec]) -> str:
     parts.append(
         "if pgrep -x java >/dev/null; then echo '@@JAVA left'; else echo '@@JAVA none'; fi"
     )
+    parts.append('for d in /tmp/lfjc*; do [ -e "$d" ] && echo "@@TMP $d"; done; true')
     return "\n".join(parts) + "\n"
 
 
@@ -430,6 +432,7 @@ def _group(image: str, mode: str, specs: list[Spec]) -> Group:
     out = _text(res.stdout)
     runs, java_left = _parse(out)
     group = Group(runs, _text(res.stderr), out, java_left, res.returncode)
+    group.tmp_left = [ln[6:].strip() for ln in out.splitlines() if ln.startswith("@@TMP ")]
     assert "@@PREP_FAILED" not in out, f"could not copy the fixtures in:\n{out}\n{group.stderr}"
     _GROUPS[key] = group
     return group
@@ -1050,3 +1053,110 @@ def test_docker_no_java_process_is_left_after_the_round_2_cases(round2):
     assert all(r.rc is not None for r in round2.runs.values())
     assert round2.java_left is False, "a java process outlived the checker"
     _no_warning(round2.stderr, "")
+
+
+# ------------------------------------------------------------------ docker: review round 3 (D245)
+#
+# The contract these cases add (every earlier case above stays as it is):
+#   - Virtual threads and ForkJoinPool common-pool workers (spec section 7, labs 13 and 14) belong
+#     to the case that runs them: what they print is in that case's `X` line (any order between
+#     parallel tasks), and the output of one case never shows in the next.
+#   - `System.exit(n)` from a virtual thread ends its case like any other thread: `X <k> 1[ <output
+#     before the call>]`, nothing after the call is captured, the next case runs normally.
+#   - A thread that calls `System.exit` in a `catch (Throwable)` loop cannot stop the checker:
+#     every case has its verdict, the checker exits 0 and leaves no /tmp/lfjc* folder behind.
+
+ROUND3_TIMEOUT_S = 5
+
+
+def _round3_specs() -> list[Spec]:
+    cap = f"--case-timeout-s {ROUND3_TIMEOUT_S}"
+    return [
+        Spec("vt_basic", "vt_basic", extra=cap, wrap_s=60),
+        Spec("vt_exit", "vt_exit", extra=cap, wrap_s=60),
+        Spec("par_stream", "par_stream", extra=cap, wrap_s=60),
+        Spec("spin_exit", "spin_exit", extra=cap, wrap_s=60),
+    ]
+
+
+@pytest.fixture(scope="module")
+def round3(java_image) -> Group:
+    return _group(java_image, "root_su", _round3_specs())
+
+
+def _r3_case(g: Group, name: str, k: int) -> tuple[str, list[str]]:
+    r = _r1(g, name)
+    assert r.lines[:1] == ["C ok"], _debug(r, g)
+    x = _x(r)
+    assert k in x, f"no verdict line for case {k}:\n{_debug(r, g)}"
+    rc, out = x[k]
+    return rc, out.split("|") if out else []
+
+
+@pytest.mark.docker
+def test_docker_a_virtual_thread_print_then_join_then_main_print_are_both_in_the_case(round3):
+    rc, out = _r3_case(round3, "vt_basic", 1)
+    assert (rc, out) == ("0", ["vt hello", "main done"]), (rc, out, round3.stdout[-800:])
+
+
+@pytest.mark.docker
+def test_docker_a_virtual_thread_per_task_executor_closed_then_done_has_all_four_lines(round3):
+    rc, out = _r3_case(round3, "vt_basic", 2)
+    assert rc == "0", (rc, out)
+    assert sorted(out[:3]) == ["task 1", "task 2", "task 3"] and out[3:] == ["done"], out
+
+
+@pytest.mark.docker
+def test_docker_a_common_pool_submit_print_and_the_main_print_are_both_in_the_case(round3):
+    rc, out = _r3_case(round3, "vt_basic", 3)
+    assert (rc, out) == ("0", ["in common pool", "main"]), (rc, out)
+    assert _r3_case(round3, "vt_basic", 4) == ("0", ["plain"])
+
+
+@pytest.mark.docker
+def test_docker_system_exit_from_a_virtual_thread_ends_its_case_with_rc_1(round3):
+    r = _r1(round3, "vt_exit")
+    rc, out = _r3_case(round3, "vt_exit", 1)
+    assert (rc, out) == ("1", ["vt before"]), f"{(rc, out)}\n{_debug(r, round3)}"
+    joined = "\n".join(r.lines)
+    assert "vt after" not in joined and "main after" not in joined, _debug(r, round3)
+    assert r.rc == 0, _debug(r, round3)
+
+
+@pytest.mark.docker
+def test_docker_the_cases_after_a_virtual_thread_system_exit_run_normally(round3):
+    assert _r3_case(round3, "vt_exit", 2) == ("0", ["plain next"])
+    assert _r3_case(round3, "vt_exit", 3) == ("0", ["plain last"])
+
+
+@pytest.mark.docker
+def test_docker_a_parallel_stream_foreach_prints_all_six_lines_in_its_case(round3):
+    rc, out = _r3_case(round3, "par_stream", 1)
+    assert rc == "0", (rc, out)
+    assert sorted(out) == [f"i{i}" for i in range(6)], out
+
+
+@pytest.mark.docker
+def test_docker_the_case_after_a_parallel_stream_has_none_of_its_output(round3):
+    r = _r1(round3, "par_stream")
+    rc, out = _r3_case(round3, "par_stream", 2)
+    assert (rc, out) == ("0", ["next case"]), f"{(rc, out)}\n{_debug(r, round3)}"
+
+
+@pytest.mark.docker
+def test_docker_a_thread_looping_on_system_exit_in_catch_throwable_cannot_stop_the_checker(round3):
+    r = _r1(round3, "spin_exit")
+    x = _x(r)
+    assert sorted(x) == [1, 2, 3], f"a verdict is missing:\n{_debug(r, round3)}"
+    assert x[1][0] == "1", _debug(r, round3)
+    assert x[2] == ("0", "plain b") and x[3] == ("0", "plain c"), _debug(r, round3)
+    assert r.rc == 0, f"the checker exited {r.rc}\n{_debug(r, round3)}"
+    assert r.ms is not None and r.ms < ROUND3_TIMEOUT_S * 1000 + ROUND1_SLACK_MS, r.ms
+
+
+@pytest.mark.docker
+def test_docker_no_lfjc_folder_and_no_java_process_is_left_after_the_round_3_cases(round3):
+    assert all(r.rc is not None for r in round3.runs.values())
+    assert round3.java_left is False, "a java process outlived the checker"
+    assert round3.tmp_left == [], f"left in /tmp: {round3.tmp_left}"
+    _no_warning(round3.stderr, "")
