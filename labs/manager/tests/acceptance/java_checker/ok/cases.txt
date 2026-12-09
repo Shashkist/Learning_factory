@@ -1,0 +1,9 @@
+# one case per line: the arguments of main, split on spaces
+# blank lines and lines starting with # are not cases
+
+add 2 3
+add 10 20
+hello
+pid
+pid
+pid
