@@ -64,6 +64,16 @@ COPY settings.xml /etc/skel/.m2/settings.xml
 ENV JAVA_TOOL_OPTIONS="-XX:+UseSerialGC -Xmx256m -Xshare:auto -XX:TieredStopAtLevel=1"
 RUN echo 'JAVA_TOOL_OPTIONS="-XX:+UseSerialGC -Xmx256m -Xshare:auto -XX:TieredStopAtLevel=1"' >> /etc/environment
 
+# The one-JVM checker for Java tasks (#836), compiled at build time; the sample feeds the CI capacity step.
+COPY checker /tmp/checker
+COPY checker-sample /opt/lf/checker-sample
+RUN mkdir -p /opt/lf /tmp/checker-out \
+ && javac -encoding UTF-8 -d /tmp/checker-out /tmp/checker/JavaCheck.java \
+ && jar cf /opt/lf/javacheck.jar -C /tmp/checker-out . \
+ && cp /tmp/checker/lf-javacheck /usr/local/bin/lf-javacheck \
+ && chmod 0755 /usr/local/bin/lf-javacheck \
+ && rm -rf /tmp/checker /tmp/checker-out
+
 COPY entrypoint.sh /usr/local/bin/lf-entrypoint
 RUN chmod 0755 /usr/local/bin/lf-entrypoint
 
