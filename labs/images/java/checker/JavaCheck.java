@@ -1,0 +1,372 @@
+import java.io.ByteArrayInputStream;
+import java.io.ByteArrayOutputStream;
+import java.io.File;
+import java.io.FileDescriptor;
+import java.io.FileOutputStream;
+import java.io.PrintStream;
+import java.lang.reflect.InvocationTargetException;
+import java.lang.reflect.Method;
+import java.net.URL;
+import java.net.URLClassLoader;
+import java.nio.charset.StandardCharsets;
+import java.nio.file.DirectoryStream;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.nio.file.Paths;
+import java.security.Permission;
+import java.util.ArrayList;
+import java.util.Comparator;
+import java.util.List;
+import java.util.Locale;
+import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.TimeUnit;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
+import java.util.stream.Stream;
+import javax.tools.Diagnostic;
+import javax.tools.DiagnosticCollector;
+import javax.tools.JavaCompiler;
+import javax.tools.JavaFileObject;
+import javax.tools.StandardJavaFileManager;
+import javax.tools.ToolProvider;
+
+/** One-JVM checker: compiles a student's sources once and runs every case in this JVM. See README.md. */
+public class JavaCheck {
+    /** Thrown by the security manager in place of System.exit; an Error, so a catch (Exception) misses it. */
+    static class ExitError extends Error {
+        ExitError() {
+            super("exit");
+        }
+    }
+
+    /** The thread group of one case: its output, and whether the case called System.exit or Runtime.halt. */
+    static class CaseGroup extends ThreadGroup {
+        final Cap cap = new Cap(256 * 1024);
+        volatile boolean exited;
+
+        CaseGroup(String name) {
+            super(name);
+        }
+    }
+
+    /** The case being run now; set while a case runs, null between cases. */
+    static volatile CaseGroup current;
+
+    /** The checker's own thread, which may end the JVM. */
+    static volatile Thread checkerThread;
+
+    /** The case a thread belongs to: its group or an ancestor group; a thread with none (virtual, common pool) belongs to the running case. */
+    static CaseGroup caseOf(Thread t) {
+        for (ThreadGroup g = t.getThreadGroup(); g != null; g = g.getParent()) {
+            if (g instanceof CaseGroup) {
+                return (CaseGroup) g;
+            }
+        }
+        return current;
+    }
+
+    /** System.out for every case thread: each write goes to the case of the writing thread, so a thread that outlives its case cannot write into the next one. */
+    static class Router extends java.io.OutputStream {
+        @Override
+        public void write(int b) {
+            CaseGroup g = caseOf(Thread.currentThread());
+            if (g != null) {
+                g.cap.write(b);
+            }
+        }
+
+        @Override
+        public void write(byte[] b, int off, int len) {
+            CaseGroup g = caseOf(Thread.currentThread());
+            if (g != null) {
+                g.cap.write(b, off, len);
+            }
+        }
+    }
+
+    /** Keeps the first max bytes and drops the rest, so a case that prints forever cannot fill the heap. */
+    static class Cap extends java.io.OutputStream {
+        private final ByteArrayOutputStream buf = new ByteArrayOutputStream();
+        private final int max;
+        private boolean closed;
+
+        Cap(int max) {
+            this.max = max;
+        }
+
+        @Override
+        public synchronized void write(int b) {
+            if (!closed && buf.size() < max) {
+                buf.write(b);
+            }
+        }
+
+        @Override
+        public synchronized void write(byte[] b, int off, int len) {
+            int room = max - buf.size();
+            if (!closed && room > 0) {
+                buf.write(b, off, Math.min(len, room));
+            }
+        }
+
+        /** Nothing written after this is kept. */
+        synchronized void freeze() {
+            closed = true;
+        }
+
+        synchronized String text() {
+            return new String(buf.toByteArray(), StandardCharsets.UTF_8);
+        }
+    }
+
+    static String message(boolean he, String key, String a, String b) {
+        switch (key) {
+            case "semi":
+                return he ? "חסר `;` בסוף השורה" : "a `;` is missing";
+            case "unknown":
+                return he ? "השם `" + a + "` לא מוכר" : "the name `" + a + "` is not known";
+            case "types":
+                return he ? "אי אפשר לשים " + a + " בתוך " + b : a + " cannot be put into " + b;
+            case "ret":
+                return he ? "חסר `return` בשיטה" : "a `return` is missing";
+            case "public":
+                return he
+                        ? "המחלקה `" + a + "` חייבת להיות בקובץ " + a + ".java"
+                        : "public class `" + a + "` must be in a file named " + a + ".java";
+            case "string":
+                return he ? "מחרוזת לא נסגרה בגרשיים" : "a string is not closed with a quote";
+            case "brace":
+                return he ? "חסר `}` בסוף" : "a `}` is missing";
+            default:
+                return he ? "שגיאה בקוד" : "there is an error in the code";
+        }
+    }
+
+    static String plain(boolean he, Diagnostic<? extends JavaFileObject> d) {
+        String code = d.getCode();
+        String text = d.getMessage(Locale.ENGLISH);
+        if (code.equals("compiler.err.expected") && text.contains("';'")) {
+            return message(he, "semi", "", "");
+        }
+        if (code.startsWith("compiler.err.cant.resolve")) {
+            String name = "";
+            try {
+                CharSequence src = d.getSource().getCharContent(true);
+                name = src.subSequence((int) d.getStartPosition(), (int) d.getEndPosition()).toString();
+            } catch (Exception e) {
+                // no source text: keep the name empty
+            }
+            return message(he, "unknown", name, "");
+        }
+        if (code.equals("compiler.err.prob.found.req")) {
+            Matcher m = Pattern.compile("(\\w+) cannot be converted to (\\w+)").matcher(text);
+            if (m.find()) {
+                return message(he, "types", m.group(1), m.group(2));
+            }
+        }
+        if (code.equals("compiler.err.missing.ret.stmt")) {
+            return message(he, "ret", "", "");
+        }
+        if (code.equals("compiler.err.class.public.should.be.in.file")) {
+            Matcher m = Pattern.compile("class (\\w+) is public").matcher(text);
+            if (m.find()) {
+                return message(he, "public", m.group(1), "");
+            }
+        }
+        if (code.equals("compiler.err.unclosed.str.lit")) {
+            return message(he, "string", "", "");
+        }
+        if (code.equals("compiler.err.premature.eof")) {
+            return message(he, "brace", "", "");
+        }
+        return message(he, "other", "", "");
+    }
+
+    static String oneLine(String text) {
+        if (text.endsWith("\n")) {
+            text = text.substring(0, text.length() - 1);
+        }
+        return text.replace("\n", "|");
+    }
+
+    static void deleteTree(Path dir) {
+        try (Stream<Path> s = Files.walk(dir)) {
+            s.sorted(Comparator.reverseOrder()).forEach(p -> p.toFile().delete());
+        } catch (Exception e) {
+            // best effort
+        }
+    }
+
+    /** Ends the JVM; halt, so an abandoned case cannot keep it alive. */
+    static void finish(PrintStream real, Path tmp) {
+        real.flush();
+        deleteTree(tmp);
+        Runtime.getRuntime().halt(0);
+    }
+
+    /** Runs one case like a separate `java Main args`; returns 0, 1, 124 or 137. */
+    static int runCase(CaseGroup group, Path classes, String mainName, String[] args, long deadline) throws Exception {
+        int[] rc = {0};
+        URLClassLoader loader = new URLClassLoader(new URL[] {classes.toUri().toURL()});
+        Thread t = new Thread(group, () -> {
+            try {
+                Method main = loader.loadClass(mainName).getDeclaredMethod("main", String[].class);
+                main.setAccessible(true);
+                main.invoke(null, (Object) args);
+            } catch (InvocationTargetException e) {
+                rc[0] = e.getCause() instanceof OutOfMemoryError ? 137 : 1;
+            } catch (OutOfMemoryError e) {
+                rc[0] = 137;
+            } catch (Throwable e) {
+                rc[0] = 1;
+            }
+        });
+        try {
+            t.start();
+            // Like a real JVM: wait for every non-daemon thread of the case, until the deadline.
+            // System.exit or Runtime.halt from any thread of the case ends it at once.
+            while (!group.exited) {
+                Thread[] all;
+                int c;
+                do {
+                    all = new Thread[group.activeCount() + 16];
+                    c = group.enumerate(all, true);
+                } while (c >= all.length);
+                Thread live = null;
+                for (int i = 0; i < c; i++) {
+                    if (all[i].isAlive() && !all[i].isDaemon()) {
+                        live = all[i];
+                        break;
+                    }
+                }
+                if (live == null) {
+                    break;
+                }
+                long left = (deadline - System.nanoTime()) / 1000000L;
+                if (left <= 0) {
+                    return 124;
+                }
+                live.join(Math.min(left, 20));
+            }
+            if (group.exited) {
+                return 1;
+            }
+            try {
+                loader.close();
+            } catch (Exception e) {
+                // best effort
+            }
+            return rc[0];
+        } finally {
+            group.cap.freeze();
+            current = null;
+        }
+    }
+
+    public static void main(String[] args) throws Exception {
+        PrintStream real = new PrintStream(new FileOutputStream(FileDescriptor.out), true, "UTF-8");
+        boolean he = false;
+        int timeoutS = 0;
+        List<String> pos = new ArrayList<>();
+        try {
+            timeoutS = 4;
+            for (int i = 0; i < args.length; i++) {
+                if (args[i].equals("--lang")) {
+                    he = args[++i].equals("he");
+                } else if (args[i].equals("--case-timeout-s")) {
+                    timeoutS = Integer.parseInt(args[++i]);
+                } else {
+                    pos.add(args[i]);
+                }
+            }
+        } catch (RuntimeException e) {
+            pos.clear();
+        }
+        if (pos.size() != 3 || timeoutS < 1) {
+            System.err.println("usage: lf-javacheck <src-dir> <MainClass> <cases-file> [--case-timeout-s N] [--lang en|he]");
+            System.exit(2);
+        }
+
+        Path out = Files.createTempDirectory("lfjc");
+        List<File> files = new ArrayList<>();
+        try (DirectoryStream<Path> ds = Files.newDirectoryStream(Paths.get(pos.get(0)), "*.java")) {
+            for (Path p : ds) {
+                files.add(p.toFile());
+            }
+        }
+        if (files.isEmpty()) {
+            real.println("C fail 0 " + message(he, "other", "", ""));
+            finish(real, out);
+        }
+        JavaCompiler javac = ToolProvider.getSystemJavaCompiler();
+        DiagnosticCollector<JavaFileObject> diags = new DiagnosticCollector<>();
+        StandardJavaFileManager fm = javac.getStandardFileManager(diags, Locale.ENGLISH, StandardCharsets.UTF_8);
+        boolean ok = javac.getTask(null, fm, diags, List.of("-d", out.toString(), "-Xlint:none"), null,
+                fm.getJavaFileObjectsFromFiles(files)).call();
+        if (!ok) {
+            for (Diagnostic<? extends JavaFileObject> d : diags.getDiagnostics()) {
+                if (d.getKind() == Diagnostic.Kind.ERROR) {
+                    String file = d.getSource() == null ? "" : Paths.get(d.getSource().getName()).getFileName().toString();
+                    String suffix = file.isEmpty() || file.equals(pos.get(1) + ".java") ? "" : " (" + file + ")";
+                    real.println("C fail " + d.getLineNumber() + " " + plain(he, d) + suffix);
+                    break;
+                }
+            }
+            finish(real, out);
+        }
+        real.println("C ok");
+
+        List<String[]> cases = new ArrayList<>();
+        for (String line : Files.readAllLines(Paths.get(pos.get(2)), StandardCharsets.UTF_8)) {
+            String t = line.trim();
+            if (!t.isEmpty() && !t.startsWith("#")) {
+                cases.add(t.split("\\s+"));
+            }
+        }
+        // System.exit and Runtime.halt both go through checkExit; needs -Djava.security.manager=allow.
+        // The JDK prints its setSecurityManager warning on the original stderr; the wrapper drops it.
+        System.setSecurityManager(new SecurityManager() {
+            @Override
+            public void checkExit(int status) {
+                if (Thread.currentThread() == checkerThread) {
+                    return;
+                }
+                CaseGroup g = caseOf(Thread.currentThread());
+                if (g != null) {
+                    g.exited = true;
+                    g.cap.freeze();
+                }
+                throw new ExitError();
+            }
+
+            @Override
+            public void checkPermission(Permission p) {
+            }
+        });
+        checkerThread = Thread.currentThread();
+        // The JDK's shared delay scheduler (orTimeout, completeOnTimeout, delayedExecutor) takes the group of the thread
+        // that first uses it; start it here so it is not born inside a case group and kept by that case.
+        CompletableFuture.delayedExecutor(0, TimeUnit.MILLISECONDS).execute(() -> { });
+        System.setOut(new PrintStream(new Router(), true, "UTF-8"));
+        PrintStream sink = new PrintStream(java.io.OutputStream.nullOutputStream());
+        int n = 0;
+        for (String[] a : cases) {
+            n++;
+            CaseGroup group = new CaseGroup("case" + n);
+            current = group;
+            System.setErr(sink);
+            System.setIn(new ByteArrayInputStream(new byte[0]));
+            int rc = runCase(group, out, pos.get(1), a, System.nanoTime() + timeoutS * 1000000000L);
+            String text = oneLine(group.cap.text());
+            real.println("X " + n + " " + rc + (text.isEmpty() ? "" : " " + text));
+            real.flush();
+            if (rc == 124) {
+                for (int k = n + 1; k <= cases.size(); k++) {
+                    real.println("X " + k + " T");
+                }
+                break;
+            }
+        }
+        finish(real, out);
+    }
+}
