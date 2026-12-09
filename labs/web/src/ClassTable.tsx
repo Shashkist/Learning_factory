@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 
+import { CourseSwitch, courseParam, useCourse } from "./CourseSwitch";
 import { useI18n } from "./i18n";
 import { localStamp } from "./localStamp";
 
@@ -16,6 +17,7 @@ function mark(status: string): string {
 
 export default function ClassTable({ open }: { open?: (key: string) => void } = {}) {
   const { t, lang } = useI18n();
+  const [course, setCourse] = useCourse();
   const [cohort, setCohort] = useState("");
   const [flagged, setFlagged] = useState(false);
   const [cohorts, setCohorts] = useState<Cohort[]>([]);
@@ -25,6 +27,7 @@ export default function ClassTable({ open }: { open?: (key: string) => void } = 
   const query = new URLSearchParams();
   if (cohort) query.set("cohort", cohort);
   if (flagged) query.set("flagged", "1");
+  if (courseParam(course)) query.set("course", course);
   const qs = query.toString() ? `?${query.toString()}` : "";
 
   useEffect(() => {
@@ -60,6 +63,7 @@ export default function ClassTable({ open }: { open?: (key: string) => void } = 
     <section className="teacher-page">
       <h1>{t("admin.class.title")}</h1>
       <div className="toolbar">
+      <CourseSwitch course={course} onChange={setCourse} />
       <label>
         {t("admin.class.cohort")}
         <select value={cohort} onChange={(e) => setCohort(e.target.value)}>

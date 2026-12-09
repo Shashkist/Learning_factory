@@ -1,7 +1,7 @@
 {
   "lang.switch": "עב",
   "login.title": "Sign in",
-  "login.id": "ID number",
+  "login.id": "ID or username",
   "login.password": "Class password",
   "login.submit": "Sign in",
   "login.error.invalid_credentials": "The ID or the class password is wrong.",
@@ -174,5 +174,19 @@
   "labs.lesson": "Lesson",
   "labs.live.banner": "Open now:",
   "labs.live.badge": "Open now",
-  "labs.progress.value": "{n} of {m} tasks passed"
+  "labs.progress.value": "{n} of {m} tasks passed",
+  "admin.cohorts.course": "Course",
+  "admin.cohorts.signin": "Sign-in kind",
+  "admin.course.switch": "Course shown",
+  "admin.import.text.username": "Paste lines: username, display name",
+  "admin.import.error.invalid_username": "The username is not valid.",
+  "admin.student.rename": "Assign new username",
+  "admin.student.rename.label": "New username",
+  "admin.student.rename.error.invalid_username": "That username is not allowed. Check the spelling.",
+  "admin.student.rename.error.username_taken": "This username is already taken.",
+  "admin.student.rename.error.not_a_username_class": "This student is in a class that signs in with an ID.",
+  "admin.student.hint_viewed": "Opened the hint",
+  "admin.student.hint_not_viewed": "Hint not opened",
+  "lab.theory.tab": "Theory",
+  "lab.hint.button": "Hint"
 }

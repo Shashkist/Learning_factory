@@ -2,7 +2,7 @@ import { useEffect, useState, type FormEvent } from "react";
 
 import { useI18n } from "./i18n";
 
-type Cohort = { id: number; name: string; access_until: string; students: number };
+type Cohort = { id: number; name: string; access_until: string; students: number; signin?: string };
 type Row = { line: number; status: "added" | "error"; code?: string };
 type Student = { key?: string; name: string; note: string | null; disabled: boolean };
 type Result = { added: number; rows: Row[] };
@@ -23,7 +23,7 @@ async function send(url: string, body: unknown, method = "POST"): Promise<Respon
   }
 }
 
-const KNOWN_CODES = ["invalid_id", "missing_name", "invalid_name", "duplicate_in_paste", "already_exists"];
+const KNOWN_CODES = ["invalid_id", "missing_name", "invalid_name", "duplicate_in_paste", "already_exists", "invalid_username"];
 
 function CohortRow({
   cohort,
@@ -124,6 +124,8 @@ export default function Cohorts({ open }: { open?: (key: string) => void } = {})
   const [name, setName] = useState("");
   const [password, setPassword] = useState("");
   const [until, setUntil] = useState("");
+  const [course, setCourse] = useState("multi-engineering");
+  const [signin, setSignin] = useState("id");
   const [target, setTarget] = useState("");
   const [text, setText] = useState("");
   const [result, setResult] = useState<Result | null>(null);
@@ -150,7 +152,13 @@ export default function Cohorts({ open }: { open?: (key: string) => void } = {})
     if (busy) return;
     setBusy(true);
     setSaveFailed(false);
-    const r = await send("/api/admin/cohorts", { name, password, access_until: until });
+    const r = await send("/api/admin/cohorts", {
+      name,
+      password,
+      access_until: until,
+      ...(course !== "multi-engineering" && { course }), // a default stays out of the body
+      ...(signin !== "id" && { signin }),
+    });
     setBusy(false);
     if (!r) return setSaveFailed(true);
     setName("");
@@ -193,6 +201,8 @@ export default function Cohorts({ open }: { open?: (key: string) => void } = {})
     await load();
   };
 
+  const importTarget = cohorts?.find((c) => String(c.id) === (target || String(cohorts[0]?.id)));
+
   return (
     <section className="teacher-page">
       <h1>{t("admin.cohorts.title")}</h1>
@@ -222,6 +232,20 @@ export default function Cohorts({ open }: { open?: (key: string) => void } = {})
           {t("admin.cohorts.access")}
           <input type="date" value={until} onChange={(e) => setUntil(e.target.value)} />
         </label>
+        <label>
+          {t("admin.cohorts.course")}
+          <select value={course} onChange={(e) => setCourse(e.target.value)}>
+            <option value="multi-engineering">multi-engineering</option>
+            <option value="java">java</option>
+          </select>
+        </label>
+        <label>
+          {t("admin.cohorts.signin")}
+          <select value={signin} onChange={(e) => setSignin(e.target.value)}>
+            <option value="id">id</option>
+            <option value="username">username</option>
+          </select>
+        </label>
         <button type="submit" disabled={busy}>
           {t("admin.cohorts.create")}
         </button>
@@ -243,7 +267,7 @@ export default function Cohorts({ open }: { open?: (key: string) => void } = {})
             </select>
           </label>
           <label>
-            {t("admin.import.text")}
+            {t(importTarget?.signin === "username" ? "admin.import.text.username" : "admin.import.text")}
             <textarea value={text} aria-invalid={tooMany ? "true" : undefined} aria-describedby={tooMany ? "import-too-many" : undefined} onChange={(e) => setText(e.target.value)} />
           </label>
           {tooMany && (

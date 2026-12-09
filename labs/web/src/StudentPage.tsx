@@ -9,7 +9,7 @@ type Flag = {
 };
 
 const REASON_CODES = ["fast_task", "fast_lab_min", "fast_lab_median"];
-type Task = { id: string; passed: boolean; attempts: number; seconds: number | null; median_seconds: number | null; solution_viewed_at?: string | null };
+type Task = { id: string; passed: boolean; attempts: number; seconds: number | null; median_seconds: number | null; solution_viewed_at?: string | null; hint_viewed_at?: string | null };
 type Lab = {
   id: string;
   title: { en: string; he: string };
@@ -33,7 +33,9 @@ type Student = {
   labs: Lab[];
 };
 
-type Load = "loading" | "ok" | "not_found" | "error";
+const RENAME_ERRORS = ["invalid_username", "username_taken", "not_a_username_class"];
+
+type Load ="loading" | "ok" | "not_found" | "error";
 
 /** Total active time as "<h> h <m> min" through the dictionary; the bdi keeps its own direction (he reads right to left). */
 function activeTime(seconds: number, t: (key: string) => string): string {
@@ -85,6 +87,9 @@ export default function StudentPage({ studentKey, go }: { studentKey: string; go
   const [failed, setFailed] = useState<string[]>([]); // ids of the writes whose last try failed
   const [note, setNote] = useState("");
   const [until, setUntil] = useState("");
+  const [username, setUsername] = useState("");
+  const [renameError, setRenameError] = useState<string | null>(null);
+  const [renaming, setRenaming] = useState(false);
   const [pending, setPending] = useState<string[]>([]); // ids of the writes in flight
   const focusFlag = useRef<string | null>(null); // flag item to focus after its dismiss succeeded
   const focusButton = useRef<string | null>(null); // flag whose Dismiss button to focus after a failure
@@ -170,7 +175,34 @@ export default function StudentPage({ studentKey, go }: { studentKey: string; go
     if (next) setUntil((cur) => (cur === sent ? (next.access_until ?? "") : cur));
   };
 
-  const flagReason = (f: Flag) => {
+  const rename = async (e: FormEvent) => {
+    e.preventDefault();
+    if (renaming) return;
+    setRenaming(true);
+    setRenameError(null);
+    try {
+      const r = await fetch(`${url}/username`, {
+        method: "POST",
+        credentials: "same-origin",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ username }),
+      });
+      if (r.ok) {
+        show((await r.json()) as Student);
+        setUsername("");
+      } else {
+        const body = (await r.json().catch(() => ({}))) as { detail?: unknown };
+        const code = typeof body.detail === "string" ? body.detail : "";
+        setRenameError(RENAME_ERRORS.includes(code) ? code : "generic");
+      }
+    } catch {
+      setRenameError("generic");
+    } finally {
+      setRenaming(false);
+    }
+  };
+
+  const flagReason =(f: Flag) => {
     const code = f.reason_code;
     if (!code || !REASON_CODES.includes(code) || f.seconds == null || f.threshold == null) return f.reason;
     if (code === "fast_task" && !f.task_id) return f.reason;
@@ -279,6 +311,14 @@ export default function StudentPage({ studentKey, go }: { studentKey: string; go
         </label>
         <button type="submit" disabled={pending.includes("access")} aria-busy={pending.includes("access") ? "true" : undefined}>{t("admin.student.extend")}</button>
       </form>
+      <form onSubmit={rename}>
+        <label>
+          {t("admin.student.rename.label")}
+          <input dir="ltr" autoComplete="off" value={username} onChange={(e) => setUsername(e.target.value)} />
+        </label>
+        <button type="submit" disabled={renaming || !username.trim()} aria-busy={renaming ? "true" : undefined}>{t("admin.student.rename")}</button>
+        {renameError && <p role="alert">{t(renameError === "generic" ? "admin.error.save" : `admin.student.rename.error.${renameError}`)}</p>}
+      </form>
       {student.labs.map((lab) => (
         <article key={lab.id} data-testid={`student-lab-${lab.id}`}>
           <h2>{lab.title[lang]}</h2>
@@ -293,7 +333,7 @@ export default function StudentPage({ studentKey, go }: { studentKey: string; go
               <tr>
                 <td />
                 <th scope="col" className="num">{t("admin.student.attempts")}</th>
-                <td colSpan={3} />
+                <td colSpan={4} />
               </tr>
             </thead>
             <tbody>
@@ -313,6 +353,16 @@ export default function StudentPage({ studentKey, go }: { studentKey: string; go
                       </>
                     ) : (
                       t("admin.student.solution_not_viewed")
+                    )}
+                  </td>
+                  <td data-testid={`student-hint-${lab.id}-${task.id}`}>
+                    {task.hint_viewed_at ? (
+                      <>
+                        {`${t("admin.student.hint_viewed")}: `}
+                        <bdi dir="ltr">{localStamp(task.hint_viewed_at)}</bdi>
+                      </>
+                    ) : (
+                      t("admin.student.hint_not_viewed")
                     )}
                   </td>
                 </tr>
