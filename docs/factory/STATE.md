@@ -5,6 +5,12 @@
 ## Now
 **Owner directive (D225, 2026-11-30): finish in-flight PRs, then take NEW claims only from `factory-tools pick`. The factory p1 list is closed (#161, LF #796 closed) except factory#140, which waits only on the owner trials. Lab work may resume in pick order.**
 
+**Pass lf-r4z7 (laptop, 21:26 UTC 2026-12-09-, running).** Stole factory #360, #361 and LF #836 (pending close) from lf-c8n3. In flight:
+- factory **#360**: the point 3 exam case was checked on the round 2 code (red with the false `changes the docker job` HOLD: the bug, not a fixture mistake). Code 45a4396 + 85b33f9 cherry-picked onto `f/360-heavy-job-change-4` (`C:/projects/factory-360-4`) as 1827609 + 52da4c4; implementer fixing amendment 5 points 1-3 (not pushed yet).
+- factory **#361 -> PR #467**: CI green (run 48405357329), round 1 reviewer running.
+- LF **#839** (pick #1, p1): new decision **D251** (a45a082: internal labs skip the course check, so the smoke student reaches `java-smoke`). Claimed, `f/839-java-smoke` (`C:/projects/lf-839`), exam-writer running.
+- LF **#836** pending close: main CI on a6d9280 still running at 21:45.
+
 **Pass lf-c8n3 (laptop, 19:56-~21:25 UTC 2026-12-09) stopped at the time limit with 1 merge: #904 (#836 exam, a6d9280).** Stole #836, #885 (LF) and factory #360 from lf-h6p2; claimed factory **#361** (pick: #134 owner trial skipped). **Closed with evidence: #885** (main CI 48387728114 on e594454: shards 966-1596 s, #835 build 50.6 s) and **#903** (incident: main CI 48388784735 on cbe3c92 green on attempt 2; #306 guard race). **#836 PR 1 shipped:** Deploy 48400472124 `deployed lf-manager:cbe3c92...; all checks passed`, smoke green. New decisions: LF **D250 amendment 2** (237d37d), factory **D118 amendment 4** (c150605 + wording cd50147), factory **D146 amendment 5** (1d73c3f, `Decides: #466 round 3`). New issue **#905** (p1 incident: the #306 stop-loop guard fired twice in 30 min, main and #904). factory#7 re-measured (comment 7564422964: 2.33 merges/pass, 75% PR CI; criteria 2 and 4 not met). Notes from #466 round 2 added to factory **#365**. Retros due in both repositories (no retro skill in v0.4.0: claimed as usual). Docker Desktop was started.
 
 Pending closes:
