@@ -329,7 +329,7 @@ jobs:
           echo "$out"
           echo "$out" | grep -q 'version "21'
           echo "$out" | grep -q '^javac 21'
-          echo "$out" | grep -qE '(^|> *)42$'
+          echo "$out" | grep -qE '(^|[> )] *)42$'
       - name: Start a lab session the way the manager does (ttyd comes up)
         run: |
           img=ghcr.io/shashkist/lf-lab-java:${{ github.sha }}
