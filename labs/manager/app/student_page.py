@@ -352,7 +352,10 @@ async def rename_student(key: str, request: Request) -> dict[str, Any]:
                     await conn.execute(
                         f"update {T}.{table} set student = $1 where student = $2", new, old
                     )
-                await conn.execute(f"delete from {T}.auth_sessions where subject = $1", old)
+                await conn.execute(
+                    f"delete from {T}.auth_sessions where kind = 'student' and subject = $1",
+                    old,
+                )
                 await conn.execute(f"delete from {T}.students where id_hash = $1", old)
     with db_guard():
         return await _page(request, pool, key)
