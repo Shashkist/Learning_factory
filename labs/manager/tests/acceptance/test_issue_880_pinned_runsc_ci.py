@@ -178,7 +178,8 @@ def _writes(line: str) -> list[tuple[str, str, list[str]]]:
                 found.append((nonflags[-1], name, nonflags[:-1]))
         elif name in ("curl", "wget"):
             for idx, a in enumerate(rest):
-                if a in ("-o", "-O", "--output", "--output-document") and idx + 1 < len(rest):
+                combined = re.fullmatch(r"-[a-zA-Z]*[oO]", a) is not None  # e.g. -fsSLo FILE
+                if (combined or a in ("--output", "--output-document")) and idx + 1 < len(rest):
                     found.append((rest[idx + 1], name, ["<url>"]))
                 m = re.match(r"^(?:--output(?:-document)?=)(.+)$", a)
                 if m:
@@ -232,9 +233,26 @@ def _assert_step_lets_a_failure_stop(job: str, step: dict) -> None:
         f"{where} turns errexit off (set +e)"
     shell = step.get("shell") or (JOBS[job].get("defaults", {}).get("run", {}) or {}).get("shell") \
         or (WF.get("defaults", {}).get("run", {}) or {}).get("shell")
-    if shell:
+    # GitHub runs `shell: bash` as `bash --noprofile --norc -eo pipefail {0}` and `shell: sh` as
+    # `sh -e {0}`: errexit is on. A custom shell string is run as written and needs -e itself.
+    if shell and str(shell).strip() not in ("bash", "sh"):
         assert re.search(r"(^|\s)-[a-z]*e[a-z]*\b|errexit", str(shell)), \
             f"{where} uses shell {shell!r} without -e"
+
+
+def _only_chmods_file(line: str, path: str) -> bool:
+    """The line only makes the downloaded file executable (`chmod +x FILE`, `chmod 0755 FILE`)."""
+    cmds = _commands(line)
+    if not cmds:
+        return False
+    mode = r"[0-7]{3,4}|[ugoa]*[-+=][rwxXst]+(,[ugoa]*[-+=][rwxXst]+)*"
+    for args, redirects in cmds:
+        if redirects or not args or args[0] != "chmod":
+            return False
+        files = [a for a in args[1:] if not re.fullmatch(mode, a)]
+        if files != [path]:
+            return False
+    return True
 
 
 def _registered_paths(line: str) -> list[str] | None:
@@ -273,7 +291,7 @@ def _check_pinned_install(job: str) -> None:
     url = re.search(r"gvisor/releases/release/\$\{?(\w+)\}?/x86_64/runsc\b", lines[dl])
     assert url, f"{job}: download is not .../release/<release>/x86_64/runsc: {lines[dl]}"
     assert url.group(1) == rel_var, f"{job}: URL release is not the pinned one: {lines[dl]}"
-    out = re.search(r"(?:-o|-O)\s+\"?([^\"\s]+)\"?", lines[dl])
+    out = re.search(r"(?:^|\s)-[a-zA-Z]*[oO]\s+\"?([^\"\s]+)\"?", lines[dl])
     assert out, f"{job}: the download is not written to a named file: {lines[dl]}"
     downloaded = _norm(out.group(1))
     assert "||" not in lines[dl] or "exit" in lines[dl], f"{job}: download failure is swallowed"
@@ -294,7 +312,8 @@ def _check_pinned_install(job: str) -> None:
     install_pat = r"^(?:sudo\s+)?(?:install|cp|mv|chmod)\b|\binstall\b\s*$|\brunsc\"?\s+install\b"
     early = next(
         (i for i, ln in enumerate(lines)
-         if re.search(r"runsc|daemon\.json", ln) and re.search(install_pat, ln)),
+         if re.search(r"runsc|daemon\.json", ln) and re.search(install_pat, ln)
+         and not _only_chmods_file(ln, downloaded)),
         None,
     )
     if early is not None:
