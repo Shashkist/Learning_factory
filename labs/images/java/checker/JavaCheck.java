@@ -30,10 +30,49 @@ import javax.tools.ToolProvider;
 
 /** One-JVM checker: compiles a student's sources once and runs every case in this JVM. See README.md. */
 public class JavaCheck {
-    /** Thrown by the security manager in place of System.exit. */
-    static class ExitException extends SecurityException {
-        ExitException() {
+    /** Thrown by the security manager in place of System.exit; an Error, so a catch (Exception) misses it. */
+    static class ExitError extends Error {
+        ExitError() {
             super("exit");
+        }
+    }
+
+    /** The thread group of one case: its output, and whether the case called System.exit or Runtime.halt. */
+    static class CaseGroup extends ThreadGroup {
+        final Cap cap = new Cap(256 * 1024);
+        volatile boolean exited;
+
+        CaseGroup(String name) {
+            super(name);
+        }
+    }
+
+    /** The case a thread belongs to (it or an ancestor group), or null. */
+    static CaseGroup caseOf(Thread t) {
+        for (ThreadGroup g = t.getThreadGroup(); g != null; g = g.getParent()) {
+            if (g instanceof CaseGroup) {
+                return (CaseGroup) g;
+            }
+        }
+        return null;
+    }
+
+    /** System.out for every case thread: each write goes to the case of the writing thread, so a thread that outlives its case cannot write into the next one. */
+    static class Router extends java.io.OutputStream {
+        @Override
+        public void write(int b) {
+            CaseGroup g = caseOf(Thread.currentThread());
+            if (g != null) {
+                g.cap.write(b);
+            }
+        }
+
+        @Override
+        public void write(byte[] b, int off, int len) {
+            CaseGroup g = caseOf(Thread.currentThread());
+            if (g != null) {
+                g.cap.write(b, off, len);
+            }
         }
     }
 
@@ -41,6 +80,7 @@ public class JavaCheck {
     static class Cap extends java.io.OutputStream {
         private final ByteArrayOutputStream buf = new ByteArrayOutputStream();
         private final int max;
+        private boolean closed;
 
         Cap(int max) {
             this.max = max;
@@ -48,7 +88,7 @@ public class JavaCheck {
 
         @Override
         public synchronized void write(int b) {
-            if (buf.size() < max) {
+            if (!closed && buf.size() < max) {
                 buf.write(b);
             }
         }
@@ -56,9 +96,14 @@ public class JavaCheck {
         @Override
         public synchronized void write(byte[] b, int off, int len) {
             int room = max - buf.size();
-            if (room > 0) {
+            if (!closed && room > 0) {
                 buf.write(b, off, Math.min(len, room));
             }
+        }
+
+        /** Nothing written after this is kept. */
+        synchronized void freeze() {
+            closed = true;
         }
 
         synchronized String text() {
@@ -153,9 +198,8 @@ public class JavaCheck {
     }
 
     /** Runs one case like a separate `java Main args`; returns 0, 1, 124 or 137. */
-    static int runCase(Path classes, String mainName, String[] args, int n, long deadline) throws Exception {
+    static int runCase(CaseGroup group, Path classes, String mainName, String[] args, long deadline) throws Exception {
         int[] rc = {0};
-        ThreadGroup group = new ThreadGroup("case" + n);
         URLClassLoader loader = new URLClassLoader(new URL[] {classes.toUri().toURL()});
         Thread t = new Thread(group, () -> {
             try {
@@ -170,33 +214,45 @@ public class JavaCheck {
                 rc[0] = 1;
             }
         });
-        t.start();
-        // Like a real JVM: wait for every non-daemon thread of the case, until the deadline.
-        while (true) {
-            Thread[] all = new Thread[64];
-            int c = group.enumerate(all, true);
-            Thread live = null;
-            for (int i = 0; i < c; i++) {
-                if (all[i].isAlive() && !all[i].isDaemon()) {
-                    live = all[i];
+        try {
+            t.start();
+            // Like a real JVM: wait for every non-daemon thread of the case, until the deadline.
+            // System.exit or Runtime.halt from any thread of the case ends it at once.
+            while (!group.exited) {
+                Thread[] all;
+                int c;
+                do {
+                    all = new Thread[group.activeCount() + 16];
+                    c = group.enumerate(all, true);
+                } while (c >= all.length);
+                Thread live = null;
+                for (int i = 0; i < c; i++) {
+                    if (all[i].isAlive() && !all[i].isDaemon()) {
+                        live = all[i];
+                        break;
+                    }
+                }
+                if (live == null) {
                     break;
                 }
+                long left = (deadline - System.nanoTime()) / 1000000L;
+                if (left <= 0) {
+                    return 124;
+                }
+                live.join(Math.min(left, 20));
             }
-            if (live == null) {
-                break;
+            if (group.exited) {
+                return 1;
             }
-            long left = (deadline - System.nanoTime()) / 1000000L;
-            if (left <= 0) {
-                return 124;
+            try {
+                loader.close();
+            } catch (Exception e) {
+                // best effort
             }
-            live.join(Math.min(left, 20));
+            return rc[0];
+        } finally {
+            group.cap.freeze();
         }
-        try {
-            loader.close();
-        } catch (Exception e) {
-            // best effort
-        }
-        return rc[0];
     }
 
     public static void main(String[] args) throws Exception {
@@ -264,23 +320,28 @@ public class JavaCheck {
         System.setSecurityManager(new SecurityManager() {
             @Override
             public void checkExit(int status) {
-                throw new ExitException();
+                CaseGroup g = caseOf(Thread.currentThread());
+                if (g != null) {
+                    g.exited = true;
+                    g.cap.freeze();
+                }
+                throw new ExitError();
             }
 
             @Override
             public void checkPermission(Permission p) {
             }
         });
+        System.setOut(new PrintStream(new Router(), true, "UTF-8"));
         PrintStream sink = new PrintStream(java.io.OutputStream.nullOutputStream());
         int n = 0;
         for (String[] a : cases) {
             n++;
-            Cap buf = new Cap(256 * 1024);
-            System.setOut(new PrintStream(buf, true, "UTF-8"));
+            CaseGroup group = new CaseGroup("case" + n);
             System.setErr(sink);
             System.setIn(new ByteArrayInputStream(new byte[0]));
-            int rc = runCase(out, pos.get(1), a, n, System.nanoTime() + timeoutS * 1000000000L);
-            String text = oneLine(buf.text());
+            int rc = runCase(group, out, pos.get(1), a, System.nanoTime() + timeoutS * 1000000000L);
+            String text = oneLine(group.cap.text());
             real.println("X " + n + " " + rc + (text.isEmpty() ? "" : " " + text));
             real.flush();
             if (rc == 124) {

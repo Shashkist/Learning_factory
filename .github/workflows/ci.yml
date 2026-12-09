@@ -379,10 +379,14 @@ jobs:
       - name: Install gVisor runsc and register it with Docker (#836)
         run: |
           set -o pipefail
-          curl -fsSL https://gvisor.dev/archive.key | sudo gpg --dearmor -o /usr/share/keyrings/gvisor-archive-keyring.gpg
-          echo "deb [arch=$(dpkg --print-architecture) signed-by=/usr/share/keyrings/gvisor-archive-keyring.gpg] https://storage.googleapis.com/gvisor/releases release main" | sudo tee /etc/apt/sources.list.d/gvisor.list
-          sudo apt-get update
-          sudo apt-get install -y runsc
+          # the release pinned in bootstrap.sh, sha512 checked (the server's runsc, not the apt repository's)
+          rel=$(sed -n 's/^RUNSC_RELEASE=//p' labs/deploy/bootstrap/bootstrap.sh)
+          sum=$(sed -n 's/^RUNSC_SHA512=//p' labs/deploy/bootstrap/bootstrap.sh)
+          [ -n "$rel" ] && [ -n "$sum" ]
+          curl -fsSL --retry 3 -o "$RUNNER_TEMP/runsc" "https://storage.googleapis.com/gvisor/releases/release/$rel/x86_64/runsc"
+          echo "$sum  $RUNNER_TEMP/runsc" | sha512sum -c -
+          sudo install -m 0755 "$RUNNER_TEMP/runsc" /usr/local/bin/runsc
+          runsc --version | head -n 1
           sudo runsc install
           sudo systemctl reload docker || sudo systemctl restart docker
           docker info --format '{{json .Runtimes}}' | jq -e '.runsc.path' >/dev/null
