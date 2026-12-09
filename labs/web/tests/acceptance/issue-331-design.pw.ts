@@ -113,6 +113,17 @@ for (const lang of ["en", "he"] as const) {
     await setLang(page, lang);
     await page.setViewportSize({ width: 360, height: 800 });
     const { unmocked } = await fakeBackend(page);
+    await page.route("**/api/sessions/*/theory", (route) => json(route, { detail: "no_theory" }, 404));
+    await page.route("**/api/sessions/s-e2e/tasks", (route) =>
+      json(route, {
+        lab_id: "linux-basics",
+        current: null,
+        tasks: [
+          { id: "t1", index: 1, kind: "hands-on", state: "passed", title: { en: "List the files", he: "הצגת הקבצים" } },
+          { id: "t2", index: 2, kind: "hands-on", state: "passed", title: { en: "Make a folder", he: "יצירת תיקייה" } },
+        ],
+      }),
+    );
     await page.goto("/login");
     await noHScroll(page, "student login");
 

@@ -47,6 +47,7 @@ async function openLab(page: Page, lang: Lang, width: number, height: number) {
   await page.addInitScript((l) => window.localStorage.setItem("lf-lang", l), lang);
   await page.setViewportSize({ width, height });
   const { unmocked } = await fakeBackend(page);
+  await page.route("**/api/sessions/*/theory", (route) => json(route, { detail: "no_theory" }, 404));
   const state = { fail: false };
   // Registered after the fake, so these win (Playwright tries the last route first).
   await page.route("**/api/sessions/s-e2e/tasks/*/check", (route) =>

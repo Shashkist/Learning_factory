@@ -147,7 +147,7 @@ test("smoke student: login, My labs, Start, terminal iframe, End lab", async ({ 
 
   await page.addInitScript(() => window.localStorage.setItem("lf-lang", "en"));
   await page.goto("/");
-  await page.getByLabel("ID number").fill(id);
+  await page.getByLabel("ID or username").fill(id);
   await page.getByLabel("Class password").fill(password);
   await page.getByRole("button", { name: "Sign in", exact: true }).click();
 
