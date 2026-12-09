@@ -2495,6 +2495,12 @@ in force · factory · 2026-12-09 · revertible
 **Alternatives.** Drop the capacity step from `ci.yml` so one PR can carry both: loses the issue's CI capacity criterion. Ship 48968e6 as it is and fix later: a printing endless loop is a common beginner mistake and would leave students with no verdict.
 **Revert.** Ship as one PR once exam integrity allows an exam and a CI change together.
 
+**Amendment 1 (review round 2 of #875, the last, CHANGES at 9a66370).**
+Decides: #875 round 3
+
+Round 2 ran the exam (62 passed) and found two blocking faults, both real and cheap. (1) `System.exit` becomes a catchable `SecurityException`, so a beginner's `try/catch/finally` keeps running after the exit and an executor never shut down turns one `System.exit(0)` into 124 plus `T` for every later case. The issue's criterion says `System.exit` ends only that case. (2) The `image-java` job installs runsc from the unpinned gVisor apt repository, which failed with a hash mismatch, so the capacity step never ran. Decision: the exam-writer first adds cases on the exam branch `f/836-one-jvm-checker-2` (exam-only commit, L1): `System.exit` and `Runtime.halt` from any thread of a case, also inside `try/catch/finally` and with live non-daemon threads, end that whole case at once with rc 1, nothing printed after the call is captured, and the next cases run normally; every older case stays as strict. Then one code commit on `f/836-one-jvm-checker-code` fixes the checker against it, installs runsc in CI from the pinned `RUNSC_RELEASE` in `labs/deploy/bootstrap/bootstrap.sh` with its sha512 check (as the docker job does), and sizes the thread scan from `activeCount()` (note d). A fresh reviewer verifies the fix as round 3: the exam with the new cases against the new head, round 1 and round 2 repros (L9), and a green `image-java` capacity step. The other notes (daemon threads, a total budget, tamper resistance, the usage message, a non-public `main`, JDK 24) go to follow-up #877 (p2).
+**Revert.** Revert the fix commit and the new exam cases; the round 2 behaviour comes back.
+
 ## D246 · #865 ships as two PRs; #867 and #868 ship as one
 in force · factory · 2026-12-09 · revertible
 
