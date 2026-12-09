@@ -17,6 +17,7 @@ Kept from older exams: the `docker` job step named "... register it with Docker"
 """
 
 import re
+import shlex
 from pathlib import Path
 
 import pytest
@@ -38,8 +39,12 @@ APT_ROUTE = [
     (r"gvisor\.dev/archive\.key", "the gvisor apt signing key download"),
     (r"\bapt(-get)?\b[^\n]*\binstall\b[^\n]*\brunsc\b", "apt installing runsc"),
 ]
+RUNSC_JSON = r"""\.runtimes(\[\s*["']runsc["']\s*\]|\.runsc)(?![\w-])|["']runsc["']\s*:\s*\{"""
+# a job counts as installing runsc: download, `runsc install`, install/cp/mv of a runsc file, or
+# registering the runtime through daemon.json (jq `.runtimes.runsc`, `.runtimes["runsc"]`, JSON)
 INSTALLS_RUNSC = re.compile(
-    r"gvisor/releases|gvisor\.dev|\brunsc\s+install\b|\binstall\b[^\n]*\brunsc\b"
+    r"gvisor/releases|gvisor\.dev|\brunsc\s+install\b|\b(install|cp|mv)\b[^\n]*\brunsc\b|"
+    + RUNSC_JSON
 )
 
 
@@ -88,20 +93,170 @@ def _assigned_from_bootstrap(lines: list[str], key: str) -> str:
     raise AssertionError(f"no variable is read from {key} of labs/deploy/bootstrap/bootstrap.sh")
 
 
+def _norm(text: str) -> str:
+    """`${NAME}` and `$NAME` are the same path."""
+    return re.sub(r"\$\{(\w+)\}", r"$\1", text)
+
+
+_SEPARATORS = re.compile(r"^[&|;()]+$")
+_FLAGS_WITH_VALUE = {"-m", "-o", "-g", "-t", "-S", "--mode", "--owner", "--group", "--suffix"}
+
+
+def _commands(line: str) -> list[tuple[list[str], list[str]]]:
+    """Split one script line into simple commands: (argument words, redirect targets)."""
+    lex = shlex.shlex(line, posix=True, punctuation_chars=True)
+    lex.whitespace_split = True
+    lex.commenters = ""
+    try:
+        toks = list(lex)
+    except ValueError:
+        toks = line.split()
+    cmds: list[tuple[list[str], list[str]]] = []
+    args: list[str] = []
+    redirects: list[str] = []
+    i = 0
+    while i < len(toks):
+        t = _norm(toks[i])
+        nxt = toks[i + 1] if i + 1 < len(toks) else ""
+        if _SEPARATORS.match(t):
+            cmds.append((args, redirects))
+            args, redirects = [], []
+        elif re.fullmatch(r"[<>]+&?", t):
+            if t.startswith(">") and not t.endswith("&"):
+                redirects.append(_norm(nxt))
+            i += 1
+        elif t.isdigit() and re.match(r"^[<>]", nxt):
+            pass
+        else:
+            args.append(t)
+        i += 1
+    cmds.append((args, redirects))
+    out = []
+    for a, r in cmds:
+        while a and a[0] == "sudo":
+            a = a[1:]
+            while a and a[0] in ("-E", "-n", "-H"):
+                a = a[1:]
+        while a and re.match(r"^\w+=", a[0]):
+            a = a[1:]
+        if a or r:
+            out.append((a, r))
+    return out
+
+
+def _writes(line: str) -> list[tuple[str, str, list[str]]]:
+    """Files a script line writes: (target, command name, source words)."""
+    found: list[tuple[str, str, list[str]]] = []
+    for args, redirects in _commands(line):
+        found += [(r, "redirect", []) for r in redirects]
+        if not args:
+            continue
+        name, rest = args[0], args[1:]
+        if name in ("cp", "mv", "install", "ln"):
+            nonflags: list[str] = []
+            target_dir = None
+            skip = False
+            for idx, a in enumerate(rest):
+                if skip:
+                    skip = False
+                    if rest[idx - 1] == "-t":
+                        target_dir = a
+                    continue
+                if a in _FLAGS_WITH_VALUE:
+                    skip = True
+                elif a.startswith("--target-directory="):
+                    target_dir = a.split("=", 1)[1]
+                elif a.startswith("-"):
+                    if a == "-d" and name == "install":
+                        nonflags = []
+                        break
+                else:
+                    nonflags.append(a)
+            if target_dir is not None:
+                found += [(f"{target_dir}/{s.rsplit('/', 1)[-1]}", name, [s]) for s in nonflags]
+            elif len(nonflags) >= 2:
+                found.append((nonflags[-1], name, nonflags[:-1]))
+        elif name in ("curl", "wget"):
+            for idx, a in enumerate(rest):
+                if a in ("-o", "-O", "--output", "--output-document") and idx + 1 < len(rest):
+                    found.append((rest[idx + 1], name, ["<url>"]))
+                m = re.match(r"^(?:--output(?:-document)?=)(.+)$", a)
+                if m:
+                    found.append((m.group(1), name, ["<url>"]))
+        elif name == "tee":
+            found += [(a, "tee", []) for a in rest if not a.startswith("-")]
+        elif name == "dd":
+            found += [(a[3:], "dd", []) for a in rest if a.startswith("of=")]
+        elif name == "sed" and any(re.match(r"^-\w*i|^--in-place", a) for a in rest):
+            found.append((rest[-1], "sed", []))
+    return found
+
+
 def _install_destinations(lines: list[str]) -> list[str]:
     dests = []
     for ln in lines:
-        m = re.match(r"^(?:sudo\s+)?(?:install|cp|mv|ln)\s+(.*)$", ln)
-        if m:
-            toks = [t.strip("\"'") for t in m.group(1).split() if not t.startswith("-")]
-            if len(toks) >= 2:
-                dests.append(toks[-1])
+        for target, name, _src in _writes(ln):
+            if name in ("cp", "mv", "install", "ln"):
+                dests.append(target)
     return dests
+
+
+def _step_of_lines(job: str) -> list[int]:
+    out: list[int] = []
+    for idx, step in enumerate(JOBS[job].get("steps", [])):
+        text = re.sub(r"\\\n\s*", " ", step.get("run", "") or "")
+        out += [idx for raw in text.splitlines() if raw.strip() and not raw.strip().startswith("#")]
+    return out
+
+
+def _assert_check_cannot_fail(job: str, line: str) -> None:
+    m = re.search(r"\bsha512sum\b", line)
+    assert m, line
+    prefix, rest = line[: m.start()], re.sub(r"\d*>&\d*", "", line[m.end():])
+    assert not re.match(r"^\s*!", prefix) and not re.search(r"\b(if|while|until|then)\b", prefix), \
+        f"{job}: the check is negated or conditional: {line}"
+    assert not re.search(r"&&|\|\||[;&]", prefix), f"{job}: the check can be skipped: {line}"
+    rest = re.sub(r"\s*\|\|\s*(exit\s+[1-9]\d*|false)\s*$", "", rest)
+    assert not re.search(r"\|\||[;&|]", rest), \
+        f"{job}: a failed check is ignored (only `|| exit N` or `|| false` may follow): {line}"
+
+
+def _assert_step_lets_a_failure_stop(job: str, step: dict) -> None:
+    where = f"{job}: step {step.get('name', '?')!r}"
+    assert "if" not in step, f"{where} has an `if:`, the check may be skipped"
+    assert "continue-on-error" not in step, f"{where} has `continue-on-error`"
+    assert "continue-on-error" not in JOBS[job], f"{job}: the job has `continue-on-error`"
+    script = re.sub(r"\\\n\s*", " ", step.get("run", "") or "")
+    code = "\n".join(ln for ln in script.splitlines() if not ln.strip().startswith("#"))
+    assert not re.search(r"\bset\s+(\+[a-zA-Z]*e\b|\+o\s+errexit)", code), \
+        f"{where} turns errexit off (set +e)"
+    shell = step.get("shell") or (JOBS[job].get("defaults", {}).get("run", {}) or {}).get("shell") \
+        or (WF.get("defaults", {}).get("run", {}) or {}).get("shell")
+    if shell:
+        assert re.search(r"(^|\s)-[a-z]*e[a-z]*\b|errexit", str(shell)), \
+            f"{where} uses shell {shell!r} without -e"
+
+
+def _registered_paths(line: str) -> list[str] | None:
+    """Paths a line registers as the runsc runtime, or None when the line does not register."""
+    text = _norm(line.replace('"', " ").replace("'", " "))
+    paths: list[str] = []
+    registers = False
+    for m in re.finditer(r"(?:^|[\s;&|(])(\S*runsc)\s+install\b", text):
+        registers = True
+        paths.append(m.group(1))
+    if re.search(RUNSC_JSON, line):
+        registers = True
+        for tok in re.findall(r"[^\s{}\[\],=;|]+", text):
+            if "runsc" in tok and tok[0] in "/$" and not tok.startswith(".runtimes"):
+                paths.append(tok)
+    return paths if registers else None
 
 
 def _check_pinned_install(job: str) -> None:
     """The job downloads the pinned runsc, checks its sha512, then installs and registers it."""
     lines = _lines(job)
+    steps_of = _step_of_lines(job)
     rel, sha = _pinned()
     text = "\n".join(lines)
     assert rel not in text and sha not in text, \
@@ -109,23 +264,32 @@ def _check_pinned_install(job: str) -> None:
     rel_var = _assigned_from_bootstrap(lines, "RUNSC_RELEASE")
     sum_var = _assigned_from_bootstrap(lines, "RUNSC_SHA512")
 
-    dl = _first(lines, r"\b(curl|wget)\b[^\n]*gvisor/releases/")
-    assert dl is not None, f"{job}: runsc is not downloaded from the gVisor release bucket"
+    downloads = [i for i, ln in enumerate(lines) if re.search(r"\b(curl|wget)\b.*gvisor", ln)]
+    assert downloads, f"{job}: runsc is not downloaded from the gVisor release bucket"
+    assert len(downloads) == 1, \
+        f"{job}: more than one gVisor download, only the checked one may exist: " \
+        f"{[lines[i] for i in downloads]}"
+    dl = downloads[0]
     url = re.search(r"gvisor/releases/release/\$\{?(\w+)\}?/x86_64/runsc\b", lines[dl])
     assert url, f"{job}: download is not .../release/<release>/x86_64/runsc: {lines[dl]}"
     assert url.group(1) == rel_var, f"{job}: URL release is not the pinned one: {lines[dl]}"
     out = re.search(r"(?:-o|-O)\s+\"?([^\"\s]+)\"?", lines[dl])
     assert out, f"{job}: the download is not written to a named file: {lines[dl]}"
-    downloaded = out.group(1)
+    downloaded = _norm(out.group(1))
     assert "||" not in lines[dl] or "exit" in lines[dl], f"{job}: download failure is swallowed"
 
     chk = _first(lines, r"\bsha512sum\b[^\n]*(\s-c\b|--check)")
     assert chk is not None, f"{job}: the download is not verified with sha512sum -c"
     assert re.search(rf"\${{?{sum_var}\b", lines[chk]), \
         f"{job}: the check does not use the hash read from RUNSC_SHA512: {lines[chk]}"
-    assert downloaded in lines[chk], f"{job}: the check is not on the downloaded file: {lines[chk]}"
-    assert not re.search(r"\|\|\s*(true|:)", lines[chk]), f"{job}: a failed check is ignored"
+    assert downloaded in _norm(lines[chk]), \
+        f"{job}: the check is not on the downloaded file: {lines[chk]}"
     assert dl < chk, f"{job}: the check comes before the download"
+    _assert_check_cannot_fail(job, lines[chk])
+
+    step_no = steps_of[dl]
+    assert steps_of[chk] == step_no, f"{job}: the download and the check are in different steps"
+    _assert_step_lets_a_failure_stop(job, JOBS[job]["steps"][step_no])
 
     install_pat = r"^(?:sudo\s+)?(?:install|cp|mv|chmod)\b|\binstall\b\s*$|\brunsc\"?\s+install\b"
     early = next(
@@ -133,28 +297,55 @@ def _check_pinned_install(job: str) -> None:
          if re.search(r"runsc|daemon\.json", ln) and re.search(install_pat, ln)),
         None,
     )
-    assert early is not None and chk < early, \
-        f"{job}: runsc is installed or registered before the sha512 check: {lines[early]!r}"
+    if early is not None:
+        assert chk < early, \
+            f"{job}: runsc is installed or registered before the sha512 check: {lines[early]!r}"
 
+    # where the checked file goes: install/cp/mv lines after the check whose only source is it
+    checked_dests: list[tuple[int, str]] = []
+    for i in range(chk + 1, len(lines)):
+        for target, name, srcs in _writes(lines[i]):
+            if name in ("cp", "mv", "install") and srcs == [downloaded]:
+                checked_dests.append((i, target))
+    assert checked_dests, f"{job}: the checked runsc is never installed"
+    for i, _target in checked_dests:
+        assert steps_of[i] == step_no, f"{job}: the install is not in the step with the check"
     dests = _install_destinations(lines)
     runsc_dests = [d for d in dests if d.rsplit("/", 1)[-1].startswith("runsc")]
-    assert runsc_dests, f"{job}: the verified runsc is never installed"
     for d in runsc_dests:
         assert d.rsplit("/", 1)[-1] == "runsc", \
             f"{job}: #50 rule, only `runsc` may be placed, got {d}"
     assert len(set(runsc_dests)) == len(runsc_dests), f"{job}: runsc is placed twice"
-    kept = [d for d in runsc_dests if "RUNNER_TEMP" not in d]
-    assert kept, f"{job}: runsc is only kept in a temp dir: {runsc_dests}"
+    kept = [t for _, t in checked_dests if "RUNNER_TEMP" not in t]
+    assert kept, f"{job}: runsc is only kept in a temp dir: {[t for _, t in checked_dests]}"
+    assert all(t.rsplit("/", 1)[-1] == "runsc" for t in kept), \
+        f"{job}: the checked runsc is installed under another name: {kept}"
 
-    reg_install = None
+    # the registered runtime is the checked binary
+    allowed = set(kept) | ({"runsc"} if "/usr/local/bin/runsc" in kept else set())
+    registered = 0
     for i, ln in enumerate(lines):
-        m = re.match(r"^(?:sudo\s+)?\"?(\S*runsc)\"?\s+install\b", ln)
-        if m and (m.group(1) != "runsc" or "/usr/local/bin/runsc" in kept):
-            reg_install = i
-    reg_json = _first(lines, r"\.runtimes(\[\"runsc\"\]|\.runsc)\s*=")
-    reg = [i for i in (reg_install, reg_json) if i is not None]
-    assert reg, f"{job}: the pinned runsc is not registered as the Docker runsc runtime"
-    assert min(reg) > chk, f"{job}: registered before the sha512 check"
+        paths = _registered_paths(ln)
+        if paths is None:
+            continue
+        registered += 1
+        assert i > chk, f"{job}: registered before the sha512 check: {ln}"
+        assert steps_of[i] == step_no, \
+            f"{job}: registration is not in the step with the check: {ln}"
+        assert paths, f"{job}: cannot see which runsc this line registers: {ln}"
+        for p in paths:
+            assert p in allowed, \
+                f"{job}: registers {p}, which is not the checked binary (installed to {kept}): {ln}"
+    assert registered, f"{job}: the pinned runsc is not registered as the Docker runsc runtime"
+
+    # nothing rewrites the checked file or its destination after the check
+    protected = {downloaded, *kept}
+    for i in range(chk + 1, len(lines)):
+        for target, name, srcs in _writes(lines[i]):
+            if target not in protected:
+                continue
+            legit = name in ("cp", "mv", "install") and srcs == [downloaded]
+            assert legit, f"{job}: {target} is rewritten after the check: {lines[i]}"
 
 
 # ------------------------------------------------------------------ no apt route
@@ -219,7 +410,8 @@ def test_docker_job_still_registers_runsc_suid_with_allow_suid_from_the_pinned_b
     assert suid, "runsc-suid is no longer registered with --allow-suid (D179, D181)"
     path = re.search(r'"path":\s*"([^"]+)"', suid[0])
     assert path, suid[0]
-    dests = _install_destinations(lines)
+    checked = [t for ln in lines for t, n, s in _writes(ln) if n in ("cp", "mv", "install") and s]
+    dests = [d for d in _install_destinations(lines) if d in checked]
     assert path.group(1) in dests, f"runsc-suid path {path.group(1)} is not the pinned runsc"
     assert not path.group(1).startswith("/usr/local/bin/"), \
         "#50: runsc-suid must live outside /usr/local/bin"
