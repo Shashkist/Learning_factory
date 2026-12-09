@@ -77,6 +77,8 @@ _wait_daemon_state_stable = h3._wait_daemon_state_stable
 SBIN = "/usr/local/sbin/lf-labs-iptables"
 UNIT_PATH = f"/etc/systemd/system/{UNIT}"
 RUNSC_DEST = "/usr/local/bin/runsc"
+# CI installs the pinned runsc here (ci.yml, docker job); daemon.json points at it
+CI_RUNSC = "/opt/lf-runsc/runsc"
 OVERLAY = "--overlay2=root:memory"
 SUID_ARG = "--allow-suid"
 DROPIN = "/etc/systemd/system/docker.service.d/lf-exam-50-runsc-flag.conf"
@@ -229,7 +231,8 @@ def _runner_scope():
         had_runsc=snap.had_runsc, snap=snap,
     )
     sc.orig_stat = _stat(DAEMON_JSON) if sc.original is not None else None
-    sc.runsc_path = shutil.which("runsc") or "/usr/bin/runsc"
+    sc.runsc_path = (shutil.which("runsc")
+                     or (CI_RUNSC if os.path.lexists(CI_RUNSC) else "/usr/bin/runsc"))
     _run(["sudo", "-n", "mkdir", "-p", "/etc/docker"], check=True)
     baseline = _serve("127.0.0.1")
     sc.baseline = baseline
@@ -652,7 +655,7 @@ def download_path():
         _write_daemon(_dump(cfg))
         moved = []
         for p in ("/usr/local/bin/runsc", "/usr/bin/runsc", "/bin/runsc", "/usr/sbin/runsc",
-                  "/usr/local/sbin/runsc", "/sbin/runsc"):
+                  "/usr/local/sbin/runsc", "/sbin/runsc", CI_RUNSC):
             if os.path.lexists(p) and os.path.realpath(p) not in [m[2] for m in moved]:
                 _sudo("mv", p, p + ASIDE)
                 moved.append((p, p + ASIDE, os.path.realpath(p + ASIDE)))
