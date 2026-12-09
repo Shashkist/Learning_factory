@@ -18,6 +18,8 @@ import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.List;
 import java.util.Locale;
+import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.TimeUnit;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 import java.util.stream.Stream;
@@ -342,6 +344,9 @@ public class JavaCheck {
             }
         });
         checkerThread = Thread.currentThread();
+        // The JDK's shared delay scheduler (orTimeout, completeOnTimeout, delayedExecutor) takes the group of the thread
+        // that first uses it; start it here so it is not born inside a case group and kept by that case.
+        CompletableFuture.delayedExecutor(0, TimeUnit.MILLISECONDS).execute(() -> { });
         System.setOut(new PrintStream(new Router(), true, "UTF-8"));
         PrintStream sink = new PrintStream(java.io.OutputStream.nullOutputStream());
         int n = 0;
