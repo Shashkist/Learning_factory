@@ -47,14 +47,20 @@ public class JavaCheck {
         }
     }
 
-    /** The case a thread belongs to (it or an ancestor group), or null. */
+    /** The case being run now; set while a case runs, null between cases. */
+    static volatile CaseGroup current;
+
+    /** The checker's own thread, which may end the JVM. */
+    static volatile Thread checkerThread;
+
+    /** The case a thread belongs to: its group or an ancestor group; a thread with none (virtual, common pool) belongs to the running case. */
     static CaseGroup caseOf(Thread t) {
         for (ThreadGroup g = t.getThreadGroup(); g != null; g = g.getParent()) {
             if (g instanceof CaseGroup) {
                 return (CaseGroup) g;
             }
         }
-        return null;
+        return current;
     }
 
     /** System.out for every case thread: each write goes to the case of the writing thread, so a thread that outlives its case cannot write into the next one. */
@@ -192,7 +198,6 @@ public class JavaCheck {
     /** Ends the JVM; halt, so an abandoned case cannot keep it alive. */
     static void finish(PrintStream real, Path tmp) {
         real.flush();
-        System.setSecurityManager(null); // Runtime.halt would otherwise hit checkExit
         deleteTree(tmp);
         Runtime.getRuntime().halt(0);
     }
@@ -252,6 +257,7 @@ public class JavaCheck {
             return rc[0];
         } finally {
             group.cap.freeze();
+            current = null;
         }
     }
 
@@ -320,6 +326,9 @@ public class JavaCheck {
         System.setSecurityManager(new SecurityManager() {
             @Override
             public void checkExit(int status) {
+                if (Thread.currentThread() == checkerThread) {
+                    return;
+                }
                 CaseGroup g = caseOf(Thread.currentThread());
                 if (g != null) {
                     g.exited = true;
@@ -332,12 +341,14 @@ public class JavaCheck {
             public void checkPermission(Permission p) {
             }
         });
+        checkerThread = Thread.currentThread();
         System.setOut(new PrintStream(new Router(), true, "UTF-8"));
         PrintStream sink = new PrintStream(java.io.OutputStream.nullOutputStream());
         int n = 0;
         for (String[] a : cases) {
             n++;
             CaseGroup group = new CaseGroup("case" + n);
+            current = group;
             System.setErr(sink);
             System.setIn(new ByteArrayInputStream(new byte[0]));
             int rc = runCase(group, out, pos.get(1), a, System.nanoTime() + timeoutS * 1000000000L);
