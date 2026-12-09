@@ -4,6 +4,7 @@ A student is addressed by `students.key`, an opaque random uuid: the id hash sta
 database and is never part of a response. An unknown or malformed key and a student of the smoke
 cohort (D61) all answer 404. Every route needs an admin session.
 """
+import os
 import re
 import uuid
 from collections.abc import Iterable, Mapping
@@ -173,7 +174,7 @@ def assemble(
 
 _STUDENT_SQL = (
     "select s.id_hash, s.key, s.name, s.note, s.disabled, s.access_until, "
-    "c.name as cohort, c.access_until as cohort_until, c.course "
+    "c.name as cohort, c.access_until as cohort_until, c.course, c.signin "
     f"from {T}.students s join {T}.cohorts c on c.id = s.cohort_id "
     f"where {NOT_SMOKE_SQL} and s.key = $1"
 )
@@ -297,6 +298,66 @@ async def edit_student(key: str, request: Request) -> dict[str, Any]:
             await pool.execute(
                 f"update {T}.students set {sets} where id_hash = $1", s["id_hash"], *fields.values()
             )
+        return await _page(request, pool, key)
+
+
+class NewUsername(BaseModel):
+    username: str = Field(max_length=100)
+
+
+# Tables that reference students.id_hash (no ON UPDATE CASCADE), moved on a rename.
+_PROGRESS_TABLES = ("lab_sessions", "task_results", "lab_runs", "lab_completions")
+
+
+@router.post("/{key}/username")
+async def rename_student(key: str, request: Request) -> dict[str, Any]:
+    """Move a username student, and everything that follows their hash, to a new username.
+
+    The key stays. Their sign-in sessions are deleted (they sign in again with the new name).
+    The username is only hashed here: it is never stored, logged or echoed."""
+    pool = auth._pool(request)
+    with db_guard():
+        s = await _student(pool, key)  # an unknown key is a 404 before the body is read
+    body = await read_body(request, NewUsername)
+    secret = os.environ.get("LF_ID_SECRET")
+    if not secret:
+        raise HTTPException(503, "login not configured")
+    if s["signin"] != "username":
+        raise HTTPException(409, "not_a_username_class")
+    if not auth.valid_username(body.username):
+        raise HTTPException(422, "invalid_username")
+    old, new = s["id_hash"], auth.username_hash(body.username, secret)
+    if new != old:
+        with db_guard():
+            async with pool.acquire() as conn, conn.transaction():
+                # The key moves aside first (it is unique), then to the new row.
+                moved = await conn.fetchval(
+                    f"update {T}.students set key = gen_random_uuid() where id_hash = $1 "
+                    "returning 1",
+                    old,
+                )
+                if moved is None:  # renamed or removed meanwhile
+                    raise HTTPException(404, "unknown_student")
+                added = await conn.fetchval(
+                    f"insert into {T}.students "
+                    "(id_hash, name, note, cohort_id, access_until, disabled, key) "
+                    "select $1, name, note, cohort_id, access_until, disabled, $2 "
+                    f"from {T}.students where id_hash = $3 "
+                    "on conflict (id_hash) do nothing returning 1",
+                    new, uuid.UUID(key), old,
+                )
+                if not added:
+                    raise HTTPException(409, "username_taken")  # rolls the key move back
+                for table in _PROGRESS_TABLES:
+                    await conn.execute(
+                        f"update {T}.{table} set student = $1 where student = $2", new, old
+                    )
+                await conn.execute(
+                    f"delete from {T}.auth_sessions where kind = 'student' and subject = $1",
+                    old,
+                )
+                await conn.execute(f"delete from {T}.students where id_hash = $1", old)
+    with db_guard():
         return await _page(request, pool, key)
 
 
