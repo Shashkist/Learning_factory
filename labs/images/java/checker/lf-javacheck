@@ -1,6 +1,7 @@
 #!/bin/sh
 # One JVM for all cases. The image's JAVA_TOOL_OPTIONS makes every JVM print a "Picked up" line, so pass
-# the options as arguments instead.
+# the options as arguments instead. stderr is dropped: on JDK 21 the setSecurityManager warning goes to
+# the original stderr and System.setErr does not hide it.
 opts="$JAVA_TOOL_OPTIONS"
 unset JAVA_TOOL_OPTIONS
-exec java $opts -Djava.security.manager=allow -Dfile.encoding=UTF-8 -cp /opt/lf/javacheck.jar JavaCheck "$@"
+exec java $opts -Djava.security.manager=allow -Dfile.encoding=UTF-8 -cp /opt/lf/javacheck.jar JavaCheck "$@" 2>/dev/null

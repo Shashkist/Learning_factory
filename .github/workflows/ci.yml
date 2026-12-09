@@ -380,23 +380,34 @@ jobs:
           echo "$out"
           ms=$(echo "$out" | sed -n 's/^MS=//p')
           test "$ms" -lt 2000
-      - name: Capacity, 6 checks at once at 384 MB and one CPU each finish in under 15 s (#836)
+      - name: Install gVisor runsc and register it with Docker (#836)
+        run: |
+          set -o pipefail
+          curl -fsSL https://gvisor.dev/archive.key | sudo gpg --dearmor -o /usr/share/keyrings/gvisor-archive-keyring.gpg
+          echo "deb [arch=$(dpkg --print-architecture) signed-by=/usr/share/keyrings/gvisor-archive-keyring.gpg] https://storage.googleapis.com/gvisor/releases release main" | sudo tee /etc/apt/sources.list.d/gvisor.list
+          sudo apt-get update
+          sudo apt-get install -y runsc
+          sudo runsc install
+          sudo systemctl reload docker || sudo systemctl restart docker
+          docker info --format '{{json .Runtimes}}' | jq -e '.runsc.path' >/dev/null
+      - name: Capacity, 6 checks at once under gVisor at 384 MB and one CPU each finish in under 15 s (#836)
         run: |
           img=ghcr.io/shashkist/lf-lab-java:${{ github.sha }}
           for i in $(seq 1 6); do
             (
               s=$(date +%s%N)
-              docker run --rm --memory 384m --memory-swap 384m --cpus 1 --network none -u student --cap-drop ALL --security-opt no-new-privileges --tmpfs /tmp:size=64m,mode=1777,exec --entrypoint sh "$img" -c 'lf-javacheck /opt/lf/checker-sample Main /opt/lf/checker-sample/cases.txt' > "$RUNNER_TEMP/cap$i.out"
+              docker run --rm --runtime runsc --memory 384m --memory-swap 384m --cpus 1 --network none -u student --cap-drop ALL --security-opt no-new-privileges --tmpfs /tmp:size=64m,mode=1777,exec -v "$PWD/labs/images/java/checker-sample:/opt/lf/checker-sample:ro" --entrypoint sh "$img" -c 'lf-javacheck /opt/lf/checker-sample Main /opt/lf/checker-sample/cases.txt' > "$RUNNER_TEMP/cap$i.out"
               e=$(date +%s%N)
               echo $(( (e - s) / 1000000 )) > "$RUNNER_TEMP/cap$i.ms"
             ) &
           done
           wait
+          printf '%s\n' 'C ok' 'X 1 0 3' 'X 2 0 30' 'X 3 0 12' 'X 4 0 7' 'X 5 0 0' 'X 6 0 0' > "$RUNNER_TEMP/cap.expected"
           for i in $(seq 1 6); do
             ms=$(cat "$RUNNER_TEMP/cap$i.ms")
             echo "check $i: $ms ms"
-            head -n 3 "$RUNNER_TEMP/cap$i.out"
-            grep -q '^C ok$' "$RUNNER_TEMP/cap$i.out" || { echo "check $i did not compile"; exit 1; }
+            cat "$RUNNER_TEMP/cap$i.out"
+            diff "$RUNNER_TEMP/cap.expected" "$RUNNER_TEMP/cap$i.out" || { echo "check $i gave other verdicts"; exit 1; }
             test "$ms" -lt 15000 || { echo "check $i took 15 s or more"; exit 1; }
           done
       - name: Image size
