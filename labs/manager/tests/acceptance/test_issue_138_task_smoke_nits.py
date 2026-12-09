@@ -84,6 +84,8 @@ needs_bash = pytest.mark.skipif(
     not (BASH and REAL_TIMEOUT), reason="needs a POSIX bash with coreutils `timeout`"
 )
 
+JAVA_SID = "6a5b4c3d-0000-4000-8000-000000000839"
+
 PYTHON_STUB = f"""#!/bin/bash
 case "$1" in
   *terminal.py)
@@ -100,6 +102,8 @@ case "$1" in
       hang)
         echo "ok start {TASKS_SID}"; exec sleep 3600 ;;
     esac ;;
+  *labs/deploy/smoke/java_smoke.py)
+    echo "ok start {JAVA_SID}"; echo "ok end"; exit 0 ;;
 esac
 echo "unexpected python call: $*" >&2
 exit 99
