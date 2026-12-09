@@ -5,6 +5,8 @@
 ## Now
 **Owner directive (D225, 2026-11-30): finish in-flight PRs, then take NEW claims only from `factory-tools pick`. The factory p1 list is closed (#161, LF #796 closed) except factory#140, which waits only on the owner trials. Lab work may resume in pick order.**
 
+**Pass lf-r2w9 (laptop, from 10:27 UTC 2026-12-09) in progress.** Stole #867, #868, #865, #836 from lf-k4d7. **#872 merged 1572ec8** (Factory dashboard run 48282537231 green); **#867 and #868 closed with evidence** (live page has "Connect repository"; snapshot lists e-sign `visibility: private`, `private_counts: null` -> "private repository, n/a"; `lf-867` pruned). In flight: #873 reviewer round 1 running (#865 PR 1); #836 implementer running on `f/836-one-jvm-checker-code` (`C:/projects/lf-836-code`, 48968e6 cherry-picked as 7fb1605); **#837 claimed** (`f/837-java-kind-limits`, `C:/projects/lf-837`), exam-writer running.
+
 **Pass lf-k4d7 (laptop, 08:57-~10:20 UTC 2026-12-09) stopped at the wait budget with no merge; three lanes in flight, claims held by lf-k4d7 with notes (take over with --steal).** LF **#833 closed with evidence** (Deploy 48267768352 green, `011_signin_kind` applied, smoke green, live rename route 401; `lf-833*` pruned). New decision **D246** (#865 two PRs; #867 + #868 one PR). Retro due again (no retro skill in v0.4.0: claimed as usual). Docker Desktop was started. Note: every `docs/factory/**` push re-runs the red dashboard and adds a "Failed again" line to #867 until #872 merges.
 
 Resume, in-flight first (check each branch head and `git status` in its worktree first):
