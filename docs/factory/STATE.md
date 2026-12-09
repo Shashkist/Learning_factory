@@ -30,7 +30,8 @@ Resume, in-flight first (claims lf-t5v8; take over with --steal):
    - Then PR 2 with the exam commits (see the lf-m4k9 notes below).
 4. **factory #360** (`f/360-heavy-job-change`, `C:/projects/factory-360`; D146 and amendment 1 on factory main ced0871).
    - Exam 52cdafc: 53 cases, 33 red on main, run time about 11 min.
-   - The exam-writer was still making the D146 amendment 1 fixture commit (the #223 fake's head copy) at 16:40. Check the branch for it; if it is missing or uncommitted, re-dispatch the exam-writer.
+   - Fixture commit **d4f46e9** (D146 amendment 1, pushed, exam-only): the #223 fake serves the same ship.ci file at the head as at the base. No assertion changed. #223 and #190 give 166/166 against main's gate both before and after, and 166/166 against a throwaway stub of the D146 rule.
+   - Open point for the implementer: #190 has no base workflow file. Make sure the D146 rule skips, not holds, when D120's base-file lookup already decides the heavy rule. Run #190 and #223 early: they take about 57 min, every case spawns a subprocess, so run them in the background.
    - Then the implementer (`merge_gate.py`), PR `Closes #360`, CI, reviewer, gate.
 - Then `factory-tools pick`.
 
