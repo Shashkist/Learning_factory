@@ -950,3 +950,103 @@ def test_docker_case_timeout_s_below_1_is_a_usage_error(round1, name):
 def test_docker_no_java_process_is_left_after_the_round_1_cases(round1):
     assert all(r.rc is not None for r in round1.runs.values())
     assert round1.java_left is False, "a java process outlived the checker"
+
+
+# ------------------------------------------------------------------ docker: review round 2 (D245)
+#
+# The contract these cases add (every earlier case above stays as it is):
+#   - `System.exit(n)` or `Runtime.getRuntime().halt(n)`, from any thread of a case, ends that
+#     whole case at once: its line is `X <k> 1[ <output before the call>]` (rc 1 whatever n is, as
+#     the plain System.exit case above). Nothing the case prints after the call is captured, no
+#     `catch` (also of Throwable or SecurityException) and no `finally` can change that, and the
+#     threads of the case (executor pools never shut down, spinning or sleeping non-daemon threads)
+#     are not waited for: no 124, no `T`.
+#   - The cases after it run normally with their own verdicts, and the output of the ended case's
+#     threads never shows in them.
+#   - The thread scan that collects a case's late threads must not lose a late non-daemon thread
+#     when the case has many live daemon threads.
+
+ROUND2_TIMEOUT_S = 3
+
+
+def _round2_specs() -> list[Spec]:
+    cap = f"--case-timeout-s {ROUND2_TIMEOUT_S}"
+    return [
+        Spec("exit_try", "exit_try", extra=cap, wrap_s=60),
+        Spec("exit_pool", "exit_pool", extra=cap, wrap_s=60),
+        Spec("exit_thread", "exit_thread", extra=cap, wrap_s=60),
+        Spec("exit_live", "exit_live", extra=cap, wrap_s=60),
+        Spec("exit_throwable", "exit_throwable", extra=cap, wrap_s=60),
+        Spec("manythreads", "manythreads", extra=cap, wrap_s=60),
+    ]
+
+
+@pytest.fixture(scope="module")
+def round2(java_image) -> Group:
+    return _group(java_image, "root_su", _round2_specs())
+
+
+def _r2_lines(g: Group, name: str, expected: list[str]) -> None:
+    r = _r1(g, name)
+    assert r.lines == ["C ok", *expected], f"expected {expected}:\n{_debug(r, g)}"
+    assert r.rc == 0, _debug(r, g)
+
+
+@pytest.mark.docker
+def test_docker_system_exit_inside_try_catch_finally_ends_the_case_at_once(round2):
+    # `none`: print, System.exit(1) inside try; neither the catch nor the finally may run.
+    # `4`: no exit; the finally runs as in a plain `java Main 4`.
+    _r2_lines(round2, "exit_try", ["X 1 1 no input", "X 2 0 8|finally"])
+
+
+@pytest.mark.docker
+def test_docker_an_executor_never_shut_down_then_system_exit_0_ends_only_its_case(round2):
+    r = _r1(round2, "exit_pool")
+    assert "X 1 T" not in r.lines and "X 2 T" not in r.lines, _debug(r, round2)
+    _r2_lines(round2, "exit_pool", ["X 1 1 result 2", "X 2 1 result 4", "X 3 1 result 6"])
+    assert r.ms is not None and r.ms < ROUND2_TIMEOUT_S * 1000 + ROUND1_SLACK_MS, (
+        f"took {r.ms} ms: a case was waited for"
+    )
+
+
+@pytest.mark.docker
+def test_docker_system_exit_and_halt_from_a_second_thread_end_the_case_while_main_joins(round2):
+    # join: a thread prints and calls System.exit(7), main joins it and would print "main after".
+    # halt: the same with Runtime.halt(3). plain: a normal case after them.
+    _r2_lines(round2, "exit_thread", ["X 1 1 t exits", "X 2 1 h exits", "X 3 0 plain"])
+
+
+@pytest.mark.docker
+def test_docker_system_exit_does_not_wait_for_live_threads_nor_leak_their_output(round2):
+    # spin: a non-daemon thread that never ends is live when main calls System.exit(2): `X 1 1 m`
+    #   (not 124). sleeper: a non-daemon thread prints "never" after 300 ms; main calls halt(0):
+    #   `X 2 1 m2`. wait: main sleeps 800 ms and prints plain; the dead thread must print nothing.
+    r = _r1(round2, "exit_live")
+    assert not [ln for ln in r.lines if "never" in ln], _debug(r, round2)
+    _r2_lines(round2, "exit_live", ["X 1 1 m", "X 2 1 m2", "X 3 0 plain"])
+    assert r.ms is not None and r.ms < ROUND2_TIMEOUT_S * 1000 + ROUND1_SLACK_MS, (
+        f"took {r.ms} ms: an exited case was waited for"
+    )
+
+
+@pytest.mark.docker
+def test_docker_catching_throwable_or_securityexception_around_system_exit_cannot_continue(round2):
+    # throwable: catch (Throwable) around System.exit(5), then "after". security: catch
+    # (SecurityException) with a finally around System.exit(0). halt: catch + finally around halt.
+    _r2_lines(
+        round2,
+        "exit_throwable",
+        ["X 1 1 a", "X 2 1 b", "X 3 1 c", "X 4 0 plain"],
+    )
+
+
+@pytest.mark.docker
+def test_docker_a_late_non_daemon_thread_is_captured_among_70_live_daemon_threads(round2):
+    _r2_lines(round2, "manythreads", ["X 1 0 main go|late go", "X 2 0 plain x"])
+
+
+@pytest.mark.docker
+def test_docker_no_java_process_is_left_after_the_round_2_cases(round2):
+    assert all(r.rc is not None for r in round2.runs.values())
+    assert round2.java_left is False, "a java process outlived the checker"
+    _no_warning(round2.stderr, "")
