@@ -357,6 +357,10 @@ def make(k):
                  "DEBUG": rng.randint(0, 2), "WARNING": rng.randint(0, 2), "error": rng.randint(0, 1)}
         if i == 0:
             kinds = {"DEBUG": 2, "WARNING": 1, "error": 1}
+        if k == 0 and i == 1:
+            kinds["ERROR"] = 0  # by construction: one counted day without ERROR
+        if k == 0 and i == 2:
+            kinds["WARN"] = 0  # and another counted day without WARN
         for level, n in kinds.items():
             for _ in range(n):
                 lines.append("%s %02d:%02d:%02d %s %s" % (day, rng.randint(0, 23), rng.randint(0, 59),

@@ -62,7 +62,7 @@ printf '\n'
 
 # Runs as student, trusted code of the check: writes the fixture the spec describes.
 BUILD = r'''
-import json, os, sys
+import json, os, sys, time
 spec = json.load(open(sys.argv[1]))
 root = sys.argv[2]
 for rel in spec["dirs"]:
@@ -72,7 +72,9 @@ for rel, body, ts in spec["files"]:
     os.makedirs(os.path.dirname(p), exist_ok=True)
     with open(p, "w") as fh:
         fh.write(body if isinstance(body, str) else "a" * body)
-    os.utime(p, (ts, ts))
+    # the access time never falls on the modification date: a script that judges by it must be told apart
+    now = time.time()
+    os.utime(p, (now if now - ts > 3600 else now - 400 * 86400, ts))
 for rel, ts in sorted(spec["dirtimes"].items(), key=lambda kv: -kv[0].count("/")):
     os.utime(os.path.join(root, rel), (ts, ts))
 '''

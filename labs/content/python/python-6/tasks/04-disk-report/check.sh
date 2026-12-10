@@ -343,6 +343,10 @@ def main():
 def make(k):
     count = rng.randint(8, 12)
     sizes = rng.sample(range(1000, 60000), count)
+    if k == 1:
+        # the folder trap: every file is smaller than a folder's own size (an empty folder reports about 60 bytes on
+        # tmpfs), so a script that also lists folders by their own size prints a folder, whatever else it does
+        sizes = rng.sample(range(1, 51), count)
     d1, d2, d3 = word(), word(), word()
     homes = ["", "", d1 + "/", d1 + "/", d3 + "/", d1 + "/" + d2 + "/", d1 + "/" + d2 + "/", d3 + "/"]
     while len(homes) < count:
