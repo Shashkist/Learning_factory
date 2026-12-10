@@ -18,7 +18,7 @@ tasks:
 - id: 01-types-quiz
   kind: quiz
   question:
-    en: 'After the line `var n = 3.5;`, what type does n have?'
+    en: 'After the line var n = 3.5; what type does n have?'
     he: 'אחרי השורה ‎var n = 3.5;‎, איזה טיפוס יש ל-‎n‎?'
   options:
   - en: int
@@ -110,5 +110,5 @@ tasks:
     he: ‎Main‎ מתקמפלת ומסתיימת לכל זוג מילים
   - en: Two words with the same letters print same (java and java)
     he: שתי מילים עם אותן אותיות מדפיסות ‎same‎ (‎java‎ ו-‎java‎)
-  - en: Different words print different (java and Java, cat and dog, java and javascript)
-    he: מילים שונות מדפיסות ‎different‎ (‎java‎ ו-‎Java‎, ‎cat‎ ו-‎dog‎, ‎java‎ ו-‎javascript‎)
+  - en: Different words print different (java and Java, cat and dog, java and javascript, javascript and script)
+    he: מילים שונות מדפיסות ‎different‎ (‎java‎ ו-‎Java‎, ‎cat‎ ו-‎dog‎, ‎java‎ ו-‎javascript‎, ‎javascript‎ ו-‎script‎)

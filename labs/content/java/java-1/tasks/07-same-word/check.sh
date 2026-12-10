@@ -9,7 +9,7 @@ if ! su student -s /bin/sh -c 'test -f /home/student/sameword/Main.java' </dev/n
   fail 1 "The file sameword/Main.java is missing in your home folder"
 fi
 echo "PASS 1"
-out=$(su student -s /bin/sh -c 'f=$(mktemp) && printf "%s\n" "java java" "hello hello" "java Java" "cat dog" "java javascript" "javascript java" "java jave" > "$f" && lf-javacheck /home/student/sameword Main "$f"; rm -f "$f"' </dev/null)
+out=$(su student -s /bin/sh -c 'f=$(mktemp) && printf "%s\n" "java java" "hello hello" "java Java" "cat dog" "java javascript" "javascript java" "java jave" "javascript script" "script javascript" > "$f" && lf-javacheck /home/student/sameword Main "$f"; rm -f "$f"' </dev/null)
 case "$out" in
   "C fail "*)
     rest=${out#C fail }
@@ -23,6 +23,6 @@ echo "PASS 2"
 has() { printf '%s\n' "$out" | grep -qxF "X $1 0 $2"; }
 has 1 same && has 2 same || fail 3 "Main java java should print same. Two words with the same letters are the same, even when they are two separate objects"
 echo "PASS 3"
-has 3 different && has 4 different && has 5 different && has 6 different && has 7 different || fail 4 "Main java Java and Main cat dog should print different, and so should java javascript and java jave. A capital letter is a different letter, and a word that only starts with or contains the other is not the same word"
+has 3 different && has 4 different && has 5 different && has 6 different && has 7 different && has 8 different && has 9 different || fail 4 "Main java Java and Main cat dog should print different, and so should java javascript, java jave and javascript script. A capital letter is a different letter, and a word that only starts with, ends with or contains the other is not the same word"
 echo "PASS 4"
 exit 0

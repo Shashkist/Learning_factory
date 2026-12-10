@@ -2,11 +2,11 @@
 
 Every program works with values: a price, a name, a count. In this lesson you learn how Java keeps values, the basic kinds of values, and three classic traps that fool almost every beginner.
 
-You can try every example below in `jshell`. It is a tool that runs one line at a time and shows the result. Type `jshell` in the terminal, paste a line, and type `/exit` to leave.
+You can try every short example below in `jshell`. It is a tool that runs one line at a time and shows the result. Type `jshell` in the terminal, paste a line, and type `/exit` to leave.
 
 ## Your program and how to run it
 
-A Java program lives in a file named `Main.java`. It holds `public class Main`, and inside it the `main` method: that is where the program starts. The compiler, `javac`, turns `Main.java` into a program the computer can run. Then `java Main 7` runs it. The words after `java Main` arrive in `args`, as text: `args[0]` is `"7"`. `Integer.parseInt` turns the text `"7"` into the int `7`, so you can calculate with it.
+A Java program lives in a file named `Main.java`. It holds `public class Main` (a class is a named box of code; more about classes below), and inside it a method (a named block of steps) called `main`: that is where the program starts. The compiler, `javac`, turns `Main.java` into a program the computer can run. Then `java Main 7` runs it. The words after `java Main` arrive in `args`, as text: `args[0]` is `"7"`. `Integer.parseInt` turns the text `"7"` into the int `7`, so you can calculate with it.
 
 ```java
 public class Main {
