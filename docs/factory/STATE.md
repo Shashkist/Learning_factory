@@ -3,6 +3,8 @@
 **This is the resume point.** Any session that runs the factory reads this first and rewrites it as it works. Keep it short: it is a dashboard, not a log (the log is git history and the issues).
 
 ## Now
+**Pass lf-k7m2 (laptop, started 13:56 UTC 2026-12-10) in progress.** Stole LF #921 and factory #365, #425 from lf-r4c8 (claims lf-k7m2). PR #477 (#425) and #474 (#365) CI green at 13:58: round 1 reviewer (#477) and round 2 reviewer (#474) dispatched. PR #923 (#921) docker shards running. The resume list of lf-r4c8 below still applies.
+
 **Pass lf-r4c8 (laptop, 11:57-~13:30 UTC 2026-12-10) stopped at the time limit with 0 merges.** Stole LF #921 and factory #365, #425 from lf-h6n3. **Closed factory #436 with evidence** (main CI 48532492618 green on a3836e3; release done). Auto incident **LF #920** (same run 48518271264 as #921) is labelled in-review and will be closed by #921's PR. No new decisions. **Lesson:** isolated dispatch of the plugin `implementer` (its `isolation: worktree`) fails on this laptop at every try ("git could not be run to resolve it", 3 tries; each leaves a fresh clean `worktree-agent-*` worktree in `C:/projects/Learning_factory`, removed with `git worktree remove -f -f` + branch delete). Workaround used: a general-purpose worker (model sonnet) with the implementer rules in the prompt, working in the issue worktree. `exam-writer` and `reviewer` (no isolation) dispatch fine.
 
 Resume, in-flight first (claims lf-r4c8; take over with --steal):
