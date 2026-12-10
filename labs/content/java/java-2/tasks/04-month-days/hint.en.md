@@ -1,0 +1,1 @@
+The starter has the right cases, but look at what happens after a `case` prints its number. Java does not stop by itself, it keeps running the lines below. The theory calls this fall-through, in "Mistake 1". Find the word that leaves the `switch`, and think about where each group of cases must end.

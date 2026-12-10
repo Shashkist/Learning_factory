@@ -1,0 +1,105 @@
+id: java-2
+title:
+  en: 'Java 2: decisions and loops'
+  he: 'Java 2: החלטות ולולאות'
+description:
+  en: Make a program choose and repeat. You use if and else, the classic switch and its arrow form, and the loops while, for and the enhanced for, with break and continue. The classic traps are a missing break, a loop that is off by one and a loop that never ends.
+  he: גורמים לתוכנית לבחור ולחזור על פעולות. משתמשים ב-if וב-else, ב-switch הקלאסי ובצורת החץ שלו, ובלולאות while,‏ for וה-for המורחב, עם break ו-continue. המלכודות הקלאסיות הן break חסר, לולאה עם הפרש של אחד ולולאה שלא נגמרת.
+course: java
+image: java
+time_limit_min: 45
+internet: false
+allow_domains: []
+sudo: false
+status: published
+module: 1
+lesson: 2
+tasks:
+- id: 01-while-quiz
+  kind: quiz
+  question:
+    en: 'Java runs: int n = 20; while (n > 5) { n = n - 5; } System.out.println(n);  What does it print?'
+    he: 'Java מריצה: ‎int n = 20; while (n > 5) { n = n - 5; } System.out.println(n);‎ . מה היא מדפיסה?'
+  options:
+  - en: '0'
+    he: '‎0‎'
+  - en: '5'
+    he: '‎5‎'
+  - en: '10'
+    he: '‎10‎'
+  - en: Nothing, the loop never ends
+    he: כלום, הלולאה לא נגמרת
+  correct: 1
+- id: 02-fizz
+  kind: hands-on
+  checklist:
+  - en: The file fizz/Main.java exists
+    he: הקובץ ‎fizz/Main.java‎ קיים
+  - en: Main compiles and finishes for every number
+    he: ‎Main‎ מתקמפלת ומסתיימת לכל מספר
+  - en: 'Main 1 prints 1 and Main 4 prints 1, 2, Fizz, 4 (one per line)'
+    he: '‎Main 1‎ מדפיסה ‎1‎ ו-‎Main 4‎ מדפיסה ‎1‎,‏ ‎2‎,‏ ‎Fizz‎,‏ ‎4‎ (כל אחד בשורה משלו)'
+  - en: Multiples of 5 print Buzz (Main 5 ends with Buzz)
+    he: כפולות של ‎5‎ מדפיסות ‎Buzz‎ (‎Main 5‎ נגמרת ב-‎Buzz‎)
+  - en: Multiples of both print FizzBuzz (Main 15 ends with FizzBuzz)
+    he: כפולות של שניהם מדפיסות ‎FizzBuzz‎ (‎Main 15‎ נגמרת ב-‎FizzBuzz‎)
+  - en: Main 0 prints nothing
+    he: ‎Main 0‎ לא מדפיסה כלום
+- id: 03-switch-quiz
+  kind: quiz
+  question:
+    en: 'x is 1, and Java runs: switch (x) { case 1: System.out.print("a"); case 2: System.out.print("b"); break; case 3: System.out.print("c"); }  What does it print?'
+    he: '‎x‎ הוא ‎1‎, ו-Java מריצה: ‎switch (x) { case 1: System.out.print("a"); case 2: System.out.print("b"); break; case 3: System.out.print("c"); }‎ . מה היא מדפיסה?'
+  options:
+  - en: a
+    he: '‎a‎'
+  - en: ab
+    he: '‎ab‎'
+  - en: abc
+    he: '‎abc‎'
+  - en: Nothing, case 1 has no break so it does not compile
+    he: כלום, ב-‎case 1‎ אין ‎break‎ ולכן זה לא מתקמפל
+  correct: 1
+- id: 04-month-days
+  kind: hands-on
+  checklist:
+  - en: The file months/Main.java exists
+    he: הקובץ ‎months/Main.java‎ קיים
+  - en: Main compiles and finishes for every month
+    he: ‎Main‎ מתקמפלת ומסתיימת לכל חודש
+  - en: 'Months with 31 days print 31 and nothing else (1, 7 and 12)'
+    he: חודשים עם ‎31‎ ימים מדפיסים ‎31‎ ושום דבר אחר (‎1‎,‏ ‎7‎ ו-‎12‎)
+  - en: Month 2 prints 28
+    he: חודש ‎2‎ מדפיס ‎28‎
+  - en: Months with 30 days print 30 and nothing else (4 and 9)
+    he: חודשים עם ‎30‎ ימים מדפיסים ‎30‎ ושום דבר אחר (‎4‎ ו-‎9‎)
+  - en: A number that is not a month (13 and 0) prints invalid
+    he: מספר שאינו חודש (‎13‎ ו-‎0‎) מדפיס ‎invalid‎
+- id: 05-continue-quiz
+  kind: quiz
+  question:
+    en: 'Java runs: for (int i = 1; i <= 5; i++) { if (i == 3) continue; System.out.print(i); }  What does it print?'
+    he: 'Java מריצה: ‎for (int i = 1; i <= 5; i++) { if (i == 3) continue; System.out.print(i); }‎ . מה היא מדפיסה?'
+  options:
+  - en: '12'
+    he: '‎12‎'
+  - en: '1245'
+    he: '‎1245‎'
+  - en: '12345'
+    he: '‎12345‎'
+  - en: '45'
+    he: '‎45‎'
+  correct: 1
+- id: 06-first-multiple
+  kind: hands-on
+  checklist:
+  - en: The file search/Main.java exists
+    he: הקובץ ‎search/Main.java‎ קיים
+  - en: Main compiles and finishes for every list of numbers
+    he: ‎Main‎ מתקמפלת ומסתיימת לכל רשימת מספרים
+  - en: 'The first multiple of 7 is found (3 8 14 20 22 gives 14, and 7 gives 7)'
+    he: הכפולה הראשונה של ‎7‎ נמצאת (‎3 8 14 20 22‎ נותן ‎14‎, ו-‎7‎ נותן ‎7‎)
+  - en: The search stops at the first one (21 14 prints only 21)
+    he: החיפוש נעצר בראשונה (‎21 14‎ מדפיס רק ‎21‎)
+  - en: When there is no multiple of 7, it prints none (1 2 3)
+    he: כשאין כפולה של ‎7‎ מודפס ‎none‎ (‎1 2 3‎)
