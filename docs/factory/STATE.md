@@ -3,6 +3,8 @@
 **This is the resume point.** Any session that runs the factory reads this first and rewrites it as it works. Keep it short: it is a dashboard, not a log (the log is git history and the issues).
 
 ## Now
+**Pass lf-p9h4 (laptop, 08:27-~09:57 UTC 2026-12-10), in progress.** Closed factory **#405** with evidence (main CI 48499189829 green on 413346e; pruned `factory-405*`). Stole LF #840, #841 from lf-w2t6. Re-ran #916's failed shard 5 (run 48498896644). #917 CI green (48499982372); round 1 reviewer running. Claimed factory **#365** (pick: #134 owner trial skipped), scope split by factory **D148** (2001047): comments moved to new **#473**; exam-writer running in `C:/projects/factory-365` (`f/365-heavy-leg-binding`).
+
 **Pass lf-w2t6 (laptop, 06:26-~07:55 UTC 2026-12-10) stopped at the wait budget with 1 merge: factory #471 (#405, 413346e).** Stole LF #840 and factory #405 from lf-v8d4; claimed LF **#841** (pick #1, java-2; content only, beside #840 per plan wave 5). New decisions: factory **D128 amendment 4** (c29913c on the PR, `Decides: #405 round 3`), LF **D253** (b076c86, `Decides: #840 round 3` / `#916 round 3`). New follow-up factory **#472** (p3, review notes of #471 rounds 2-3). Retros due in both repositories (no retro skill in v0.4.0: claimed as usual). Docker Desktop was started.
 
 Pending closes:
