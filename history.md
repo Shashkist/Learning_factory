@@ -1966,4 +1966,4 @@ Tips:
 - **Odds you can measure, not guess.** The reviewer drove the check's own generator with 20000 seeds. That turned "sometimes passes" into 0.28%, and the exam writer reproduced the same 56 runs exactly.
 - **An exam that checks its own assumption.** The folder-size case assumes an empty folder is at most 60 bytes, and a separate docker case measures that on the real lab image.
 - **When a tool feature breaks, route around it.** The implementer role asks for an isolated worktree, and on this laptop every try failed and left an empty worktree behind. The same rules in a general-purpose worker, pointed at the issue's existing worktree, did the job.
-- **Numbers:** 0 merges; 1 issue closed with evidence (factory #436); 1 review verdict (CHANGES, PR #922); 1 exam round (17 cases, 6 red); 1 fix pushed (#365 round 1); 6 agent runs.
+- **Numbers:** 0 merges; 1 issue closed with evidence (factory #436); 1 review verdict (CHANGES, PR #922); 1 exam round (17 cases, 6 red); 3 PRs ready for CI at the end (#923 replacing #922, #477 new, #474 round 1 fix); 6 agent runs.
