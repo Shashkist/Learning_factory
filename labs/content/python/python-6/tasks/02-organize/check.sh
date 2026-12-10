@@ -169,15 +169,18 @@ def start_of_driver():
 
 MARKER = start_of_driver()
 USED = set()
+SEEN = ("old", "docs", "cache", "index", "todo", "photos", "thumbs", "notes", "mail", "data", "app", "log",
+        "build", "ideas", "draft", "trip", "song", "beach", "budget", "report", "slides", "backup", "invoice",
+        "shopping", "holiday", "sunset", "meeting", "readme", "today", "ancient", "older", "stuff", "tmp")
 
 
 def word():
-    """A name no visible file can have: it always holds one of the letters q, x, z."""
+    """A name no visible file can have: it holds one of the letters q, x, z and no visible name."""
     while True:
         w = ("".join(rng.choice("abcdefghijklmnoprstuvwy") for _ in range(rng.randint(3, 6)))
              + rng.choice("qxz")
              + "".join(rng.choice("abcdefghijklmnoprstuvwy") for _ in range(rng.randint(2, 4))))
-        if w not in USED:
+        if w not in USED and not any(v in w for v in SEEN):
             USED.add(w)
             return w
 

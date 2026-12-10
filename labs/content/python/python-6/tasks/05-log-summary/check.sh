@@ -169,15 +169,18 @@ def start_of_driver():
 
 MARKER = start_of_driver()
 USED = set()
+SEEN = ("old", "docs", "cache", "index", "todo", "photos", "thumbs", "notes", "mail", "data", "app", "log",
+        "build", "ideas", "draft", "trip", "song", "beach", "budget", "report", "slides", "backup", "invoice",
+        "shopping", "holiday", "sunset", "meeting", "readme", "today", "ancient", "older", "stuff", "tmp")
 
 
 def word():
-    """A name no visible file can have: it always holds one of the letters q, x, z."""
+    """A name no visible file can have: it holds one of the letters q, x, z and no visible name."""
     while True:
         w = ("".join(rng.choice("abcdefghijklmnoprstuvwy") for _ in range(rng.randint(3, 6)))
              + rng.choice("qxz")
              + "".join(rng.choice("abcdefghijklmnoprstuvwy") for _ in range(rng.randint(2, 4))))
-        if w not in USED:
+        if w not in USED and not any(v in w for v in SEEN):
             USED.add(w)
             return w
 
@@ -341,8 +344,11 @@ LEVELS = ["ERROR", "WARN", "INFO"]
 
 
 def make(k):
-    days = sorted({"%d-%02d-%02d" % (rng.randint(2022, 2025), rng.randint(1, 12), rng.randint(1, 28))
-                   for _ in range(rng.randint(3, 6))})
+    while True:
+        days = sorted({"%d-%02d-%02d" % (rng.randint(2022, 2025), rng.randint(1, 12), rng.randint(1, 28))
+                       for _ in range(rng.randint(3, 6))})
+        if k != 0 or len(days) >= 4:
+            break
     phrases = ["disk almost full", "retry after ERROR 500", "WARN: slow reply", "user signed in", "cache warmed up",
                "job finished", "INFO about the backup", "queue is empty", "timeout from upstream"]
     lines, count = [], {}
@@ -359,6 +365,15 @@ def make(k):
                 count.setdefault(day, dict.fromkeys(LEVELS, 0))[level] += n
     lines += ["", "garbage", "%s 10:00:00" % days[-1]]
     rng.shuffle(lines)
+    while k == 0:
+        seen = []
+        for ln in lines:
+            f = ln.split()
+            if len(f) >= 3 and f[2] in LEVELS and f[0] not in seen:
+                seen.append(f[0])
+        if len(seen) >= 3 and seen != sorted(seen) and seen != sorted(seen, reverse=True):
+            break
+        rng.shuffle(lines)
     want = ["%s ERROR=%d WARN=%d INFO=%d" % (d, c["ERROR"], c["WARN"], c["INFO"]) for d, c in sorted(count.items())]
     name = word() + ".log"
     spec = {"dirs": [], "files": [[name, "\n".join(lines) + "\n", time.time()]], "dirtimes": {}}
