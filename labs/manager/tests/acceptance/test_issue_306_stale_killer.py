@@ -35,11 +35,14 @@ Criteria (the numbers are the issue's):
 # ruff: noqa: F811
 import asyncio
 import re
+import subprocess
 import time
+import uuid
 from pathlib import Path
 
 import pytest
 from test_issue_9_runner_docker import (  # noqa: F401  (fixtures are used by name)
+    LAB_YAML,
     box,
     call,
     docker,
@@ -66,6 +69,7 @@ from test_issue_126_linux_1_check_privacy_docker import (  # noqa: F401
 pytestmark = pytest.mark.docker
 
 TASK = "02-directory-tree"
+ATTEMPTS = 3  # a gated case runs at most this often when its own precondition did not hold
 STOP_FILE = "/tmp/stop-stopper126"  # the STOPPER of the #126 exam ends when this file exists
 REPO_ROOT = next(p for p in Path(__file__).resolve().parents if (p / "labs").is_dir())
 DECISIONS = REPO_ROOT / "docs" / "factory" / "DECISIONS.md"
@@ -108,6 +112,10 @@ def _gated(script: str) -> str:
     return "\n".join(lines[: idx[0] + 1] + gate + lines[idx[0] + 1 :])
 
 
+class _GateMissed(AssertionError):
+    """The case's own precondition did not hold (see _assert_gate_held): it tested nothing."""
+
+
 def _assert_gate_held(box: str) -> None:
     """A timed-out gated check proves something only if the reader was stopped. The reader is
     either stopped before it wrote READY (valid), or it wrote READY and then waited for SEEN,
@@ -116,10 +124,63 @@ def _assert_gate_held(box: str) -> None:
     res = docker(
         "exec", "-u", "root", box, "sh", "-c", f"[ ! -e {READY} ] || [ -e {SEEN} ]", check=False
     )
-    assert res.returncode == 0, (
-        "the reader passed READY but the stopper never wrote SEEN (a dead or stalled stop "
-        "loop), so the timeout stopped nothing and the case tested nothing"
-    )
+    if res.returncode != 0:
+        raise _GateMissed(
+            "the reader passed READY but the stopper never wrote SEEN (a dead or stalled stop "
+            "loop), so the timeout stopped nothing and the case tested nothing"
+        )
+
+
+@pytest.fixture
+def new_box(runtime, call, tmp_path_factory, request):
+    """Returns a function that starts one more lab container (the same as `fresh_box`) for a
+    re-run of a gated case. Every container it starts is removed at the end of the case."""
+    from app.content import load_labs
+    from app.runtime import container_spec
+
+    def make() -> str:
+        root = tmp_path_factory.mktemp("content")
+        d = root / "test" / "runner"
+        d.mkdir(parents=True)
+        (d / "lab.yaml").write_text(LAB_YAML, encoding="utf-8")
+        res = load_labs(root)
+        assert "runner" in res.labs, res.errors
+        session = str(uuid.uuid4())
+        name = f"lab-{session}"
+        request.addfinalizer(
+            lambda: subprocess.run(
+                ["docker", "rm", "-f", "-v", name], capture_output=True, timeout=120
+            )
+        )
+        assert str(call(runtime.start, container_spec(res.labs["runner"], session))) == name
+        deadline = time.time() + 60
+        while time.time() < deadline:
+            probe = docker("exec", name, "test", "-f", "/home/student/.bashrc", check=False)
+            if probe.returncode == 0:
+                return name
+            time.sleep(0.5)
+        raise AssertionError("/home/student/.bashrc never appeared (skel was not copied)")
+
+    return make
+
+
+def _with_gate_retry(attempt, first_box: str, new_box):
+    """Runs `attempt(box)` (the whole scenario of a gated case, product assertions included).
+    When the attempt raises _GateMissed (its own precondition did not hold, so it proved
+    nothing) the scenario is re-run on a fresh box, ATTEMPTS attempts in all. Any other
+    failure (a product assertion, the `timed_out` guard) fails the case at once. Only an
+    attempt whose precondition held can pass."""
+    box = first_box
+    for n in range(1, ATTEMPTS + 1):
+        try:
+            return attempt(box)
+        except _GateMissed as miss:
+            if n == ATTEMPTS:
+                raise AssertionError(
+                    f"{miss} (the precondition did not hold in any of {ATTEMPTS} attempts)"
+                ) from miss
+            docker("rm", "-f", "-v", box, check=False, timeout=120)
+            box = new_box()
 
 
 def _ps(box: str) -> list[tuple[int, int, str, str, str]]:
@@ -187,45 +248,53 @@ def _timed_out_check_under_stopper(runtime, call, box, before: set | None = None
 
 
 def test_no_root_killer_process_survives_exec_script_under_a_stop_loop(
-    docker_available, runtime, call, fresh_box
+    docker_available, runtime, call, fresh_box, new_box
 ):
     """After exec_script returns (plus 1.5 s of grace) no root process exists that was not
     there before the check ran: the killer is gone, the stopped student child cannot hold it."""
     task = _task_dir(TASK)
-    setup = call(runtime.exec_script, fresh_box, _text(task / "setup.sh"), 60)
-    assert setup.exit_code == 0, setup.output
-    _start_stopper(fresh_box)
-    before = {r[0] for r in _ps(fresh_box)}
-    try:
-        res = call(
-            runtime.exec_script, fresh_box, _gated(_text(task / "check.sh")), CHECK_TIMEOUT_S
-        )
-        assert res.timed_out is True, f"the case tested nothing (exit {res.exit_code})"
-        _assert_gate_held(fresh_box)
-        time.sleep(1.5)
-        left = [r for r in _ps(fresh_box) if r[2] == "root" and r[0] not in before]
-    finally:
-        _cleanup(fresh_box)
-    assert not left, f"root processes left after exec_script returned (a stale killer?): {left}"
+
+    def attempt(box):
+        setup = call(runtime.exec_script, box, _text(task / "setup.sh"), 60)
+        assert setup.exit_code == 0, setup.output
+        _start_stopper(box)
+        before = {r[0] for r in _ps(box)}
+        try:
+            res = call(runtime.exec_script, box, _gated(_text(task / "check.sh")), CHECK_TIMEOUT_S)
+            assert res.timed_out is True, f"the case tested nothing (exit {res.exit_code})"
+            _assert_gate_held(box)
+            time.sleep(1.5)
+            left = [r for r in _ps(box) if r[2] == "root" and r[0] not in before]
+        finally:
+            _cleanup(box)
+        assert not left, f"root processes left after exec_script returned (a stale killer?): {left}"
+
+    _with_gate_retry(attempt, fresh_box, new_box)
 
 
 def test_a_late_killer_cannot_kill_the_exec_started_after_the_stop_loop_ends(
-    docker_available, runtime, call, fresh_box
+    docker_available, runtime, call, fresh_box, new_box
 ):
     """The loop ends, the student's processes are continued, and at once a long exec starts
     (same interpreter, uid 0, PPid 0: exactly what a resumed killer would match). It must run
     to its end with exit 0, not 137."""
-    try:
-        _timed_out_check_under_stopper(runtime, call, fresh_box)
-        _end_stopper_and_continue(fresh_box)
-        started = time.monotonic()
-        res = call(runtime.exec_script, fresh_box, "#!/bin/sh\nsleep 9\necho later-ok\n", 40)
-        took = time.monotonic() - started
-    finally:
-        _cleanup(fresh_box)
-    assert res.timed_out is False, f"the next exec timed out: {res.output}"
-    assert res.exit_code == 0, f"the next exec was killed by the stale killer: exit {res.exit_code}"
-    assert "later-ok" in res.output and took >= 8.5, (res.output, took)
+
+    def attempt(box):
+        try:
+            _timed_out_check_under_stopper(runtime, call, box)
+            _end_stopper_and_continue(box)
+            started = time.monotonic()
+            res = call(runtime.exec_script, box, "#!/bin/sh\nsleep 9\necho later-ok\n", 40)
+            took = time.monotonic() - started
+        finally:
+            _cleanup(box)
+        assert res.timed_out is False, f"the next exec timed out: {res.output}"
+        assert res.exit_code == 0, (
+            f"the next exec was killed by the stale killer: exit {res.exit_code}"
+        )
+        assert "later-ok" in res.output and took >= 8.5, (res.output, took)
+
+    _with_gate_retry(attempt, fresh_box, new_box)
 
 
 # ---------------- 2. unambiguous identification
@@ -259,24 +328,28 @@ def test_a_timeout_kill_does_not_touch_another_exec_with_the_same_interpreter(
 
 
 def test_no_stopped_student_reader_is_left_five_seconds_after_the_timed_out_check(
-    docker_available, runtime, call, fresh_box
+    docker_available, runtime, call, fresh_box, new_box
 ):
-    try:
-        before: set = set()
-        returned = _timed_out_check_under_stopper(runtime, call, fresh_box, before)
-        time.sleep(max(0.0, 5.0 - (time.monotonic() - returned)))
-        # Any new stopped student process of the check: the reader may still read `su student
-        # -s /bin/sh -c /bin/sh -s` (stopped right after the uid switch), not just `/bin/sh -s`.
-        readers = [
-            r
-            for r in _ps(fresh_box)
-            if r[2] == "student"
-            and r[3].startswith("T")
-            and r[0] not in before
-            and "stop-stopper126" not in r[4]
-        ]
-    finally:
-        _cleanup(fresh_box)
+    def attempt(box):
+        try:
+            before: set = set()
+            returned = _timed_out_check_under_stopper(runtime, call, box, before)
+            time.sleep(max(0.0, 5.0 - (time.monotonic() - returned)))
+            # Any new stopped student process of the check: the reader may still read `su
+            # student -s /bin/sh -c /bin/sh -s` (stopped right after the uid switch), not just
+            # `/bin/sh -s`.
+            return [
+                r
+                for r in _ps(box)
+                if r[2] == "student"
+                and r[3].startswith("T")
+                and r[0] not in before
+                and "stop-stopper126" not in r[4]
+            ]
+        finally:
+            _cleanup(box)
+
+    readers = _with_gate_retry(attempt, fresh_box, new_box)
     if readers:  # the issue allows "accepted risk in a D-entry" instead of a fix
         text = DECISIONS.read_text(encoding="utf-8")
         entries = re.split(r"(?m)^#+ (?=.*\bD\d+\b)", text)
@@ -289,23 +362,27 @@ def test_no_stopped_student_reader_is_left_five_seconds_after_the_timed_out_chec
 
 
 def test_setup_and_check_after_a_stop_loop_run_normally_in_the_same_container(
-    docker_available, runtime, call, fresh_box
+    docker_available, runtime, call, fresh_box, new_box
 ):
     task = _task_dir(TASK)
-    try:
-        _timed_out_check_under_stopper(runtime, call, fresh_box)
-        _end_stopper_and_continue(fresh_box)
-        time.sleep(0.2)  # start at once: a resumed stale killer is still walking its rounds
-        setup = call(runtime.exec_script, fresh_box, _text(task / "setup.sh"), 60)
-        started = time.monotonic()
-        check = call(runtime.exec_script, fresh_box, _text(task / "check.sh"), CHECK_TIMEOUT_S)
-        took = time.monotonic() - started
-    finally:
-        _cleanup(fresh_box)
-    assert setup.timed_out is False and setup.exit_code == 0, (
-        f"the next setup.sh did not run normally (exit {setup.exit_code}): {setup.output}"
-    )
-    assert check.timed_out is False, f"the next check timed out: {check.output}"
-    assert check.exit_code == 1, f"untouched task 02 must fail: exit {check.exit_code}"
-    assert "FAIL 1" in check.output, check.output
-    assert took < 15, f"the next check took {took:.1f} s"
+
+    def attempt(box):
+        try:
+            _timed_out_check_under_stopper(runtime, call, box)
+            _end_stopper_and_continue(box)
+            time.sleep(0.2)  # start at once: a resumed stale killer is still walking its rounds
+            setup = call(runtime.exec_script, box, _text(task / "setup.sh"), 60)
+            started = time.monotonic()
+            check = call(runtime.exec_script, box, _text(task / "check.sh"), CHECK_TIMEOUT_S)
+            took = time.monotonic() - started
+        finally:
+            _cleanup(box)
+        assert setup.timed_out is False and setup.exit_code == 0, (
+            f"the next setup.sh did not run normally (exit {setup.exit_code}): {setup.output}"
+        )
+        assert check.timed_out is False, f"the next check timed out: {check.output}"
+        assert check.exit_code == 1, f"untouched task 02 must fail: exit {check.exit_code}"
+        assert "FAIL 1" in check.output, check.output
+        assert took < 15, f"the next check took {took:.1f} s"
+
+    _with_gate_retry(attempt, fresh_box, new_box)
