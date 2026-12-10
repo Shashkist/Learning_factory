@@ -43,15 +43,32 @@ RUN printf 'Acquire::Retries "3";\nAcquire::http::Timeout "30";\n' > /etc/apt/ap
 # The seed builds the real sample (JUnit test, H2 + Hibernate entity) through `package`, so the
 # clean, resources, compiler, surefire and jar plugins are cached. `mvn install` cannot work: it
 # needs to write to the read-only repository. Downloads are bounded (connect/request timeouts).
+# Maven Central rate-limits shared CI addresses (HTTP 429, cached as a failure), so each source is
+# tried in turn from an empty /opt/m2: the mirrors in MAVEN_MIRRORS, then Maven Central itself. The
+# throwaway settings name the source as repository id `central`, so the offline student build keeps
+# resolving. Every attempt is bounded: QUIT prints a thread dump, KILL follows 10 s later (D252).
+ARG MAVEN_MIRRORS="https://maven-central.storage-download.googleapis.com/maven2/"
 COPY m2-seed/pom.xml /tmp/seed/pom.xml
 COPY sample/src /tmp/seed/src
-RUN mkdir -p /opt/m2 \
- && cd /tmp/seed \
- && mvn -q -B package dependency:go-offline -Dmaven.repo.local=/opt/m2 \
-      -Daether.connector.connectTimeout=30000 -Daether.connector.requestTimeout=60000 \
-      -Dmaven.wagon.http.retryHandler.count=3 \
- && chmod -R a-w /opt/m2 \
- && rm -rf /tmp/seed
+RUN set -e; \
+    cd /tmp/seed; \
+    ok=0; \
+    set -f; \
+    for u in $MAVEN_MIRRORS https://repo.maven.apache.org/maven2/; do \
+      echo "maven seed: trying $u"; \
+      rm -rf /opt/m2; \
+      mkdir -p /opt/m2; \
+      printf '<settings><mirrors><mirror><id>central</id><mirrorOf>central</mirrorOf><url>%s</url></mirror></mirrors></settings>\n' "$u" > /tmp/seed/settings-seed.xml; \
+      if timeout -k 10 -s QUIT 240 mvn -B -ntp -s /tmp/seed/settings-seed.xml package dependency:go-offline -Dmaven.repo.local=/opt/m2 -Daether.connector.connectTimeout=30000 -Daether.connector.requestTimeout=60000 -Dmaven.wagon.http.retryHandler.count=3; then \
+        ok=1; \
+        break; \
+      fi; \
+      echo "maven seed: failed with $u"; \
+    done; \
+    set +f; \
+    [ "$ok" = 1 ]; \
+    chmod -R a-w /opt/m2; \
+    rm -rf /tmp/seed
 
 # Maven honours <offline> only in user settings: install the file for the student too (the entrypoint
 # copies /etc/skel into the tmpfs home that hides /home/student).
