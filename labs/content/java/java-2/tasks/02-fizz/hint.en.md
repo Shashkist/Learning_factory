@@ -1,0 +1,1 @@
+Inside the loop, ask a question about `i` before printing it: is it a multiple of 3? The remainder operator `%` from java-1 helps, because a multiple of 3 leaves remainder 0. Use `if` and `else if` to pick one answer for each number. Java stops at the first condition that is true, so think about which question must come first when a number is a multiple of both.

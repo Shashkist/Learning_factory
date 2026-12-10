@@ -1,0 +1,1 @@
+Two separate jobs. First, leave the loop as soon as you have printed the first multiple: the theory shows the word that ends a whole loop. Second, the `none` must be printed after the loop, and only when nothing was found. For that, the program needs to remember, in a `boolean` from java-1, whether the loop found something.
