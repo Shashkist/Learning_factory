@@ -3,6 +3,11 @@
 **This is the resume point.** Any session that runs the factory reads this first and rewrites it as it works. Keep it short: it is a dashboard, not a log (the log is git history and the issues).
 
 ## Now
+**Pass lf-v8d4 (laptop, from 04:26 UTC 2026-12-10), in progress.** Stole LF #913/#882, factory #360, #405 from lf-q7k3. **Merged #914** (#913 + #882) as **0c157589234dbc51bd72dba879c9d0c6e71fd00f** after Review round 1 APPROVE at c03dc04; follow-up **#915** (p3). Claimed LF **#840** (java-1 lab, `C:/projects/lf-840`, exam-writer running). Reviewers running: factory #468 round 5, #470 round 1.
+
+Pending closes:
+- LF **#913** and **#882** (closed by #914's merge 0c15758, label in-review). `factory-tools deploy-status 0c157589234dbc51bd72dba879c9d0c6e71fd00f --repo Shashkist/Learning_factory --profile .factory/factory.yaml` green; main CI `image-java` log shows `maven seed: trying https://maven-central.storage-download.googleapis.com/maven2/`; Deploy smoke shows the java-smoke steps (`ok start`, `check-fail`, `check-pass`, `end`).
+
 **Pass lf-q7k3 (laptop, 02:26-~04:00 UTC 2026-12-10) stopped at the time limit with 0 merges.** Main CI 48448755289 on 050fdc4 went red (`image-java`: Maven Central answered **HTTP 429** to the seed after 1577 s); the failed job was re-run green, so the Deploy ran. **Closed LF #839 with evidence** (Deploy 48456928433 `deployed lf-manager:050fdc4...; all checks passed`; smoke java session `ok start`, `check-fail`, `check-pass`, `end`, container lab-65fbf42d gone). New decisions: LF **D252** (feac99d, #913/#882 Maven seed mirror), factory **D146 amendment 7** (c65ab3f, `Decides: #360 round 5`). Round 4 notes 2-4 added to factory **#365**. Retros due in both repositories (no retro skill in v0.4.0: claimed as usual). Docker Desktop was started. Lesson for the next pass: subagent `uv run pytest`/`uv run mypy` fail with "Access is denied (os error 5)" on this laptop; tell workers to use `uv run python -m pytest` / `python -m mypy`; the factory #434 exam takes ~10 min locally, so run only the issue's exam files.
 
 Resume, in-flight first (claims lf-q7k3; take over with --steal):
