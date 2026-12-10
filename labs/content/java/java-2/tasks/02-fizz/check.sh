@@ -9,7 +9,7 @@ if ! su student -s /bin/sh -c 'test -f /home/student/fizz/Main.java' </dev/null;
   fail 1 "The file fizz/Main.java is missing in your home folder"
 fi
 echo "PASS 1"
-out=$(su student -s /bin/sh -c 'f=$(mktemp) && printf "%s\n" 1 4 5 15 0 > "$f" && lf-javacheck /home/student/fizz Main "$f"; rm -f "$f"' </dev/null)
+out=$(su student -s /bin/sh -c 'f=$(mktemp) && printf "%s\n" 1 4 5 15 0 30 > "$f" && lf-javacheck /home/student/fizz Main "$f"; rm -f "$f"' </dev/null)
 case "$out" in
   "C fail "*)
     rest=${out#C fail }
@@ -25,7 +25,7 @@ has 1 1 && has 2 '1|2|Fizz|4' || fail 3 "Main 1 should print 1 and Main 4 should
 echo "PASS 3"
 has 3 '1|2|Fizz|4|Buzz' || fail 4 "Main 5 should end with Buzz. Print Buzz instead of a multiple of 5"
 echo "PASS 4"
-has 4 '1|2|Fizz|4|Buzz|Fizz|7|8|Fizz|Buzz|11|Fizz|13|14|FizzBuzz' || fail 5 "Main 15 should end with FizzBuzz. A number that is a multiple of 3 and of 5 together needs its own answer, and it must be tested before the others"
+has 4 '1|2|Fizz|4|Buzz|Fizz|7|8|Fizz|Buzz|11|Fizz|13|14|FizzBuzz' && has 6 '1|2|Fizz|4|Buzz|Fizz|7|8|Fizz|Buzz|11|Fizz|13|14|FizzBuzz|16|17|Fizz|19|Buzz|Fizz|22|23|Fizz|Buzz|26|Fizz|28|29|FizzBuzz' || fail 5 "Main 15 and Main 30 should end with FizzBuzz. A number that is a multiple of 3 and of 5 together needs its own answer, and it must be tested before the others"
 echo "PASS 5"
 has 5 '' || fail 6 "Main 0 should print nothing at all. There is no number to count"
 echo "PASS 6"

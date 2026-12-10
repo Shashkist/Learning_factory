@@ -86,7 +86,7 @@ for (int i = 1; i <= 3; i++) {
 
 This prints `round 1`, `round 2`, `round 3`. The `i++` means "add 1 to `i`". Here `i <= 3` means the last round is the one where `i` is 3.
 
-The **enhanced for** (also called for-each) visits every item of a list, one per round, with no counter. The words you typed after `java Main` are such a list, `args`. Put this in `Main.java`, compile it and run `java Main one two three`:
+The **enhanced for** (also called for-each) visits every item of an array, one per round, with no counter. The words you typed after `java Main` are a row of words (an array, lab 3), `args`. Put this in `Main.java`, compile it and run `java Main one two three`:
 
 ```java
 public class Main {

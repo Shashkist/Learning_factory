@@ -19,17 +19,17 @@ tasks:
   kind: quiz
   question:
     en: 'Java runs: int n = 20; while (n > 5) { n = n - 5; } System.out.println(n);  What does it print?'
-    he: 'Java מריצה: ‎int n = 20; while (n > 5) { n = n - 5; } System.out.println(n);‎ . מה היא מדפיסה?'
+    he: 'Java מריצה: ‎int n = 20; while (n > 5) { n = n - 5; } System.out.println(n);‎. מה היא מדפיסה?'
   options:
   - en: '0'
     he: '‎0‎'
-  - en: '5'
-    he: '‎5‎'
   - en: '10'
     he: '‎10‎'
+  - en: '5'
+    he: '‎5‎'
   - en: Nothing, the loop never ends
     he: כלום, הלולאה לא נגמרת
-  correct: 1
+  correct: 2
 - id: 02-fizz
   kind: hands-on
   checklist:
@@ -49,17 +49,17 @@ tasks:
   kind: quiz
   question:
     en: 'x is 1, and Java runs: switch (x) { case 1: System.out.print("a"); case 2: System.out.print("b"); break; case 3: System.out.print("c"); }  What does it print?'
-    he: '‎x‎ הוא ‎1‎, ו-Java מריצה: ‎switch (x) { case 1: System.out.print("a"); case 2: System.out.print("b"); break; case 3: System.out.print("c"); }‎ . מה היא מדפיסה?'
+    he: '‎x‎ הוא ‎1‎, ו-Java מריצה: ‎switch (x) { case 1: System.out.print("a"); case 2: System.out.print("b"); break; case 3: System.out.print("c"); }‎. מה היא מדפיסה?'
   options:
-  - en: a
-    he: '‎a‎'
   - en: ab
     he: '‎ab‎'
+  - en: a
+    he: '‎a‎'
   - en: abc
     he: '‎abc‎'
   - en: Nothing, case 1 has no break so it does not compile
     he: כלום, ב-‎case 1‎ אין ‎break‎ ולכן זה לא מתקמפל
-  correct: 1
+  correct: 0
 - id: 04-month-days
   kind: hands-on
   checklist:
@@ -79,17 +79,17 @@ tasks:
   kind: quiz
   question:
     en: 'Java runs: for (int i = 1; i <= 5; i++) { if (i == 3) continue; System.out.print(i); }  What does it print?'
-    he: 'Java מריצה: ‎for (int i = 1; i <= 5; i++) { if (i == 3) continue; System.out.print(i); }‎ . מה היא מדפיסה?'
+    he: 'Java מריצה: ‎for (int i = 1; i <= 5; i++) { if (i == 3) continue; System.out.print(i); }‎. מה היא מדפיסה?'
   options:
   - en: '12'
     he: '‎12‎'
-  - en: '1245'
-    he: '‎1245‎'
   - en: '12345'
     he: '‎12345‎'
   - en: '45'
     he: '‎45‎'
-  correct: 1
+  - en: '1245'
+    he: '‎1245‎'
+  correct: 3
 - id: 06-first-multiple
   kind: hands-on
   checklist:
