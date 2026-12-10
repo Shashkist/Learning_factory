@@ -3,6 +3,12 @@
 **This is the resume point.** Any session that runs the factory reads this first and rewrites it as it works. Keep it short: it is a dashboard, not a log (the log is git history and the issues).
 
 ## Now
+**Pass lf-q7k3 (laptop, from 02:26 UTC 2026-12-10) in progress.** In flight (claims lf-q7k3):
+- LF **#913** (p0 incident, main CI 48448755289 on 050fdc4 red: `image-java` Maven seed HTTP 429 from Central after 1577 s; failed job re-run at 02:30) + **#882** folded in: **D252** (feac99d) Maven seed tries Google's Central mirror then Central, `timeout -k 10 -s QUIT 240` per attempt, `-ntp`. Branch `f/913-maven-seed-mirror`, `C:/projects/lf-913`; exam-writer running.
+- factory **#360** PR #468 at 7eeebe7: round 4 reviewer running.
+- factory **#405**: `f/405-health-row-followups-2` (`C:/projects/factory-405-2`): exam aa15abc (= b397f66), exam-writer doing the D147 fixture; then cherry-pick 77b01d2, PR `Replaces #469`.
+- Pending close LF **#839** waits for the #913 re-run / fix (Deploy of 050fdc4 skipped because CI was red).
+
 **Owner directive (D225, 2026-11-30): finish in-flight PRs, then take NEW claims only from `factory-tools pick`. The factory p1 list is closed (#161, LF #796 closed) except factory#140, which waits only on the owner trials. Lab work may resume in pick order.**
 
 **Pass lf-m5x2 (laptop, 00:56-~02:15 UTC 2026-12-10) stopped at the wait budget with 1 merge: #907 (#839, 050fdc4).** Closed LF **#905** with evidence (main CI 48439160455 on 38d75c6 all green, Deploy 48443736363 green, live health ok). Stole LF #839 and factory #360 from lf-k3p9; claimed factory **#405** (pick: #134 owner trial skipped, #365 shares `merge_gate.py` with #360). #907's shard 2 `lf-lab-java:exam` maven seed hung twice, but #906 had the **same shard 2 packing** and built in 85 s, and #907's shards 4 and 7 built the same image in ~85 s: flaky Maven Central, not packing; the third run was green (no incident filed; if the seed hangs again on main or another PR, open one: the maven seed has no mirror or cache). New decision: factory **D146 amendment 6** (200c23d, `Decides: #360 round 4`). Retros due in both repositories (no retro skill in v0.4.0: claimed as usual).
