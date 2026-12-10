@@ -4,6 +4,21 @@ Every program works with values: a price, a name, a count. In this lesson you le
 
 You can try every example below in `jshell`. It is a tool that runs one line at a time and shows the result. Type `jshell` in the terminal, paste a line, and type `/exit` to leave.
 
+## Your program and how to run it
+
+A Java program lives in a file named `Main.java`. It holds `public class Main`, and inside it the `main` method: that is where the program starts. The compiler, `javac`, turns `Main.java` into a program the computer can run. Then `java Main 7` runs it. The words after `java Main` arrive in `args`, as text: `args[0]` is `"7"`. `Integer.parseInt` turns the text `"7"` into the int `7`, so you can calculate with it.
+
+```java
+public class Main {
+    public static void main(String[] args) {
+        int n = Integer.parseInt(args[0]);
+        System.out.println(n + 1);
+    }
+}
+```
+
+In the terminal: `javac Main.java`, then `java Main 7`. It prints `8`. After every change to the file, run `javac` again.
+
 ## What it is
 
 ### A variable is a box with a label
@@ -24,7 +39,7 @@ The five types you need today:
 - `double` is a number with a decimal point, such as `19.99`.
 - `boolean` is a yes or no answer. The only values are `true` and `false`.
 - `char` is one single character. It goes in single quotes: `'A'`.
-- `String` is text, any number of characters. It goes in double quotes: `"Java"`. A `String` is not a small basic type like the others. It is a **class**, a ready-made kind of object with its own tools. Those tools are called **methods**, and you call them with a dot: `name.length()` gives `4`.
+- `String` is text, any number of characters. It goes in double quotes: `"Java"`. A `String` is not a small basic type like the others. It is a **class**, a ready-made kind of **object**. An object is a thing in the program that holds some data and comes with its own tools. Those tools are called **methods**, and you call them with a dot: `name.length()` gives `4`.
 
 ### var: let Java work out the type
 
@@ -43,6 +58,7 @@ Here `count` is an `int`, `text` is a `String` and `half` is a `double`. The box
 An operator is a sign that does something with values. You know them from school: `+`, `-`, `*` and `/`. There is one more that is very useful, `%`, which gives the **remainder** of a division. And `+` also glues text together:
 
 ```java
+String name = "Java";
 System.out.println(17 % 5);
 System.out.println("Hi " + name);
 System.out.println(2 + 3 * 4);
@@ -102,7 +118,7 @@ System.out.println(a == b);
 System.out.println(a.equals(b));
 ```
 
-This prints `false`, then `true`. Sometimes `==` seems to work, because Java reuses identical text written in the code, and that hides the bug until the text comes from a file, from the user or from the command line. To compare the letters of two Strings, always use `equals`.
+The word `new` builds a brand new object, even when another one with the same letters already exists. So this prints `false`, then `true`. Sometimes `==` seems to work, because Java reuses identical text written in the code, and that hides the bug until the text comes from a file, from the user or from the command line. To compare the letters of two Strings, always use `equals`.
 
 ## In this lab
 

@@ -13,7 +13,7 @@ public class Main {
 
 ## Why it works
 
-An `int` is a box of a fixed size. The biggest number it holds is `2147483647`. When `a + b` is two `int` values, Java does the adding inside that small box, and a result that is too big wraps around to a negative number, with no error. That is overflow.
+An `int` is a box of a fixed size. The biggest number it holds is `2147483647`. When `a` and `b` are both `int`, Java does the adding inside that small box, and a result that is too big wraps around to a negative number, with no error. That is overflow.
 
 The `(long)` in front of `a` turns `a` into a `long`, a much bigger box. When one side of the `+` is a `long`, Java does the whole addition as `long`, so there is room for `4000000000`.
 

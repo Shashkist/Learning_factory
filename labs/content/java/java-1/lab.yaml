@@ -18,8 +18,8 @@ tasks:
 - id: 01-types-quiz
   kind: quiz
   question:
-    en: 'Java runs this line: var n = 3.5;  What type does n get?'
-    he: 'Java מריצה את השורה ‎var n = 3.5;‎ . איזה טיפוס מקבל ‎n‎ ?'
+    en: 'After the line `var n = 3.5;`, what type does n have?'
+    he: 'אחרי השורה ‎var n = 3.5;‎, איזה טיפוס יש ל-‎n‎?'
   options:
   - en: int
     he: ‎int‎
@@ -34,7 +34,7 @@ tasks:
   kind: quiz
   question:
     en: What does System.out.println(7 / 2); print?
-    he: מה מדפיסה השורה ‎System.out.println(7 / 2);‎ ?
+    he: מה מדפיסה השורה ‎System.out.println(7 / 2);‎?
   options:
   - en: '3'
     he: '‎3‎'
@@ -54,8 +54,8 @@ tasks:
     he: ‎Main‎ מתקמפלת ומסתיימת לכל זוג מספרים
   - en: 'Main 7 2 prints 3.5, not 3'
     he: ‎Main 7 2‎ מדפיסה ‎3.5‎ ולא ‎3‎
-  - en: The decimals stay for other pairs too (9 and 4 give 2.25)
-    he: הספרות העשרוניות נשארות גם בזוגות אחרים (‎9‎ ו-‎4‎ נותנים ‎2.25‎)
+  - en: The decimals stay for other pairs too (9 and 4 give 2.25, 1 and 3 give 0.3333333333333333)
+    he: הספרות העשרוניות נשארות גם בזוגות אחרים (‎9‎ ו-‎4‎ נותנים ‎2.25‎, ‎1‎ ו-‎3‎ נותנים ‎0.3333333333333333‎)
   - en: A whole result is printed with .0 (10 and 5 give 2.0)
     he: תוצאה שלמה מודפסת עם ‎.0‎ (‎10‎ ו-‎5‎ נותנים ‎2.0‎)
 - id: 04-overflow-quiz
@@ -90,7 +90,7 @@ tasks:
   kind: quiz
   question:
     en: 'Two Strings a and b were built separately, but both hold the letters "java". What does a == b tell you?'
-    he: 'שתי מחרוזות, ‎a‎ ו-‎b‎, נבנו בנפרד, ובשתיהן האותיות ‎"java"‎. מה אומר ‎a == b‎ ?'
+    he: 'שתי מחרוזות, ‎a‎ ו-‎b‎, נבנו בנפרד, ובשתיהן האותיות ‎"java"‎. מה אומר ‎a == b‎?'
   options:
   - en: Always true, because the letters are the same
     he: תמיד ‎true‎, כי האותיות זהות
@@ -110,5 +110,5 @@ tasks:
     he: ‎Main‎ מתקמפלת ומסתיימת לכל זוג מילים
   - en: Two words with the same letters print same (java and java)
     he: שתי מילים עם אותן אותיות מדפיסות ‎same‎ (‎java‎ ו-‎java‎)
-  - en: Different words print different (java and Java, cat and dog)
-    he: מילים שונות מדפיסות ‎different‎ (‎java‎ ו-‎Java‎, ‎cat‎ ו-‎dog‎)
+  - en: Different words print different (java and Java, cat and dog, java and javascript)
+    he: מילים שונות מדפיסות ‎different‎ (‎java‎ ו-‎Java‎, ‎cat‎ ו-‎dog‎, ‎java‎ ו-‎javascript‎)
