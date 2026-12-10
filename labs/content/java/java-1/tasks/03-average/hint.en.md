@@ -1,0 +1,1 @@
+Look at the two numbers `a` and `b`: what type are they? When both sides of `/` are `int`, Java throws the decimals away. Turn one of them into a `double` before the division happens. The theory shows the word for this, a cast, in "Trap 1".
