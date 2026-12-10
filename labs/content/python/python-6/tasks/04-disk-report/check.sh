@@ -169,15 +169,18 @@ def start_of_driver():
 
 MARKER = start_of_driver()
 USED = set()
+SEEN = ("old", "docs", "cache", "index", "todo", "photos", "thumbs", "notes", "mail", "data", "app", "log",
+        "build", "ideas", "draft", "trip", "song", "beach", "budget", "report", "slides", "backup", "invoice",
+        "shopping", "holiday", "sunset", "meeting", "readme", "today", "ancient", "older", "stuff", "tmp")
 
 
 def word():
-    """A name no visible file can have: it always holds one of the letters q, x, z."""
+    """A name no visible file can have: it holds one of the letters q, x, z and no visible name."""
     while True:
         w = ("".join(rng.choice("abcdefghijklmnoprstuvwy") for _ in range(rng.randint(3, 6)))
              + rng.choice("qxz")
              + "".join(rng.choice("abcdefghijklmnoprstuvwy") for _ in range(rng.randint(2, 4))))
-        if w not in USED:
+        if w not in USED and not any(v in w for v in SEEN):
             USED.add(w)
             return w
 
@@ -340,11 +343,19 @@ def main():
 def make(k):
     count = rng.randint(8, 12)
     sizes = rng.sample(range(1000, 60000), count)
+    if k == 1:
+        # the folder trap: every file is smaller than a folder's own size (an empty folder reports about 60 bytes on
+        # tmpfs), so a script that also lists folders by their own size prints a folder, whatever else it does
+        sizes = rng.sample(range(1, 51), count)
     d1, d2, d3 = word(), word(), word()
     homes = ["", "", d1 + "/", d1 + "/", d3 + "/", d1 + "/" + d2 + "/", d1 + "/" + d2 + "/", d3 + "/"]
     while len(homes) < count:
         homes.append(rng.choice(["", d1 + "/", d1 + "/" + d2 + "/", d3 + "/"]))
     rng.shuffle(homes)
+    if k == 0:
+        big = sizes.index(max(sizes))
+        deep = rng.choice([i for i, h in enumerate(homes) if h.count("/") == 2])
+        homes[big], homes[deep] = homes[deep], homes[big]
     files = []
     found = []
     for size, home in zip(sizes, homes):
