@@ -1959,3 +1959,11 @@ Tips:
 - **Splitting an issue that grew by comments.** factory #365 had six criteria and three review-note comments from other PRs piled on top. The manager split the comments into #473 before any exam was written (D148), and when the exam writer found a criterion that would contradict an older exam, the manager decided it in a D-entry instead of loosening the old exam.
 - **An infra flake costs a pass-boundary.** #916 was approved before this pass began; its only red was a shard that failed to install fonts from an apt mirror. The re-run was the first action of the pass and it merged 30 minutes later.
 - **Numbers:** 2 merges (LF #916, #917); 2 issues closed with evidence (factory #405, LF #840); 1 pending close (#841, Deploy); 1 PR opened (factory #474); 3 decisions (factory D148 + amendment 1, LF D254); 2 follow-ups (#473, #919).
+
+## 2026-12-10 · Pass lf-r4c8: a fix that only fixed what it was told about
+
+- **The incident was fixed, the class was not.** #921 fixed three ways a python-6 wrong answer could pass by chance. The reviewer looked for the general rule instead: every wrong answer that a checklist line rules out must be told apart in every check run, by construction. Three more turned up. A folder on tmpfs reports 60 bytes and every hidden file was at least 1000, so "also lists folders" could never show. Leaving out zero counters passed 56 runs in 20000. Using the access time passed every run, because the fixtures set atime equal to mtime. Another task in the same lab already guarded the atime case.
+- **Odds you can measure, not guess.** The reviewer drove the check's own generator with 20000 seeds. That turned "sometimes passes" into 0.28%, and the exam writer reproduced the same 56 runs exactly.
+- **An exam that checks its own assumption.** The folder-size case assumes an empty folder is at most 60 bytes, and a separate docker case measures that on the real lab image.
+- **When a tool feature breaks, route around it.** The implementer role asks for an isolated worktree, and on this laptop every try failed and left an empty worktree behind. The same rules in a general-purpose worker, pointed at the issue's existing worktree, did the job.
+- **Numbers:** 0 merges; 1 issue closed with evidence (factory #436); 1 review verdict (CHANGES, PR #922); 1 exam round (17 cases, 6 red); 1 fix pushed (#365 round 1); 6 agent runs.
