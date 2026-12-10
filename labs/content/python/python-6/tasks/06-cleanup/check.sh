@@ -171,15 +171,19 @@ def start_of_driver():
 
 MARKER = start_of_driver()
 USED = set()
+FIRST = [0]
+SEEN = ("old", "docs", "cache", "index", "todo", "photos", "thumbs", "notes", "mail", "data", "app", "log",
+        "build", "ideas", "draft", "trip", "song", "beach", "budget", "report", "slides", "backup", "invoice",
+        "shopping", "holiday", "sunset", "meeting", "readme", "today", "ancient", "older", "stuff", "tmp")
 
 
 def word():
-    """A name no visible file can have: it always holds one of the letters q, x, z."""
+    """A name no visible file can have: it holds one of the letters q, x, z and no visible name."""
     while True:
         w = ("".join(rng.choice("abcdefghijklmnoprstuvwy") for _ in range(rng.randint(3, 6)))
              + rng.choice("qxz")
              + "".join(rng.choice("abcdefghijklmnoprstuvwy") for _ in range(rng.randint(2, 4))))
-        if w not in USED:
+        if w not in USED and not any(v in w for v in SEEN):
             USED.add(w)
             return w
 
@@ -359,7 +363,11 @@ def fixture(days):
 
 def make(k):
     """The dry run and the real run get different fixtures (different names), so no script can learn from one."""
-    days = rng.choice((3, 30)) if k == 0 else rng.choice((7, 3, 30))
+    if k == 0:
+        days = rng.choice((3, 30))
+        FIRST[:] = [days]
+    else:
+        days = rng.choice([d for d in (7, 3, 30) if d != FIRST[0]])
     order = ["--dry-run", "--days", str(days)] if k % 2 == 0 else ["--days", str(days), "--dry-run"]
     return {"days": days, "order": order, "fix": {"dry": fixture(days), "real": fixture(days)}}
 
