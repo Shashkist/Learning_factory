@@ -2600,3 +2600,15 @@ in force · 2026-12-10 · revertible
 **Alternatives.** A GitHub Actions cache of `/opt/m2` passed as build context (does not help the exam builds in the docker shards, which cannot change their build command); a retry loop against Central only (429 persists for minutes); vendoring the jars into the repo (large binary blobs).
 
 **Revert.** Set the `MAVEN_MIRRORS` default to empty (Central only), or revert the #913 squash commit.
+
+## D253 · #840 java-1: review round 3 of PR #916 decided past the round limit
+in force · Learning_factory · 2026-12-10 · revertible
+
+Decides: #840 round 3
+Decides: #916 round 3
+
+**Context.** Review round 2 of PR #916 (the last of the limit, CHANGES at e06374b) confirmed every round 1 repro fixed and found one blocking gap of the same rule: in `07-same-word`, `a.endsWith(b)` and `b.endsWith(a)` compile and pass all 4 items, because no case has one word ending the other.
+**Decision.** The manager fixes it on the same branch in one content commit: the check adds the cases `javascript script` and `script javascript`, item 4 requires both to print different, and its message and the checklist name them. The same commit applies round 2's cheap non-blocking notes (Hebrew wording at `theory.he.md:41` and two hints, plain-text quiz question without backticks, "method" and "class" explained where the new run section first uses them, "every short example" in jshell). A fresh reviewer verifies the commit as round 3 and re-runs the round 1 and 2 repros (L9). `hashCode() ==` passing is accepted (round 2 note 2: never taught, a colliding pair would confuse beginners).
+**Why.** The fix is a two-case extension of a rule round 1 already set, checked on a copy by the round 2 reviewer; a new branch costs a full CI and review cycle for it, and the lab is due by 2026-12-14.
+**Alternatives.** Merge on the decided last round with the gap as a follow-up (ships a check that passes a wrong answer on the point the task teaches); a new exam case pinning task-specific mutants (exam stays generic by design; java-2's exam adds structural mutants).
+**Revert.** Revert the fix commit; round 2's behaviour comes back.
