@@ -23,7 +23,10 @@ Contract fixed by this exam (the content author follows it; names of tasks are f
    moved by one (`<` to `<=`, `>` to `>=` and back: the off-by-one), (d) every `break;` replaced by
    an empty statement (a missing `break`: a classic `switch` falls through, a search loop never
    stops), (e) every `for`/`while` loop with a braced body made to end at once
-   (`if (true) break;` as its first statement: a loop that ends early). Each must fail with at
+   (`if (true) break;` as its first statement: a loop that ends early), (f) every such loop made to
+   stop after its first round (`if (true) break;` as its last statement, unless the body already
+   ends with a jump), so the check's inputs must have more than one round with different
+   results, not uniform ones. Each must fail with at
    least one `FAIL <n>` that has a plain, non-empty hint. So the checks must test what `main` prints
    (the one-JVM `lf-javacheck` way) and the solution must keep its work in `main` (or in code that
    `main` calls). Mutants (c), (d), (e) apply to the lab as a whole: each must apply to at least
@@ -33,7 +36,9 @@ Contract fixed by this exam (the content author follows it; names of tasks are f
    `while (true)` or `for (;;)` loop is exempt from (d) and (e) (the mutant would not compile).
    A third kind breaks the syntax of the solution; the check must fail and the hint must not show
    a stack trace or tool wording.
-5. Each check finishes in under 15 s at 384 MB and 1 CPU in the real `lf-lab-java` image.
+5. Each check finishes in under 15 s at 384 MB and 1 CPU in the real `lf-lab-java` image,
+   alone and with six such containers running the same check at the same time (the CI capacity
+   setup).
 
 The docker cases carry `@pytest.mark.docker` (CI only). They build `lf-lab-java:exam` from
 `labs/images/java` (or use the image named in `LF_LAB_JAVA_IMAGE`).
@@ -388,7 +393,11 @@ def java_image(docker_available):
 
 @pytest.fixture
 def machine(java_image, request):
-    out = _docker("info", "--format", "{{json .Runtimes}}", check=False, timeout=60).stdout
+    return _start_machine(java_image, request)
+
+
+def _start_machine(java_image, request) -> str:
+    out =_docker("info", "--format", "{{json .Runtimes}}", check=False, timeout=60).stdout
     try:
         runtimes = json.loads(out or "{}")
     except ValueError:
@@ -647,10 +656,35 @@ def _mutate_end_early(src: str) -> str:
     return _apply(src, edits)
 
 
+def _mutate_stop_after_first(src: str) -> str:
+    """A loop that stops after its first round (the case a uniform input never shows): every
+    braced for/while body ends with `if (true) break;`, unless it already ends with a jump."""
+    masked, edits = _mask(src), []
+    if _endless(masked):
+        return src
+    for _kind, _open_idx, close_idx in _loops(masked):
+        brace = re.match(r"\s*\{", masked[close_idx + 1 :])
+        if not brace:
+            continue
+        start = close_idx + 1 + brace.end()
+        depth, end = 1, start
+        while end < len(masked) and depth:
+            depth += {"{": 1, "}": -1}.get(masked[end], 0)
+            end += 1
+        if depth:
+            continue
+        body = masked[start : end - 1]
+        if re.search(r"(?:^|[;{}])\s*(return|break|continue|throw)\b[^;{}]*;\s*$", body):
+            continue  # a statement after an unconditional jump would not compile
+        edits.append((end - 1, end - 1, " if (true) break; "))
+    return _apply(src, edits)
+
+
 MUTATORS = {
     "off-by-one-bound": _mutate_bound,
     "missing-break": _mutate_drop_break,
     "loop-ends-early": _mutate_end_early,
+    "loop-stops-after-first": _mutate_stop_after_first,
 }
 
 _SAMPLE = """class A {
@@ -679,6 +713,9 @@ def test_the_mutation_helpers_change_only_loops_and_breaks_in_code():
     early = _mutate_end_early(_SAMPLE)
     assert early.count("if (true) break;") == 4
     assert "for (String s : a) { if (true) break; continue; }" in early
+    last = _mutate_stop_after_first(_SAMPLE)
+    assert last.count("if (true) break;") == 3  # not the loop that ends with `continue;`
+    assert "for (String s : a) { continue; }" in last and "k++;  if (true) break; }" in last
     assert _mutate_drop_break("while (true) { break; }") == "while (true) { break; }"
     assert _mutate_end_early("for (;;) { }") == "for (;;) { }"
     assert _mutate_bound("class B { }") == "class B { }"
@@ -803,6 +840,24 @@ def test_the_hands_on_solutions_use_loops_and_break_so_the_mutants_apply():
             "with a < <= > >= bound, a plain `break;` and a braced for/while body (and no "
             "`while (true)` in the solutions that carry them)"
         )
+
+
+@pytest.mark.docker
+@pytest.mark.parametrize("tid", hands_on_ids())
+def test_docker_six_checks_at_once_each_finish_under_15_seconds(java_image, request, tid):
+    # catches: a check that is fast alone but not in the CI capacity setup of spec P5: six lab
+    # containers (384 MB and 1 CPU each) running the same check at the same time
+    from concurrent.futures import ThreadPoolExecutor
+
+    tdir(tid)  # fails clearly when the lab is missing
+    names = [_start_machine(java_image, request) for _ in range(6)]
+    for name in names:
+        assert _as_root(name, tdir(tid) / "setup.sh").returncode == 0
+        assert _as_student(name, tdir(tid) / "solution.sh").returncode == 0
+    with ThreadPoolExecutor(max_workers=6) as pool:
+        results = list(pool.map(lambda name: _check(name, tid), names))  # each asserts < 15 s
+    for res, parsed in results:
+        assert res.returncode == 0 and parsed.passed, res.stdout + res.stderr
 
 
 @pytest.mark.docker
