@@ -5,6 +5,11 @@
 ## Now
 **Owner directive (D225, 2026-11-30): finish in-flight PRs, then take NEW claims only from `factory-tools pick`. The factory p1 list is closed (#161, LF #796 closed) except factory#140, which waits only on the owner trials. Lab work may resume in pick order.**
 
+**Pass lf-m5x2 (laptop, started 00:56 UTC 2026-12-10) in progress.** Closed LF **#905** with evidence (main CI 48439160455 on 38d75c6 all green, Deploy 48443736363 green, live health ok). Stole LF #839 and factory #360 from lf-k3p9. In flight:
+1. **LF #839 -> PR #907** (head f9e5720): shard 2's `lf-lab-java:exam` maven seed hung twice, but #906 had the **same shard 2 packing** (475, 677, 688, 695, 7, 839, 86) and built in 85 s, and #907's shards 4 and 7 built the same image in ~85 s: flaky Maven Central, not packing. Failed jobs re-run a third time at 01:05. If it fails again: open an incident (the maven seed has no mirror or cache).
+2. **factory #360 -> PR #468**: decided **D146 amendment 6** (factory 200c23d, `Decides: #360 round 4`): manager fix of round 3 findings 1 (white-space job names) and 2 (YAML 1.1 values compared by source form) on the same branch, finding 3 and the exam cases for 1-2 to #365 (comment posted). Implementer running; then CI, fresh round 4 reviewer re-running round 1-3 repros, gate from `C:/projects/factory` main with `--decisions`, merge.
+3. **factory #405** (claimed, `f/405-health-row-followups`, `C:/projects/factory-405`): exam-writer running.
+
 **Pass lf-k3p9 (laptop, 23:26-~00:45 UTC 2026-12-09/10) stopped at the wait budget with 1 merge: #910 (#905, 38d75c6).** Stole LF #839, factory #360 and #361 from lf-r4z7 (no live process). **Closed factory #361 with evidence** (main CI 48424381995 on 79bda2f green). New decision: LF **D251 amendment 2** (af88c4a: the #832 real-lab course case follows the java course; only that case loosened, spec requires `course: java` labs). New follow-up issues: **#911** (review of #907: smoke job time bound, exact `check.sh` output, shared smoke client, "method" in theory) and **#912** (review of #910: warn on a retried #306 miss, measure the miss rate, one box helper). Retros due in both repositories (no retro skill in v0.4.0). Docker Desktop was started.
 
 Pending closes:
