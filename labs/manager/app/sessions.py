@@ -187,7 +187,8 @@ async def start(
             raise HTTPException(404, "unknown_lab")  # byte-identical to a missing lab (D54)
         if pool is None:
             raise HTTPException(503, "database unavailable")
-        if course_of(lab) != await student_course(pool, p.subject):
+        # an internal lab is for the smoke cohort alone (checked above), whatever its course (D251)
+        if lab.status != "internal" and course_of(lab) != await student_course(pool, p.subject):
             raise HTTPException(404, "unknown_lab")  # another course's lab: same as a missing one
         existing = await _live(pool, p.subject)
         if existing is not None:
