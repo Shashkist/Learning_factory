@@ -1,0 +1,114 @@
+id: java-1
+title:
+  en: 'Java 1: variables, types, operators and String'
+  he: 'Java 1: משתנים, טיפוסים, אופרטורים ו-String'
+description:
+  en: Meet the basic Java types (int, double, boolean, char, String and var) and the three classic traps. Integer division throws the decimals away, an int silently wraps around when it gets too big, and == on Strings does not compare the letters.
+  he: פוגשים את הטיפוסים הבסיסיים של Java (‏int,‏ double,‏ boolean,‏ char,‏ String ו-var) ואת שלוש המלכודות הקלאסיות. חילוק של מספרים שלמים זורק את הספרות העשרוניות, int שמתמלא "גולש" בשקט, והשוואה עם == בין מחרוזות לא משווה את האותיות.
+course: java
+image: java
+time_limit_min: 45
+internet: false
+allow_domains: []
+sudo: false
+status: published
+module: 1
+lesson: 1
+tasks:
+- id: 01-types-quiz
+  kind: quiz
+  question:
+    en: 'Java runs this line: var n = 3.5;  What type does n get?'
+    he: 'Java מריצה את השורה ‎var n = 3.5;‎ . איזה טיפוס מקבל ‎n‎ ?'
+  options:
+  - en: int
+    he: ‎int‎
+  - en: double
+    he: ‎double‎
+  - en: String
+    he: ‎String‎
+  - en: No type at all, n can hold anything later
+    he: אין לו טיפוס, ‎n‎ יכול להחזיק כל דבר אחר כך
+  correct: 1
+- id: 02-division-quiz
+  kind: quiz
+  question:
+    en: What does System.out.println(7 / 2); print?
+    he: מה מדפיסה השורה ‎System.out.println(7 / 2);‎ ?
+  options:
+  - en: '3'
+    he: '‎3‎'
+  - en: '3.5'
+    he: '‎3.5‎'
+  - en: '4'
+    he: '‎4‎'
+  - en: It does not compile
+    he: היא לא מתקמפלת
+  correct: 0
+- id: 03-average
+  kind: hands-on
+  checklist:
+  - en: The file average/Main.java exists
+    he: הקובץ ‎average/Main.java‎ קיים
+  - en: Main compiles and finishes for every pair of numbers
+    he: ‎Main‎ מתקמפלת ומסתיימת לכל זוג מספרים
+  - en: 'Main 7 2 prints 3.5, not 3'
+    he: ‎Main 7 2‎ מדפיסה ‎3.5‎ ולא ‎3‎
+  - en: The decimals stay for other pairs too (9 and 4 give 2.25)
+    he: הספרות העשרוניות נשארות גם בזוגות אחרים (‎9‎ ו-‎4‎ נותנים ‎2.25‎)
+  - en: A whole result is printed with .0 (10 and 5 give 2.0)
+    he: תוצאה שלמה מודפסת עם ‎.0‎ (‎10‎ ו-‎5‎ נותנים ‎2.0‎)
+- id: 04-overflow-quiz
+  kind: quiz
+  question:
+    en: 'An int holds 2147483647, the biggest value it can. The program prints that number plus 1. What do you see?'
+    he: 'ב-int יש ‎2147483647‎, הערך הגדול ביותר שאפשר. התוכנית מדפיסה את המספר הזה ועוד 1. מה רואים?'
+  options:
+  - en: '2147483648'
+    he: '‎2147483648‎'
+  - en: An error stops the program
+    he: שגיאה עוצרת את התוכנית
+  - en: -2147483648, with no error
+    he: ‎-2147483648‎, בלי שום שגיאה
+  - en: '0'
+    he: '‎0‎'
+  correct: 2
+- id: 05-big-sum
+  kind: hands-on
+  checklist:
+  - en: The file bigsum/Main.java exists
+    he: הקובץ ‎bigsum/Main.java‎ קיים
+  - en: Main compiles and finishes for every pair of numbers
+    he: ‎Main‎ מתקמפלת ומסתיימת לכל זוג מספרים
+  - en: Small sums are right (1 and 2 give 3, -5 and 3 give -2)
+    he: סכומים קטנים נכונים (‎1‎ ו-‎2‎ נותנים ‎3‎, ‎-5‎ ו-‎3‎ נותנים ‎-2‎)
+  - en: 2147483647 plus 1 gives 2147483648
+    he: ‎2147483647‎ ועוד ‎1‎ נותנים ‎2147483648‎
+  - en: Two billion plus two billion gives 4000000000
+    he: שני מיליארד ועוד שני מיליארד נותנים ‎4000000000‎
+- id: 06-equals-quiz
+  kind: quiz
+  question:
+    en: 'Two Strings a and b were built separately, but both hold the letters "java". What does a == b tell you?'
+    he: 'שתי מחרוזות, ‎a‎ ו-‎b‎, נבנו בנפרד, ובשתיהן האותיות ‎"java"‎. מה אומר ‎a == b‎ ?'
+  options:
+  - en: Always true, because the letters are the same
+    he: תמיד ‎true‎, כי האותיות זהות
+  - en: Whether they are the very same object, so it can be false
+    he: האם זה אותו אובייקט בדיוק, ולכן זה יכול להיות ‎false‎
+  - en: Always false, a String can never be compared
+    he: תמיד ‎false‎, אי אפשר להשוות String
+  - en: It does not compile
+    he: זה לא מתקמפל
+  correct: 1
+- id: 07-same-word
+  kind: hands-on
+  checklist:
+  - en: The file sameword/Main.java exists
+    he: הקובץ ‎sameword/Main.java‎ קיים
+  - en: Main compiles and finishes for every pair of words
+    he: ‎Main‎ מתקמפלת ומסתיימת לכל זוג מילים
+  - en: Two words with the same letters print same (java and java)
+    he: שתי מילים עם אותן אותיות מדפיסות ‎same‎ (‎java‎ ו-‎java‎)
+  - en: Different words print different (java and Java, cat and dog)
+    he: מילים שונות מדפיסות ‎different‎ (‎java‎ ו-‎Java‎, ‎cat‎ ו-‎dog‎)

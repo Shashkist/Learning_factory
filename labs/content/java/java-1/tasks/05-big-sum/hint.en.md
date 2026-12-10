@@ -1,0 +1,1 @@
+The sum of two `int` values is calculated as an `int`, and an `int` has no room for four billion. Use a bigger box: `long`. Careful, it is not enough to change only the type of the box that stores the sum, because the adding is done first. Turn one of the two numbers into a `long` before they are added. Trap 2 in the theory shows the idea.

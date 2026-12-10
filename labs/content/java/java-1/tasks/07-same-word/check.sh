@@ -1,0 +1,28 @@
+#!/bin/sh
+# 1 file exists, 2 compiles and every run finishes, 3 equal words print same, 4 different words print different.
+# The program runs once for all cases (lf-javacheck, as the student).
+fail() {
+  echo "FAIL $1 $2"
+  exit 1
+}
+if ! su student -s /bin/sh -c 'test -f /home/student/sameword/Main.java' </dev/null; then
+  fail 1 "The file sameword/Main.java is missing in your home folder"
+fi
+echo "PASS 1"
+out=$(su student -s /bin/sh -c 'f=$(mktemp) && printf "%s\n" "java java" "hello hello" "java Java" "cat dog" > "$f" && lf-javacheck /home/student/sameword Main "$f"; rm -f "$f"' </dev/null)
+case "$out" in
+  "C fail "*)
+    rest=${out#C fail }
+    fail 2 "Main.java does not compile (line ${rest%% *}): ${rest#* }"
+    ;;
+esac
+if printf '%s\n' "$out" | grep -Eq '^X [0-9]+ (1|124|137|T)( |$)'; then
+  fail 2 "Your program stopped with an error, or never finished. Run it with two words, for example java Main cat dog"
+fi
+echo "PASS 2"
+has() { printf '%s\n' "$out" | grep -qxF "X $1 0 $2"; }
+has 1 same && has 2 same || fail 3 "Main java java should print same. Two words with the same letters are the same, even when they are two separate objects"
+echo "PASS 3"
+has 3 different && has 4 different || fail 4 "Main java Java and Main cat dog should print different. A capital letter is a different letter"
+echo "PASS 4"
+exit 0
