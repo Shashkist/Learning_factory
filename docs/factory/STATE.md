@@ -3,6 +3,8 @@
 **This is the resume point.** Any session that runs the factory reads this first and rewrites it as it works. Keep it short: it is a dashboard, not a log (the log is git history and the issues).
 
 ## Now
+**Pass lf-k9w4 (laptop, 06:26 UTC 2026-12-11) in progress.** Stole #446 (PR #494) and #438 (PR #495) from lf-v5h2; both CI green, round 1 reviewers running. Claimed factory **#449** (pick: LF #842 waits for 2026-12-12, #134 owner trial skipped, #439 and #445 overlap #438's dashboard page); **D159** (factory main bfe1fa6, amends D141); exam-writer running in `C:/projects/factory-449`.
+
 **Pass lf-v5h2 (laptop, 04:26-~05:50 UTC 2026-12-11) stopped at the time budget with 1 merge: factory #490 (#431, c7b2f42).** Stole #431, #438, #446 from lf-q7d3 (timed out 04:22). **#490**: Review round 3 APPROVE at 780260e (round 2 repros now HOLD; no false HOLD over 371 real verdicts) -> gate MERGE (D155 decides round 3) -> merged 04:55 as **c7b2f42**; main CI 48716855909 green -> **#431 closed** with evidence, `status:done`, released, `factory-431` pruned. Follow-up **#493** (p3: missing `createdAt` key sorts first, order by parsed time, one time helper, docs for D155, round 1-2 notes). No new decision.
 
 Resume, in-flight first (claims lf-v5h2; take over with --steal):
