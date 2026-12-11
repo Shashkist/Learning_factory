@@ -35,12 +35,9 @@ def cell_status(lab: Lab, passed_ids: set[str], done: bool) -> str:
     return f"{n}/{len(lab.tasks)}" if n else "none"
 
 
-def published(labs: dict[str, Lab], course: str | None = None) -> list[Lab]:
-    found = [
-        lab
-        for lab in labs.values()
-        if lab.status == "published" and (course is None or course_of(lab) == course)
-    ]
+def published(labs: dict[str, Lab], course: str) -> list[Lab]:
+    """Published labs of one course, in lesson order."""
+    found = [lab for lab in labs.values() if lab.status == "published" and course_of(lab) == course]
     return sorted(found, key=lambda lab: (lab.module, lab.lesson, lab.id))
 
 
