@@ -2662,3 +2662,11 @@ Decides: #918 review round 2
 **Revert.** Drop cases 23-26 and go back to `seq 3 22`.
 
 Decides: #918 review round 2, second fix
+
+## D260 · #918: review round 3 of #937 (past the limit, D36) fixes the "sorted letters plus first two letters" sampler with cases 27-28
+
+**Decision (2026-12-11, pass lf-q7w2).** The second fresh verifier (`Review round 2: CHANGES at 250ff767`) confirmed D259's cases 23-26: the copies family and the position samplers now fail item 4, every correct answer passes and the list is closed under swapping. One input that the manager had asked it to check still passed: sorted letters plus the same first two letters. The list's two letter-swap pairs (`dog god`, `trap tarp`) both differ within the first two letters. The merge gate merges past the round limit only with a fresh APPROVE on the exact head (factory D36), so the manager adds `angel angle` and `angle angel` (cases 27-28, the same letters, the same first two letters), loops item 4 over `seq 3 28`, and names `angel angle` in the message. #918 exam 15 passed locally. This round 3 is decided by this entry. A fresh reviewer verifies only the 250ff767..head diff plus the earlier inputs. Any other sampler goes to #938.
+**Alternatives.** Route the sampler to #938 and merge at 250ff767 (refused by D36 without an APPROVE); a `-3` branch (a third PR for two pairs).
+**Revert.** Drop cases 27-28 and go back to `seq 3 26`.
+
+Decides: #937 review round 3 (past the limit, D36)
