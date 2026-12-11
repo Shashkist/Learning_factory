@@ -1342,6 +1342,7 @@ Older pass notes (lf-m7q2 and before) are in `history.md` and git history (`git 
 
 ## Next (in order)
 
+-2. **e-sign (connected 2026-12-09, factory #463, LF #866):** e-sign #254 and #251 are `status:ready`, p2, so they come after the Java course's p1 work (epic #831). In Shashkist/e-sign, also claim, heartbeat and release with `python scripts/issue_lock.py` (run inside the clone `C:\projects\e-sign`; e-sign CLAUDE.md, "Work the factory runs" rule 4) until factory#464 ships. Never touch the claims of session `e-sign-55` (#243, #249, #257). A change under `supabase/migrations/**` (possible for #254) is a protected path: hold it for the owner.
 -1. **Java course (epic #831, D240, p1, dated):** platform #832 (course), #835 (image) first, side by side; then #833 and #834, #836, #837 (after #834), #838 (web), #839 (smoke); then labs #840 and #841, all deployed by **2026-12-14**; owner pilot O41; labs #842-#855 in order from 2026-12-16, staying two labs ahead of the class (first lesson about 2026-12-21).
 0. Resume pass lf-m6r9 (see Now): #735 (closes #727), then #725 (#678); then the course labs #680-#695 and #734.
 1. #704 re-sequence (see Now, D189 amendment 4). Then #716 (p2, bash-1 check fixes), the course lab content issues #676 (sudo, now unblocked), #678-#695 (p2), then a factory tag that includes 494826e (#121), 19d5d54 (#119) and #120, then LF's pin moves (exam-integrity in ci.yml, with `pull-requests: read` in the same change; runner pin is owner-only).
