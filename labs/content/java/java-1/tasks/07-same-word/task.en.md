@@ -1,6 +1,6 @@
 # Are the two words the same?
 
-A starter program waits for you in `~/sameword/Main.java`. It reads two words from the command line and should print `same` when they have exactly the same letters, and `different` when they do not.
+A starter program waits for you in `~/sameword/Main.java`. It reads two words from the command line and should print `same` when they have the same letters in the same order, and `different` when they do not.
 
 1. `java Main java java` prints `same`.
 2. `java Main java Java` prints `different`, because a capital letter is a different letter.
