@@ -3,7 +3,7 @@ from pathlib import Path
 import pytest
 
 from app.classtable import cell_status, csv_text, published
-from app.content import Lab, Task
+from app.content import DEFAULT_COURSE, Lab, Task
 
 
 def lab(lab_id="x", status="published", module=1, lesson=1, tasks=("a", "b")):
@@ -35,7 +35,7 @@ def test_published_order():
         "a": lab("a", module=1, lesson=9),
         "c": lab("c", module=1, lesson=2),
     }
-    assert [x.id for x in published(labs)] == ["c", "a", "b"]
+    assert [x.id for x in published(labs, DEFAULT_COURSE)] == ["c", "a", "b"]
 
 
 def test_csv_text_quotes_and_flags():
