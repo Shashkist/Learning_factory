@@ -180,11 +180,41 @@ FIRST_LAST = """public class Main {
 }
 """
 
+STARTS_ENDS_AB = """public class Main {
+    public static void main(String[] args) {
+        String a = args[0];
+        String b = args[1];
+        System.out.println(a.startsWith(b) && a.endsWith(b) ? "same" : "different");
+    }
+}
+"""
+
+STARTS_ENDS_BA = """public class Main {
+    public static void main(String[] args) {
+        String a = args[0];
+        String b = args[1];
+        System.out.println(b.startsWith(a) && b.endsWith(a) ? "same" : "different");
+    }
+}
+"""
+
+HASH_CODE = """public class Main {
+    public static void main(String[] args) {
+        String a = args[0];
+        String b = args[1];
+        System.out.println(a.hashCode() == b.hashCode() ? "same" : "different");
+    }
+}
+"""
+
 MUTANTS = [
     # (id, source, the wrong implementation the case catches)
     ("anagram", SORTED, "sorted letters equal (dog god)"),
     ("char-sum", CHAR_SUM, "sum of the chars equal (dog god)"),
     ("starts-and-ends", STARTS_ENDS, "one word is the start and the end of the other (aba a)"),
+    ("starts-and-ends-a-in-b", STARTS_ENDS_AB, "only a starts and ends with b (a=aba b=a)"),
+    ("starts-and-ends-b-in-a", STARTS_ENDS_BA, "only b starts and ends with a (a=a b=aba)"),
+    ("hash-code", HASH_CODE, "equal hashCode, a collision pair (Aa BB)"),
     ("length-first-last", FIRST_LAST, "same length, first and last letter (cat cut)"),
 ]
 
