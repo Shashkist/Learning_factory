@@ -1,12 +1,13 @@
-"""Acceptance tests for issue #727 (D202, D217, #762): the docker exam job runs as exactly 8
-shards, and a gate job keeps the single decisive check named `docker`.
+"""Acceptance tests for issue #727 (D202, D217, #762): the docker exam job runs as 8 or 10
+shards (exactly 10 once #928 is done, D257), and a gate job keeps the single decisive check
+named `docker`.
 
 The shard count N is read once, from the denominator of `LF_DOCKER_SHARD: ${{ matrix.shard }}/N`
-in the docker job of ci.yml, and must be exactly 8 (D217 step 3 ended the "4 or 8" transition).
-Every other case holds for that N as strictly as it did for 4: the matrix is exactly [1..N],
-the gate wants exactly N shard reports, and the packing rule (largest first onto the least
-loaded shard, ties to the lowest) is pinned for 2, 4 and 8 shards with expectations worked out by
-hand.
+in the docker job of ci.yml, and must be 8 or 10 during #928 (D257), then exactly 10 (as D217
+did for "4 or 8"). Every other case holds for that N as strictly as it did for 4: the matrix is
+exactly [1..N], the gate wants exactly N shard reports, and the packing rule (largest first onto
+the least loaded shard, ties to the lowest) is pinned for 2, 4, 8 and 10 shards with
+expectations worked out by hand.
 
 Non-docker: parses ci.yml, runs pytest in a subprocess on small fake test
 trees, and runs the gate script on fabricated report trees. No Docker, no network, only fake data.
@@ -372,7 +373,11 @@ PACKED_4 = {"tests/acceptance/test_a.py": 1, "tests/acceptance/test_b.py": 2,
 PACKED_8 = {"tests/acceptance/test_a.py": 1, "tests/acceptance/test_b.py": 2,
             "tests/acceptance/test_c.py": 3, "tests/acceptance/test_d.py": 4,
             "tests/acceptance/sub/test_e.py": 5}
-PACKED_N = {4: PACKED_4, 8: PACKED_8}
+# 10 shards, by hand: the same first five shards as with 8, shards 6 to 10 stay empty
+PACKED_10 = {"tests/acceptance/test_a.py": 1, "tests/acceptance/test_b.py": 2,
+             "tests/acceptance/test_c.py": 3, "tests/acceptance/test_d.py": 4,
+             "tests/acceptance/sub/test_e.py": 5}
+PACKED_N = {4: PACKED_4, 8: PACKED_8, 10: PACKED_10}
 PACKED_2 = {"tests/acceptance/test_a.py": 1, "tests/acceptance/test_b.py": 2,
             "tests/acceptance/test_c.py": 2, "tests/acceptance/test_d.py": 1,
             "tests/acceptance/sub/test_e.py": 2}
