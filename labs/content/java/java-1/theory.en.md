@@ -6,7 +6,7 @@ You can try every short example below in `jshell`. It is a tool that runs one li
 
 ## Your program and how to run it
 
-A Java program lives in a file named `Main.java`. It holds `public class Main` (a class is a named box of code; more about classes below), and inside it a method (a named block of steps) called `main`: that is where the program starts. The compiler, `javac`, turns `Main.java` into a program the computer can run. Then `java Main 7` runs it. The words after `java Main` arrive in `args`, as text: `args[0]` is `"7"`. `Integer.parseInt` turns the text `"7"` into the int `7`, so you can calculate with it.
+A Java program lives in a file named `Main.java`. It holds `public class Main` (a class is a named group of code; more about classes below), and inside it a method (a named block of steps) called `main`: that is where the program starts. The compiler, `javac`, turns `Main.java` into a program the computer can run. Then `java Main 7` runs it. The words after `java Main` arrive in `args`, as text: `args[0]` is `"7"`. `Integer.parseInt` turns the text `"7"` into the whole number `7`, so you can calculate with it.
 
 ```java
 public class Main {

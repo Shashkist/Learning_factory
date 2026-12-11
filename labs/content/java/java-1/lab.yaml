@@ -108,7 +108,7 @@ tasks:
     he: הקובץ ‎sameword/Main.java‎ קיים
   - en: Main compiles and finishes for every pair of words
     he: ‎Main‎ מתקמפלת ומסתיימת לכל זוג מילים
-  - en: Two words with the same letters print same (java and java)
-    he: שתי מילים עם אותן אותיות מדפיסות ‎same‎ (‎java‎ ו-‎java‎)
-  - en: Different words print different (java and Java, cat and dog, java and javascript, javascript and script)
-    he: מילים שונות מדפיסות ‎different‎ (‎java‎ ו-‎Java‎, ‎cat‎ ו-‎dog‎, ‎java‎ ו-‎javascript‎, ‎javascript‎ ו-‎script‎)
+  - en: Two words with the same letters in the same order print same (java and java)
+    he: שתי מילים עם אותן אותיות באותו סדר מדפיסות ‎same‎ (‎java‎ ו-‎java‎)
+  - en: Different words print different (java and Java, cat and dog, java and javascript, javascript and script, dog and god, aba and a, cat and cut)
+    he: מילים שונות מדפיסות ‎different‎ (‎java‎ ו-‎Java‎, ‎cat‎ ו-‎dog‎, ‎java‎ ו-‎javascript‎, ‎javascript‎ ו-‎script‎, ‎dog‎ ו-‎god‎, ‎aba‎ ו-‎a‎, ‎cat‎ ו-‎cut‎)

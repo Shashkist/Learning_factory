@@ -1,1 +1,1 @@
-Look at the test inside the `if`. The sign `==` asks if two Strings are the very same object, and each word from the command line is its own object. A `String` has a method that asks the question you need: are the letters the same? Trap 3 in the theory shows its name.
+Look at the test inside the `if`. The sign `==` asks if two Strings are the very same object, and each word from the command line is its own object. A `String` has a method that asks the question you need: are the letters the same, in the same order? Trap 3 in the theory shows its name.
