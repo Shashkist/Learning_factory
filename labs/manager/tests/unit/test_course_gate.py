@@ -1,4 +1,4 @@
-"""Course gate (#859): the CHECK list matches the code, and a missing course is the default."""
+"""Course gate (#859): the CHECK list never outgrows the code; a missing course is the default."""
 
 from __future__ import annotations
 
@@ -13,20 +13,45 @@ import pytest
 from app import sessions
 from app.content import COURSES, DEFAULT_COURSE, course_of
 
-MIGRATION = Path(__file__).resolve().parents[2] / "migrations" / "010_course.sql"
+MIGRATIONS = Path(__file__).resolve().parents[2] / "migrations"
+MIGRATION = MIGRATIONS / "010_course.sql"
+CHECK = re.compile(r"check\s*\(\s*course\s+in\s*\(([^)]*)\)\s*\)", re.IGNORECASE)
 
 
-def check_list() -> list[str]:
-    sql = MIGRATION.read_text(encoding="utf-8")
-    m = re.search(r"check\s*\(\s*course\s+in\s*\(([^)]*)\)\s*\)", sql, re.IGNORECASE)
-    assert m, "010_course.sql has no check (course in (...))"
-    return re.findall(r"'([^']*)'", m.group(1))
+def check_list(folder: Path = MIGRATIONS) -> list[str]:
+    """The course CHECK list of the newest migration that defines one (D256)."""
+    newest: list[str] | None = None
+    for path in sorted(folder.glob("*.sql"), key=lambda p: p.name):
+        for m in CHECK.finditer(path.read_text(encoding="utf-8")):
+            newest = re.findall(r"'([^']*)'", m.group(1))
+    assert newest is not None, "no migration has check (course in (...))"
+    return newest
 
 
-def test_check_list_equals_courses():
-    listed = check_list()
+def guard(listed: list[str], courses: tuple[str, ...] = COURSES) -> None:
+    """The database never allows a course the code does not know (D255, D256)."""
     assert len(listed) == len(set(listed))
-    assert sorted(listed) == sorted(COURSES)
+    assert set(listed) <= set(courses)
+    assert DEFAULT_COURSE in listed
+
+
+def test_check_list_is_never_wider_than_courses():
+    guard(check_list())
+
+
+def test_a_later_widening_migration_is_refused(tmp_path: Path):
+    sql = MIGRATION.read_text(encoding="utf-8")
+    (tmp_path / "010_course.sql").write_text(sql, encoding="utf-8")
+    listed = ", ".join(f"'{c}'" for c in (*COURSES, "python"))
+    (tmp_path / "013_course_python.sql").write_text(
+        f"alter table students add constraint c check (course in ({listed}));\n", encoding="utf-8"
+    )
+    with pytest.raises(AssertionError):
+        guard(check_list(tmp_path))
+
+
+def test_code_ahead_of_the_migration_is_accepted():
+    guard(check_list(), (*COURSES, "python"))
 
 
 def test_column_default_is_the_default_course():
