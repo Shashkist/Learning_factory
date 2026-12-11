@@ -137,138 +137,6 @@ jobs:
           echo "heavy=$heavy" >> "$GITHUB_OUTPUT"
 
   # Ten shards of whole test files (D202, D217, #727, #762, D257); the docker-gate job below carries the check name.
-  docker:
-    name: docker shard ${{ matrix.shard }}
-    needs: changes
-    if: needs.changes.outputs.heavy == 'true'
-    strategy:
-      fail-fast: false
-      matrix:
-        shard: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10]
-    runs-on: ubuntu-latest
-    # Ten legs (D257, #928; eight before), each budgeted 40 minutes (D226, #791; was 26 under #762, four at 52 under D214). The term image build is bounded
-    # (#228), so a hung mirror fails fast instead of holding the runner to the job limit.
-    timeout-minutes: 68
-    env:
-      # the runners' own mirror first, archive.ubuntu.com as fallback (#545)
-      LF_APT_MIRRORS: http://azure.archive.ubuntu.com/ubuntu/
-    defaults:
-      run:
-        working-directory: labs/manager
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-      - name: Install gVisor runsc and register it with Docker
-        working-directory: .
-        run: |
-          set -o pipefail
-          # runsc-suid (D179, D181) runs what the server runs: the release pinned in bootstrap.sh
-          # (sha512 checked) with the server's runsc args plus --allow-suid. It lives outside
-          # /usr/local/bin: the #50 exam allows no other runsc* file next to the runsc it installs.
-          rel=$(sed -n 's/^RUNSC_RELEASE=//p' labs/deploy/bootstrap/bootstrap.sh)
-          sum=$(sed -n 's/^RUNSC_SHA512=//p' labs/deploy/bootstrap/bootstrap.sh)
-          overlay=$(sed -n 's/^RUNSC_OVERLAY="\(.*\)"$/\1/p' labs/deploy/bootstrap/bootstrap.sh)
-          [ -n "$rel" ] && [ -n "$sum" ] && [ -n "$overlay" ]
-          curl -fsSL --retry 3 -o "$RUNNER_TEMP/runsc" "https://storage.googleapis.com/gvisor/releases/release/$rel/x86_64/runsc"
-          echo "$sum  $RUNNER_TEMP/runsc" | sha512sum -c -
-          sudo install -D -m 0755 "$RUNNER_TEMP/runsc" /opt/lf-runsc/runsc
-          /opt/lf-runsc/runsc --version | head -n 1
-          sudo /opt/lf-runsc/runsc install
-          sudo jq --arg o "$overlay" '.runtimes["runsc-suid"] = {"path": "/opt/lf-runsc/runsc", "runtimeArgs": [$o, "--allow-suid"]}' /etc/docker/daemon.json > "$RUNNER_TEMP/daemon.json"
-          sudo install -m 0644 "$RUNNER_TEMP/daemon.json" /etc/docker/daemon.json
-          sudo systemctl reload docker || sudo systemctl restart docker
-          docker info --format '{{json .Runtimes}}' | jq -e '.runsc.path' >/dev/null
-          docker info --format '{{json .Runtimes}}' | jq -c '."runsc-suid" | {path, runtimeArgs}'
-          docker info --format '{{json .Runtimes}}' | jq -e '."runsc-suid".runtimeArgs | index("--allow-suid")' >/dev/null
-      - uses: astral-sh/setup-uv@1db35dd8eee11c5894872e0b383ae6c406cf738d # v10.4.0
-      - run: uv sync
-      # Docker-marked unit tests only; the docker-marked exams run once, in the gate below.
-      - if: matrix.shard == 1
-        run: uv run pytest -q -m docker tests/unit
-      # The browser flow against the real manager (#167) needs the built UI and one Chromium.
-      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
-        with:
-          node-version: 22
-          cache: npm
-          cache-dependency-path: labs/web/package-lock.json
-      - name: Install web dependencies
-        working-directory: labs/web
-        run: npm ci
-      - name: Build the web app for the browser exam
-        working-directory: labs/web
-        run: npm run build
-      - name: Install Chromium for the browser exam
-        working-directory: labs/web
-        run: npx playwright install --with-deps --only-shell chromium
-      - name: Host precondition, br_netfilter loaded with ip6tables bridge calls on
-        run: |
-          # The bootstrap exam (#3) reads this host state; in the single job an earlier file left it set (D202 amendment 1).
-          sudo modprobe br_netfilter
-          sudo sysctl -w net.bridge.bridge-nf-call-ip6tables=1
-      - name: Build the term and java lab images before the timed exam
-        run: |
-          # The exam helpers built these two images inside a timed test (D257 amendment 4, #928): run 48808153166 paid
-          # 620 s (java) and 543 s (term) there, and shard 5 took 2034 s. The exam step below names these tags in
-          # LF_LAB_TERM_IMAGE / LF_LAB_JAVA_IMAGE, which every helper honours, so no in-test build runs. Same tags,
-          # contexts and build arg as lab_image.py and the java exams. Each build is bounded (#228), with one shorter
-          # retry after a timeout only (the exams' own rule): a hung mirror fails here, fast.
-          mirrors=()
-          if [ -n "$LF_APT_MIRRORS" ]; then mirrors=(--build-arg "APT_MIRRORS=$LF_APT_MIRRORS"); fi
-          build() {
-            timeout -k 30 10m docker build -t "$1" "${mirrors[@]}" "$2" && return 0
-            [ $? -eq 124 ] || return 1
-            timeout -k 30 3m docker build -t "$1" "${mirrors[@]}" "$2"
-          }
-          build lf-lab-term:exam ../images/term
-          build lf-lab-java:exam ../images/java
-      - name: Docker-marked acceptance exam must not skip
-        env:
-          LF_DOCKER_SHARD: ${{ matrix.shard }}/10
-          LF_LAB_TERM_IMAGE: lf-lab-term:exam
-          LF_LAB_JAVA_IMAGE: lf-lab-java:exam
-          LF_DOCKER_SHARD_MANIFEST: docker-shard-manifest.json
-          PYTHONPATH: ${{ github.workspace }}/scripts/ci
-        run: |
-          # Strict (#243): no exit-5 pass and no --allow-empty. If a marker rename
-          # left no docker exam to run, the job fails instead of going green.
-          # Stop pytest (SIGINT) well before the 68-minute job limit (the steps before this
-          # take ~2 min since #167, the image pre-build up to 26 min), so it still prints the failures so far and writes the report; the step then fails (124 or 137).
-          timeout -s INT -k 60 40m uv run pytest tests/acceptance -q --confcutdir=tests -o addopts="" -m docker -p docker_shard --junitxml=docker-acceptance.xml
-          python3 ../../scripts/ci/junit_gate.py docker-acceptance.xml
-      - name: Upload the shard report and its partition
-        if: ${{ always() }}
-        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
-        with:
-          name: docker-shard-${{ matrix.shard }}
-          path: |
-            labs/manager/docker-acceptance.xml
-            labs/manager/docker-shard-manifest.json
-          if-no-files-found: warn
-
-  # The one decisive check named `docker` (D202): every leg succeeded, every report passes, the
-  # files of the reports are the partition, no file in two shards.
-  docker-gate:
-    name: docker
-    needs: [changes, docker]
-    if: ${{ always() && needs.changes.outputs.heavy == 'true' }}
-    runs-on: ubuntu-latest
-    timeout-minutes: 5
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
-        with:
-          pattern: docker-shard-*
-          path: docker-shards
-      - name: Every shard succeeded and together they cover every docker exam file
-        env:
-          DOCKER_RESULT: ${{ needs.docker.result }}
-          # The 25 % headroom holds a PR; on main only the budget itself fails, so drift never holds Deploy (D235 amendment 1).
-          HEADROOM: ${{ github.event_name == 'pull_request' && '25' || '0' }}
-        run: |
-          gate=0
-          python3 scripts/ci/docker_shards_gate.py docker-shards --budget-seconds 2400 --headroom-percent "$HEADROOM" || gate=$?
-          echo "docker shards: $DOCKER_RESULT; shard gate exit: $gate"
-          test "$gate" = 0 && test "$DOCKER_RESULT" = success
-
   image-term:
     # Queue per ref. This does not order runs (a run enters the group only when its docker job ends, and a pending job can be replaced), so :latest is pushed only while main's code is still this commit's (D154).
     concurrency:
@@ -526,6 +394,138 @@ jobs:
   # out while tests/unit_extra/ stays exam. The globs name no lab, so a new lab
   # directory needs no edit. Pytest config files (conftest.py, pytest.ini, ...) count
   # as exam outside tests/unit/ by the reusable check's own rule.
+  docker:
+    name: docker shard ${{ matrix.shard }}
+    needs: changes
+    if: needs.changes.outputs.heavy == 'true'
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10]
+    runs-on: ubuntu-latest
+    # Ten legs (D257, #928; eight before), each budgeted 40 minutes (D226, #791; was 26 under #762, four at 52 under D214). The term image build is bounded
+    # (#228), so a hung mirror fails fast instead of holding the runner to the job limit.
+    timeout-minutes: 68
+    env:
+      # the runners' own mirror first, archive.ubuntu.com as fallback (#545)
+      LF_APT_MIRRORS: http://azure.archive.ubuntu.com/ubuntu/
+    defaults:
+      run:
+        working-directory: labs/manager
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: Install gVisor runsc and register it with Docker
+        working-directory: .
+        run: |
+          set -o pipefail
+          # runsc-suid (D179, D181) runs what the server runs: the release pinned in bootstrap.sh
+          # (sha512 checked) with the server's runsc args plus --allow-suid. It lives outside
+          # /usr/local/bin: the #50 exam allows no other runsc* file next to the runsc it installs.
+          rel=$(sed -n 's/^RUNSC_RELEASE=//p' labs/deploy/bootstrap/bootstrap.sh)
+          sum=$(sed -n 's/^RUNSC_SHA512=//p' labs/deploy/bootstrap/bootstrap.sh)
+          overlay=$(sed -n 's/^RUNSC_OVERLAY="\(.*\)"$/\1/p' labs/deploy/bootstrap/bootstrap.sh)
+          [ -n "$rel" ] && [ -n "$sum" ] && [ -n "$overlay" ]
+          curl -fsSL --retry 3 -o "$RUNNER_TEMP/runsc" "https://storage.googleapis.com/gvisor/releases/release/$rel/x86_64/runsc"
+          echo "$sum  $RUNNER_TEMP/runsc" | sha512sum -c -
+          sudo install -D -m 0755 "$RUNNER_TEMP/runsc" /opt/lf-runsc/runsc
+          /opt/lf-runsc/runsc --version | head -n 1
+          sudo /opt/lf-runsc/runsc install
+          sudo jq --arg o "$overlay" '.runtimes["runsc-suid"] = {"path": "/opt/lf-runsc/runsc", "runtimeArgs": [$o, "--allow-suid"]}' /etc/docker/daemon.json > "$RUNNER_TEMP/daemon.json"
+          sudo install -m 0644 "$RUNNER_TEMP/daemon.json" /etc/docker/daemon.json
+          sudo systemctl reload docker || sudo systemctl restart docker
+          docker info --format '{{json .Runtimes}}' | jq -e '.runsc.path' >/dev/null
+          docker info --format '{{json .Runtimes}}' | jq -c '."runsc-suid" | {path, runtimeArgs}'
+          docker info --format '{{json .Runtimes}}' | jq -e '."runsc-suid".runtimeArgs | index("--allow-suid")' >/dev/null
+      - uses: astral-sh/setup-uv@1db35dd8eee11c5894872e0b383ae6c406cf738d # v10.4.0
+      - run: uv sync
+      # Docker-marked unit tests only; the docker-marked exams run once, in the gate below.
+      - if: matrix.shard == 1
+        run: uv run pytest -q -m docker tests/unit
+      # The browser flow against the real manager (#167) needs the built UI and one Chromium.
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: labs/web/package-lock.json
+      - name: Install web dependencies
+        working-directory: labs/web
+        run: npm ci
+      - name: Build the web app for the browser exam
+        working-directory: labs/web
+        run: npm run build
+      - name: Install Chromium for the browser exam
+        working-directory: labs/web
+        run: npx playwright install --with-deps --only-shell chromium
+      - name: Host precondition, br_netfilter loaded with ip6tables bridge calls on
+        run: |
+          # The bootstrap exam (#3) reads this host state; in the single job an earlier file left it set (D202 amendment 1).
+          sudo modprobe br_netfilter
+          sudo sysctl -w net.bridge.bridge-nf-call-ip6tables=1
+      - name: Build the term and java lab images before the timed exam
+        run: |
+          # The exam helpers built these two images inside a timed test (D257 amendment 4, #928): run 48808153166 paid
+          # 620 s (java) and 543 s (term) there, and shard 5 took 2034 s. The exam step below names these tags in
+          # LF_LAB_TERM_IMAGE / LF_LAB_JAVA_IMAGE, which every helper honours, so no in-test build runs. Same tags,
+          # contexts and build arg as lab_image.py and the java exams. Each build is bounded (#228), with one shorter
+          # retry after a timeout only (the exams' own rule): a hung mirror fails here, fast.
+          mirrors=()
+          if [ -n "$LF_APT_MIRRORS" ]; then mirrors=(--build-arg "APT_MIRRORS=$LF_APT_MIRRORS"); fi
+          build() {
+            timeout -k 30 10m docker build -t "$1" "${mirrors[@]}" "$2" && return 0
+            [ $? -eq 124 ] || return 1
+            timeout -k 30 3m docker build -t "$1" "${mirrors[@]}" "$2"
+          }
+          build lf-lab-term:exam ../images/term
+          build lf-lab-java:exam ../images/java
+      - name: Docker-marked acceptance exam must not skip
+        env:
+          LF_DOCKER_SHARD: ${{ matrix.shard }}/10
+          LF_LAB_TERM_IMAGE: lf-lab-term:exam
+          LF_LAB_JAVA_IMAGE: lf-lab-java:exam
+          LF_DOCKER_SHARD_MANIFEST: docker-shard-manifest.json
+          PYTHONPATH: ${{ github.workspace }}/scripts/ci
+        run: |
+          # Strict (#243): no exit-5 pass and no --allow-empty. If a marker rename
+          # left no docker exam to run, the job fails instead of going green.
+          # Stop pytest (SIGINT) well before the 68-minute job limit (the steps before this
+          # take ~2 min since #167, the image pre-build up to 26 min), so it still prints the failures so far and writes the report; the step then fails (124 or 137).
+          timeout -s INT -k 60 40m uv run pytest tests/acceptance -q --confcutdir=tests -o addopts="" -m docker -p docker_shard --junitxml=docker-acceptance.xml
+          python3 ../../scripts/ci/junit_gate.py docker-acceptance.xml
+      - name: Upload the shard report and its partition
+        if: ${{ always() }}
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: docker-shard-${{ matrix.shard }}
+          path: |
+            labs/manager/docker-acceptance.xml
+            labs/manager/docker-shard-manifest.json
+          if-no-files-found: warn
+
+  # The one decisive check named `docker` (D202): every leg succeeded, every report passes, the
+  # files of the reports are the partition, no file in two shards.
+  docker-gate:
+    name: docker
+    needs: [changes, docker]
+    if: ${{ always() && needs.changes.outputs.heavy == 'true' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          pattern: docker-shard-*
+          path: docker-shards
+      - name: Every shard succeeded and together they cover every docker exam file
+        env:
+          DOCKER_RESULT: ${{ needs.docker.result }}
+          # The 25 % headroom holds a PR; on main only the budget itself fails, so drift never holds Deploy (D235 amendment 1).
+          HEADROOM: ${{ github.event_name == 'pull_request' && '25' || '0' }}
+        run: |
+          gate=0
+          python3 scripts/ci/docker_shards_gate.py docker-shards --budget-seconds 2400 --headroom-percent "$HEADROOM" || gate=$?
+          echo "docker shards: $DOCKER_RESULT; shard gate exit: $gate"
+          test "$gate" = 0 && test "$DOCKER_RESULT" = success
+
   exam-integrity:
     if: github.event_name == 'pull_request'
     permissions:
