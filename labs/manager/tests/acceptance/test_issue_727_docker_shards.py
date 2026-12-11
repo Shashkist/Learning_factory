@@ -1,9 +1,8 @@
-"""Acceptance tests for issue #727 (D202, D217, #762): the docker exam job runs as 8 or 10
-shards (exactly 10 once #928 is done, D257), and a gate job keeps the single decisive check
-named `docker`.
+"""Acceptance tests for issue #727 (D202, D217, #762): the docker exam job runs as exactly 10
+shards (D257, was 8), and a gate job keeps the single decisive check named `docker`.
 
 The shard count N is read once, from the denominator of `LF_DOCKER_SHARD: ${{ matrix.shard }}/N`
-in the docker job of ci.yml, and must be 8 or 10 during #928 (D257), then exactly 10 (as D217
+in the docker job of ci.yml, and must be exactly 10 (D257 ended the "8 or 10" transition, as D217
 did for "4 or 8"). Every other case holds for that N as strictly as it did for 4: the matrix is
 exactly [1..N], the gate wants exactly N shard reports, and the packing rule (largest first onto
 the least loaded shard, ties to the lowest) is pinned for 2, 4, 8 and 10 shards with
@@ -154,9 +153,9 @@ SHARDS = _read_shards()
 # ---------------------------------------------------------------------------- ci.yml: docker
 
 
-def test_the_shard_count_is_eight_or_ten():
-    """8 shards today, 10 after the move of #928 (D257); any other count is refused."""
-    assert SHARDS in (8, 10), f"LF_DOCKER_SHARD must end in /8 or /10, got N={SHARDS}"
+def test_the_shard_count_is_exactly_ten():
+    """Ten shards (D257); 8, 9 and any other count are refused."""
+    assert SHARDS == 10, f"LF_DOCKER_SHARD must end in /10, got N={SHARDS}"
 
 
 def test_docker_job_is_a_matrix_of_exactly_n_shards_that_does_not_fail_fast():
@@ -511,8 +510,8 @@ def test_unselected_cases_are_reported_deselected_not_skipped(fake_root):
 
 def test_more_shards_than_files_leaves_the_extra_shards_empty_and_still_covers_all(fake_root):
     seen: list[str] = []
-    for k in range(1, 9):
-        seen += _collect(fake_root, k, 8)
+    for k in range(1, SHARDS + 1):
+        seen += _collect(fake_root, k, SHARDS)
     assert sorted(seen) == _expected_docker_ids()
 
 
