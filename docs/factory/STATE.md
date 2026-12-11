@@ -3,6 +3,8 @@
 **This is the resume point.** Any session that runs the factory reads this first and rewrites it as it works. Keep it short: it is a dashboard, not a log (the log is git history and the issues).
 
 ## Now
+**Pass lf-v2m7 (laptop, started 18:56 UTC 2026-12-11) in progress.** Stole LF #928 (PR #932), #859 (PR #933) and factory #452 from lf-t5n9. Factory **D164** (factory main 11c0a8d): tag window `since < taggerdate <= HEAD %ct`, all-or-nothing writes. #452 `-3` branch `f/452-retro-security-followups-3` in `C:/projects/factory-452-3` (exam 9ec9e9f cherry-picked; exam-writer adding D164 cases). Reviewers on #932 and #933 while CI runs (runners queued).
+
 **Pass lf-t5n9 (laptop, 17:26-~18:55 UTC 2026-12-11) stopped at the time budget with 1 merge: LF #931 (#928 step 2, 3dc01bf7).** Stole LF #928, #859 and factory #452 from lf-r3k8. #931 CI run 48828105412: all ten shards green, but `manager-exam` was red on 4 cases of the #2 exam. That exam checks the first ci.yml job that mentions `images/term`, which was now the docker job's pre-build. **D257 amendment 5** (LF main 84c1ed61): the docker jobs move after the `image-*` jobs, a pure move, c144cd14. CI run 48842060878 was all green, with shard junit times 525-1354 s. **Review round 2: APPROVE at c144cd14** -> gate MERGE -> **merged 18:41 as 3dc01bf7**. Factory #452: D163 fix **ce71f6c** pushed (#304 + #452 exams 116 passed locally; CI 48842185026 green, 7742 passed) -> **Review round 1: CHANGES at ce71f6c** (posted).
 
 Pending closes: none (#931 is `Part of #928`). Main CI run 48850138543 on 3dc01bf7 was in progress at pass end: check it first (L6).
