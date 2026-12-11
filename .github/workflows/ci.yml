@@ -136,7 +136,7 @@ jobs:
           heavy=$(python3 -I "$script" heavy "origin/$BASE_REF" "$HEAD_SHA")
           echo "heavy=$heavy" >> "$GITHUB_OUTPUT"
 
-  # Eight shards of whole test files (D202, D217, #727, #762); the docker-gate job below carries the check name.
+  # Ten shards of whole test files (D202, D217, #727, #762, D257); the docker-gate job below carries the check name.
   docker:
     name: docker shard ${{ matrix.shard }}
     needs: changes
@@ -144,9 +144,9 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        shard: [1, 2, 3, 4, 5, 6, 7, 8]
+        shard: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10]
     runs-on: ubuntu-latest
-    # Eight legs, each budgeted 40 minutes (D226, #791; was 26 under #762, four at 52 under D214). The term image build is bounded
+    # Ten legs (D257, #928; eight before), each budgeted 40 minutes (D226, #791; was 26 under #762, four at 52 under D214). The term image build is bounded
     # (#228), so a hung mirror fails fast instead of holding the runner to the job limit.
     timeout-minutes: 47
     env:
@@ -206,7 +206,7 @@ jobs:
           sudo sysctl -w net.bridge.bridge-nf-call-ip6tables=1
       - name: Docker-marked acceptance exam must not skip
         env:
-          LF_DOCKER_SHARD: ${{ matrix.shard }}/8
+          LF_DOCKER_SHARD: ${{ matrix.shard }}/10
           LF_DOCKER_SHARD_MANIFEST: docker-shard-manifest.json
           PYTHONPATH: ${{ github.workspace }}/scripts/ci
         run: |
