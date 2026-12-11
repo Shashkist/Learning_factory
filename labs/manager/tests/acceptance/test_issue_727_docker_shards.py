@@ -153,8 +153,9 @@ SHARDS = _read_shards()
 # ---------------------------------------------------------------------------- ci.yml: docker
 
 
-def test_the_shard_count_is_exactly_eight():
-    assert SHARDS == 8, f"LF_DOCKER_SHARD must end in /8, got N={SHARDS}"
+def test_the_shard_count_is_eight_or_ten():
+    """8 shards today, 10 after the move of #928 (D257); any other count is refused."""
+    assert SHARDS in (8, 10), f"LF_DOCKER_SHARD must end in /8 or /10, got N={SHARDS}"
 
 
 def test_docker_job_is_a_matrix_of_exactly_n_shards_that_does_not_fail_fast():
