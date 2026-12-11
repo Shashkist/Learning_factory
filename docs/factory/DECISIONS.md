@@ -2654,3 +2654,11 @@ As built (3c2bd6ca, PR #931 review round 1 CHANGES at 0a0289fd agreed): each pre
 **Revert.** Drop cases 20-22 and restore the `&&` chain.
 
 Decides: #918 review round 2
+
+## D259 · #918: the fresh check of D258 found one more wrong-answer family; the manager adds cases 23-26 and a second fresh reviewer verifies (amends D258)
+
+**Decision (2026-12-11, pass lf-q7w2).** The fresh reviewer of 84e50d2e (`Review round 2: CHANGES at 84e50d2e` on #937) confirmed every round 1 and round 2 wrong answer now fails item 4 and every correct answer passes, but found one more family that compiles and passes: "one word is only copies of the other" (`a.replace(b, "").isEmpty()`, `a.split(b).length == 0`, `(a + b).equals(b + a)`). The manager adds `aa a` and `a aa` (cases 23-24), and, for its non-blocking finding 2 (comparing a few letter positions), `bread breed` and `breed bread` (25-26, differ only at index 3); item 4 loops over `seq 3 26` and its message names `aa a` and `bread breed`. The list stays closed under swapping. #918 exam 15 passed locally. A second fresh reviewer verifies only this diff plus round 2's inputs; any further family goes to #938 with the exam mutants, not another round. Finding 3 (weighted char sums, rotation test, `a.matches(b)`) cannot be closed by a finite list and goes to #938.
+**Alternatives.** Merge without the fix (a known wrong answer passes in a live lab); a `-3` branch (a third PR and another full docker CI for four pairs in a content script).
+**Revert.** Drop cases 23-26 and go back to `seq 3 22`.
+
+Decides: #918 review round 2, second fix
