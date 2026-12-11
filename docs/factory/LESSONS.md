@@ -53,11 +53,11 @@ date: 2026-12-01
 cause: ci-surface-and-exam-two-prs
 root cause: Exam integrity keeps the exam and the CI scripts apart so one PR cannot weaken the judge and the test together, and an exam that pins a number the code changes is red in one order or the other.
 what happened: The shard-count change needed a transitional exam that accepts 4 or 8. The incident-gate script had to move out of `scripts/ci/`.
-links: D181, D204, D217
+links: D181, D204, D217, D257
 rule: Plan two PRs from the start for `ci.yml` and `scripts/ci` changes: the CI change first, then its exam. Use a transitional exam for a pinned number.
 enforced by: detected by the pinned reusable exam-integrity check in CI with `ci-paths`, which refuses the mixed PR; the two-PR plan itself is prose
 status: enforced
-count: 3
+count: 4
 
 ## L6 · Merged docker cases can turn main red with no failed test
 date: 2026-12-01
