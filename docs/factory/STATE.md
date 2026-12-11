@@ -3,6 +3,8 @@
 **This is the resume point.** Any session that runs the factory reads this first and rewrites it as it works. Keep it short: it is a dashboard, not a log (the log is git history and the issues).
 
 ## Now
+**Pass lf-m2x6 (laptop, 08:26 UTC 2026-12-11) in progress.** Stole factory #451 (PR #498, CI green at b09c20f, reviewer round 1 running) and #449 (implementer fixing the replaced-PR control in `C:/projects/factory-449`) from lf-k9w4. Claimed **LF #859** (`f/859-course-gate-followups`, `C:/projects/lf-859`, exam-writer running). Pick: LF #842 waits for 2026-12-12; e-sign #254 (UI feature) and #251 (needs a prune of `oauth_clients`, likely a migration = protected path) too large for this pass; factory #134 owner trial; #439 too large for the time left; #445, #452, #457 overlap in-flight files (`docs/tools.md`, `retro.py`, `merge_gate.py`); #461 large.
+
 **Pass lf-k9w4 (laptop, 06:26-~08:10 UTC 2026-12-11) stopped at the time budget with 2 merges: factory #495 (#438, cc38dc7) and #494 (#446, 6ed7717).** Both issues closed with evidence. Pending closes: none.
 
 Resume, in-flight first (claims lf-k9w4; take over with --steal):
