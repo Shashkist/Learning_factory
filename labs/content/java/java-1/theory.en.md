@@ -109,7 +109,7 @@ This prints `-2147483648`, then `2147483648`. This is called **overflow**. For b
 
 Picture two sheets of paper with the same words written on them. The question "is it the very same sheet?" has the answer no. The question "is the writing the same?" has the answer yes.
 
-For objects such as `String`, these are two different questions. `==` asks "is it the very same object?". `equals` asks "are the letters the same?".
+For objects such as `String`, these are two different questions. `==` asks "is it the very same object?". `equals` asks "are the letters the same, in the same order?".
 
 ```java
 String a = new String("java");
