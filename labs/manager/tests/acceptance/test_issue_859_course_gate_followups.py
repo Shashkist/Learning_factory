@@ -1,7 +1,8 @@
 """Exam for #859: course gate follow-ups (review of #832).
 
 Criteria:
-1. The course CHECK list in migrations/010_course.sql equals app.content.COURSES.
+1. The newest course CHECK list across migrations/*.sql is never wider than
+   app.content.COURSES and holds the default course (D256, amends D255).
 2. The docs say a new course ships in code before its migration, and why
    (deploy.sh rollback never undoes a migration; sessions.student_course maps an
    unknown course to the default course).
@@ -30,21 +31,86 @@ REPO = MANAGER.parents[1]
 MIGRATION = MANAGER / "migrations" / "010_course.sql"
 
 
-# 1. CHECK list equals COURSES ------------------------------------------------
+# 1. CHECK list never wider than COURSES -------------------------------------
+# D256: the newest `check (course in (...))` across the migrations (file-name order)
+# is a subset of COURSES, holds the default course, and has no duplicates. A course
+# may sit in COURSES before its migration (code ships first, D255).
+
+_CHECK_RE = re.compile(r"check\s*\(\s*course\s+in\s*\(([^)]*)\)\s*\)", re.IGNORECASE)
+
+
+def _newest_check_list(folder: Path) -> list[str]:
+    found: list[str] = []
+    for f in sorted(folder.glob("*.sql"), key=lambda p: p.name):
+        for m in _CHECK_RE.finditer(f.read_text(encoding="utf-8")):
+            found = re.findall(r"'([^']*)'", m.group(1))
+    assert found, f"no `check (course in (...))` in any migration under {folder}"
+    return found
+
+
+def _assert_check_guard(folder: Path, courses: tuple[str, ...], default: str) -> None:
+    listed = _newest_check_list(folder)
+    assert len(listed) == len(set(listed)), "duplicate course in the CHECK list"
+    extra = set(listed) - set(courses)
+    assert not extra, f"the CHECK list allows courses the code does not know: {sorted(extra)}"
+    assert default in listed, "the CHECK list does not contain the default course"
 
 
 def _check_list() -> list[str]:
-    sql = MIGRATION.read_text(encoding="utf-8")
-    m = re.search(r"check\s*\(\s*course\s+in\s*\(([^)]*)\)\s*\)", sql, re.IGNORECASE)
-    assert m, "010_course.sql has no `check (course in (...))`"
-    return re.findall(r"'([^']*)'", m.group(1))
+    return _newest_check_list(MANAGER / "migrations")
 
 
-def test_course_check_list_equals_courses() -> None:
-    listed = _check_list()
-    assert listed, "the CHECK list is empty"
-    assert len(listed) == len(set(listed)), "duplicate course in the CHECK list"
-    assert set(listed) == set(content.COURSES)
+def test_course_check_list_is_never_wider_than_courses() -> None:
+    _assert_check_guard(MANAGER / "migrations", tuple(content.COURSES), content.DEFAULT_COURSE)
+
+
+def _write(folder: Path, name: str, courses: list[str]) -> None:
+    items = ", ".join(f"'{c}'" for c in courses)
+    (folder / name).write_text(
+        f"alter table students add constraint c check (course in ({items}));\n",
+        encoding="utf-8",
+    )
+
+
+def test_guard_with_only_010_the_real_list_passes(tmp_path: Path) -> None:
+    (tmp_path / "010_course.sql").write_text(
+        MIGRATION.read_text(encoding="utf-8"), encoding="utf-8"
+    )
+    _assert_check_guard(tmp_path, tuple(content.COURSES), content.DEFAULT_COURSE)
+
+
+def test_guard_refuses_a_later_migration_widening_past_courses(tmp_path: Path) -> None:
+    (tmp_path / "010_course.sql").write_text(
+        MIGRATION.read_text(encoding="utf-8"), encoding="utf-8"
+    )
+    _write(tmp_path, "013_python.sql", [*content.COURSES, "python"])
+    with pytest.raises(AssertionError):
+        _assert_check_guard(tmp_path, tuple(content.COURSES), content.DEFAULT_COURSE)
+
+
+def test_guard_accepts_courses_ahead_of_the_migrations(tmp_path: Path) -> None:
+    (tmp_path / "010_course.sql").write_text(
+        MIGRATION.read_text(encoding="utf-8"), encoding="utf-8"
+    )
+    _assert_check_guard(tmp_path, (*content.COURSES, "python"), content.DEFAULT_COURSE)
+
+
+def test_guard_refuses_a_list_missing_the_default_course(tmp_path: Path) -> None:
+    _write(tmp_path, "010_course.sql", [c for c in content.COURSES if c != content.DEFAULT_COURSE])
+    with pytest.raises(AssertionError):
+        _assert_check_guard(tmp_path, tuple(content.COURSES), content.DEFAULT_COURSE)
+
+
+def test_guard_refuses_duplicates(tmp_path: Path) -> None:
+    _write(tmp_path, "010_course.sql", [*content.COURSES, content.DEFAULT_COURSE])
+    with pytest.raises(AssertionError):
+        _assert_check_guard(tmp_path, tuple(content.COURSES), content.DEFAULT_COURSE)
+
+
+def test_guard_newest_definition_wins_over_an_older_wide_one(tmp_path: Path) -> None:
+    _write(tmp_path, "010_course.sql", [*content.COURSES, "python"])
+    _write(tmp_path, "013_narrow.sql", list(content.COURSES))
+    _assert_check_guard(tmp_path, tuple(content.COURSES), content.DEFAULT_COURSE)
 
 
 def test_default_course_is_allowed_by_the_check_and_the_column_default() -> None:
