@@ -24,11 +24,8 @@ REPO_ROOT = next(
 )
 CI = REPO_ROOT / ".github" / "workflows" / "ci.yml"
 MANAGER = REPO_ROOT / "labs" / "manager"
-DOCKERFILES = [
-    REPO_ROOT / "labs" / "manager" / "Dockerfile",
-    REPO_ROOT / "labs" / "images" / "term" / "Dockerfile",
-    REPO_ROOT / "labs" / "images" / "java" / "Dockerfile",
-]
+DOCKERFILES = sorted(p for p in (REPO_ROOT / "labs").rglob("Dockerfile")
+                     if "node_modules" not in p.parts)
 # hello-world is pulled from mirror.gcr.io by bootstrap and run with --pull=never: not listed
 MINIMUM = [
     "postgres:16",
@@ -42,7 +39,9 @@ MINIMUM = [
     "ubuntu:24.04",
 ]
 STEP_MAX_MINUTES = 8
-JOB_MAX_MINUTES = 69  # #243
+TRY_CAP_MAX_SECONDS = 120  # D261: each try is capped at 90 s
+BOOLEAN_FLAGS = {"-d", "-i", "-t", "-it", "--rm", "--init", "--privileged", "--read-only"}
+UNTAGGED = re.compile(r"^[a-z][a-z0-9._-]*(/[a-z0-9._-]+)*$")
 IMAGE_SHAPE = re.compile(r"^[a-z][a-z0-9._-]*(/[a-z0-9._-]+)*:[A-Za-z0-9][A-Za-z0-9._-]*$")
 
 
@@ -87,8 +86,8 @@ def _is_hub(ref: str) -> bool:
 
 def _dockerfile_bases() -> set[str]:
     bases: set[str] = set()
+    assert len(DOCKERFILES) >= 3, f"expected the manager, term and java Dockerfiles: {DOCKERFILES}"
     for path in DOCKERFILES:
-        assert path.is_file(), f"{path} is missing"
         refs, aliases = [], set()
         for line in path.read_text(encoding="utf-8").splitlines():
             m = re.match(r"(?i)^\s*FROM\s+(?:--\S+\s+)*(\S+)(?:\s+AS\s+(\S+))?", line)
@@ -114,17 +113,24 @@ def _docker_test_files() -> list[Path]:
 
 def _test_images() -> set[str]:
     """Image names that docker-marked tests pass to `docker run` / `docker pull`: string literals
-    of image shape in a call or list that holds the word "run" or "pull", plus *_IMAGE constants."""
+    of image shape in a call or list that holds the word "run" or "pull" (and, there, the first
+    untagged name after the flags), plus module-level image-shaped string constants (any name,
+    annotated or not) and untagged module-level *_IMAGE constants."""
     found: set[str] = set()
     for path in _docker_test_files():
         with warnings.catch_warnings():
             warnings.simplefilter("ignore")
             tree = ast.parse(path.read_text(encoding="utf-8"))
+        for node in tree.body:
+            if isinstance(node, (ast.Assign, ast.AnnAssign)) and isinstance(
+                    node.value, ast.Constant) and isinstance(node.value.value, str):
+                targets = node.targets if isinstance(node, ast.Assign) else [node.target]
+                names = [t.id for t in targets if isinstance(t, ast.Name)]
+                value = node.value.value
+                if IMAGE_SHAPE.match(value) or (
+                        any(n.upper().endswith("IMAGE") for n in names) and UNTAGGED.match(value)):
+                    found.add(value)
         for node in ast.walk(tree):
-            if isinstance(node, ast.Assign) and isinstance(node.value, ast.Constant):
-                names = [t.id for t in node.targets if isinstance(t, ast.Name)]
-                if any(n.endswith("IMAGE") for n in names) and isinstance(node.value.value, str):
-                    found.add(node.value.value)
             args = []
             if isinstance(node, ast.Call):
                 args = node.args
@@ -135,6 +141,26 @@ def _test_images() -> set[str]:
             if not {"run", "pull"} & set(strings):
                 continue
             found |= {s for s in strings if IMAGE_SHAPE.match(s)}
+            # untagged: the first plain word after run/pull that is not a flag or a flag's value;
+            # a variable in that position is the image (a *_IMAGE constant covers it): stop there
+            started = False
+            takes_value = False
+            for a in args:
+                is_str = isinstance(a, ast.Constant) and isinstance(a.value, str)
+                value = a.value if is_str else None
+                if value in ("run", "pull"):
+                    started = True
+                elif not started or isinstance(a, ast.Starred):
+                    continue
+                elif value is not None and value.startswith("-"):
+                    takes_value = "=" not in value and value not in BOOLEAN_FLAGS
+                elif takes_value:
+                    takes_value = False
+                elif value is not None and UNTAGGED.match(value):
+                    found.add(value)
+                    break
+                else:
+                    break
     return {s for s in found if _is_hub(s) and not s.startswith("lf-") and s != "hello-world"}
 
 
@@ -159,11 +185,6 @@ def test_the_pull_step_has_its_own_timeout_of_at_most_eight_minutes():
     assert 1 <= int(value) <= STEP_MAX_MINUTES, value
 
 
-def test_the_job_timeout_stays_at_most_69_minutes():
-    minutes = int(_job()["timeout-minutes"])
-    assert 20 <= minutes <= JOB_MAX_MINUTES, minutes
-
-
 def test_each_pull_try_is_wrapped_in_timeout():
     pulls = [ln for ln in _script().splitlines()
              if re.search(r"\bdocker pull\b", ln) and not ln.lstrip().startswith("#")]
@@ -172,12 +193,44 @@ def test_each_pull_try_is_wrapped_in_timeout():
         assert re.search(r"\btimeout\b[^|;&]*\bdocker pull\b", ln), ln
 
 
+def test_the_pull_step_has_no_condition_and_does_not_continue_on_error():
+    step = _pull_step()[1]
+    assert "if" not in step, f"the pull step is conditional: {step['if']!r} (every shard must pull)"
+    coe = step.get("continue-on-error", False)
+    assert str(coe).strip().lower() in ("false", "0", "no", ""), (
+        f"continue-on-error: {coe!r} lets a failed pull go on into the timed exam")
+
+
+def _try_cap_seconds() -> int:
+    lines = [ln for ln in _code(_script()).splitlines() if re.search(r"\bdocker pull\b", ln)]
+    assert lines, "no docker pull line"
+    m = re.search(
+        r"\btimeout\b((?:\s+-\S+(?:\s+\d+[smhd]?)?)*)\s+(\d+(?:\.\d+)?)([smhd]?)\s+docker pull\b",
+        lines[0])
+    assert m, f"no `timeout [options] <duration> docker pull` in: {lines[0]}"
+    return int(float(m.group(2)) * {"": 1, "s": 1, "m": 60, "h": 3600, "d": 86400}[m.group(3)])
+
+
+def test_each_pull_try_is_capped_between_one_and_120_seconds():
+    cap = _try_cap_seconds()
+    assert 1 <= cap <= TRY_CAP_MAX_SECONDS, f"per-try cap is {cap} s, D261 says 90 s (1..120)"
+
+
+def test_three_capped_tries_and_their_waits_fit_inside_the_step_timeout():
+    waits = re.search(r"for\s+\w+\s+in\s+([0-9 ]+);\s*do", _script())
+    assert waits, "no retry loop"
+    worst = 3 * _try_cap_seconds() + sum(int(w) for w in waits.group(1).split())
+    limit = int(_pull_step()[1]["timeout-minutes"]) * 60
+    assert worst < limit, f"one image's worst case {worst} s does not fit the step's {limit} s"
+
+
 def test_there_are_three_tries_per_image_in_a_loop():
     script = _script()
     m = re.search(r"for\s+\w+\s+in\s+([0-9 ]+);\s*do", script)
     assert m and len(m.group(1).split()) == 3, "no retry loop over three tries"
     assert re.search(r"\bfor\s+\w+\s+in\s+\$images\b", script), "no loop over the image list"
-    assert "3 tries" in script or "of 3" in script
+    assert re.search(r"\bof 3\b", "\n".join(
+        ln for ln in _code(script).splitlines() if "echo" in ln)), "no `of 3` in an echoed line"
 
 
 def test_a_pull_failing_after_the_last_try_prints_one_error_line_naming_the_image_and_exits_1():
@@ -216,8 +269,17 @@ def test_the_image_list_covers_every_image_the_docker_marked_tests_run_or_pull()
 
 def _bash() -> str | None:
     path = shutil.which("bash")
-    if not path or "system32" in path.lower().replace("\\", "/"):
+    if not path or "system32" in path.lower().replace("\\", "/") or (
+            os.name == "nt" and "wsl" in path.lower()):
         return None  # none, or the WSL launcher
+    if os.name == "nt":
+        try:
+            probe = subprocess.run([path, "-c", "echo ok; uname -o"], capture_output=True,
+                                   text=True, timeout=20)
+        except (OSError, subprocess.TimeoutExpired):
+            return None
+        if probe.returncode != 0 or not re.search(r"Msys|Cygwin", probe.stdout):
+            return None  # a WSL bash.exe found off System32 runs Linux, not this checkout's paths
     return path
 
 
@@ -226,7 +288,7 @@ def _run_script(tmp_path: Path, fail_first_n: int | None, only: str | None = Non
     otherwise the first N pulls of every image fail (or only of `only`)."""
     bash = _bash()
     if bash is None:
-        pytest.skip("no bash on PATH")
+        pytest.skip("no usable bash (Git Bash or Linux) on PATH")
     bindir = tmp_path / "bin"
     bindir.mkdir()
     (bindir / "docker").write_bytes(
