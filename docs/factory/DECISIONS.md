@@ -2711,3 +2711,12 @@ Decides: #942 round 3
 
 Decides: #942 round 3
 Decides: #942 round 4
+
+## D265 · e-sign: factory PRs get the two exam checks the merge gate reads (e-sign #262), held for the owner because workflows are a protected path
+
+**Decision (2026-12-20, pass lf-q7d3).** e-sign was connected (#258) without the `exam-integrity / exam-integrity` and `acceptance / gate` checks, so the merge gate holds every e-sign factory PR (#260: `HOLD: exam-integrity has not run`, `HOLD: acceptance / gate has not run`). The factory opens **e-sign PR #263** (#262): a `Factory exam` workflow that calls Shashkist/factory's `exam-integrity.yml` and `junit-gate.yml` at v0.4.0 (4f0a202c), exam paths `web/tests/acceptance/**`, CI surface `.github/workflows/**` and `web/vitest.acceptance.config.ts`, and a vitest config that runs only the acceptance tests. e-sign's CLAUDE.md holds `.github/workflows/**` for the owner, so the owner merges #263 (OWNER O43). Until then e-sign PRs wait at the gate with their review done; the factory does not merge around the gate. The #254 exam was moved to an exam-only commit on `f/254-review-page-edit-2` (d1b4d9b) because its first exam commit also changed `web/vitest.config.ts`, which the new check refuses (L1). #254's exam allows overlapping boxes, because the browser's place step (`readManualPlacements`) clamps and never refuses overlap.
+**Why.** The gate's exam checks are what keeps an exam from being weakened with its code; skipping them for one repository would make its merges unproven. The workflow is the smallest change that gives e-sign the same checks LF has.
+**Alternatives.** Merge e-sign PRs on the reviewer's APPROVE and the `test` job alone (no exam-integrity proof; the gate refuses). Run the exam inside the existing `deploy.yml` (also a protected path, and its job names are not the gate's).
+**Revert.** Close #263, or delete `.github/workflows/factory-exam.yml` and `web/vitest.acceptance.config.ts` after it merges.
+
+Decides: e-sign #262
