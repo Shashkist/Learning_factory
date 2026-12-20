@@ -212,21 +212,58 @@ def _seconds(text: str) -> float:
     return float(m.group(1)) * UNITS[m.group(2)]
 
 
+LONG_OPTIONS = ["--foreground", "--help", "--kill-after", "--preserve-status", "--signal",
+                "--verbose", "--version"]
+LONG_ALLOWED = {"--foreground", "--kill-after", "--preserve-status", "--signal", "--verbose"}
+
+
+ALLOWED_TEXT = ("allowed: -k/--kill-after, -s/--signal, --foreground, --preserve-status, "
+                "-v/--verbose")
+
+
+def _long_option(name: str) -> str:
+    """The one GNU long option `name` abbreviates (at least `--k`-long), or a failure."""
+    hits = [o for o in LONG_OPTIONS if len(name) >= 3 and o.startswith(name)]
+    assert len(hits) == 1 and hits[0] in LONG_ALLOWED, (
+        f"timeout option {name!r} is not one the exam can measure ({ALLOWED_TEXT})")
+    return hits[0]
+
+
 def _parse_timeout(tokens: list[str]) -> tuple[float, float]:
-    """(cap, kill-after grace) in seconds from the words after `timeout` up to the command."""
+    """(cap, kill-after grace) in seconds from the words after `timeout` up to the command.
+    Reads every GNU spelling of the kill-after grace; refuses any option it cannot measure."""
     grace, rest, i = 0.0, [], 0
+
+    def value(attached: str | None) -> str:
+        nonlocal i
+        if attached is not None:
+            i += 1
+            return attached
+        assert i + 1 < len(tokens), f"timeout option {tokens[i]!r} has no value"
+        i += 2
+        return tokens[i - 1]
+
     while i < len(tokens):
         t = tokens[i]
-        if t in ("-k", "--kill-after"):
-            grace = _seconds(tokens[i + 1])
-            i += 2
-        elif t.startswith("--kill-after="):
-            grace = _seconds(t.split("=", 1)[1])
-            i += 1
-        elif t in ("-s", "--signal"):
-            i += 2
-        elif t.startswith("-"):
-            i += 1
+        if t.startswith("--"):
+            name, eq, attached = t.partition("=")
+            option = _long_option(name)
+            if option in ("--kill-after", "--signal"):
+                v = value(attached if eq else None)
+                if option == "--kill-after":
+                    grace = _seconds(v)
+            else:
+                assert not eq, f"timeout option {t!r} takes no value"
+                i += 1
+        elif t.startswith("-") and len(t) > 1:
+            if t[:2] in ("-k", "-s"):
+                v = value(t[2:] or None)
+                if t[:2] == "-k":
+                    grace = _seconds(v)
+            else:
+                assert t == "-v", (
+                    f"timeout option {t!r} is not one the exam can measure ({ALLOWED_TEXT})")
+                i += 1
         else:
             rest.append(t)
             i += 1
@@ -363,6 +400,9 @@ def test_a_docker_that_always_fails_fails_the_step_with_one_error_naming_the_fir
     log = (tmp_path / "docker.log").read_text().splitlines()
     assert len(log) == 3, f"expected exactly 3 tries of the first image, saw {log}"
     assert all(first in ln for ln in log), log
+    waits = [float(a.rstrip("s")) for a in _log(tmp_path, "sleep.log")
+             if re.fullmatch(r"\d+(?:\.\d+)?s?", a)]
+    assert sum(waits) > 0, "the waits between tries add up to 0"
 
 
 def test_a_docker_failing_two_tries_still_pulls_every_image_and_the_step_passes(tmp_path):
@@ -394,7 +434,8 @@ def test_the_sleeps_and_timeouts_the_script_runs_fit_inside_the_step_timeout(tmp
     sleeps = _log(tmp_path, "sleep.log")
     assert sleeps, "the script never slept between tries"
     for arg in sleeps:
-        assert re.fullmatch(r"\d+", arg), f"sleep argument {arg!r} is not plain seconds"
+        assert re.fullmatch(r"\d+(?:\.\d+)?s?", arg), (
+            f"sleep argument {arg!r} is not a number of seconds (digits, optional s)")
     cap_lines = _log(tmp_path, "timeout.log")
     assert len(cap_lines) == 3, cap_lines
     limit = int(_pull_step()[1]["timeout-minutes"]) * 60
@@ -404,13 +445,8 @@ def test_the_sleeps_and_timeouts_the_script_runs_fit_inside_the_step_timeout(tmp
         cap, grace = _parse_timeout(words[:words.index("docker")])
         assert 1 <= cap <= TRY_CAP_MAX_SECONDS, ln
         worst += cap + grace
-    worst += sum(int(a) for a in sleeps)
+    worst += sum(float(a.rstrip("s")) for a in sleeps)
     assert worst < limit, f"one image's measured worst case {worst} s vs the step's {limit} s"
-
-
-def test_the_tries_back_off_with_waits_that_add_up_to_more_than_zero(tmp_path):
-    _run_script(tmp_path, None)
-    assert sum(int(a) for a in _log(tmp_path, "sleep.log") if a.isdigit()) > 0
 
 
 def test_a_docker_that_always_succeeds_pulls_each_image_exactly_once(tmp_path):
