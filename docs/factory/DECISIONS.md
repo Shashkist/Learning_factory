@@ -2672,3 +2672,11 @@ Decides: #937 round 4
 **Revert.** Drop cases 27-28 and go back to `seq 3 26`.
 
 Decides: #937 round 5
+
+## D261 · #935: the public-image pre-pull step has its own time bound inside the 68-minute docker job
+
+**Decision (2026-12-20, pass lf-m7r2, PR #940 review round 1).** The pre-pull step of #935 pulls every Docker Hub image the docker exams and their in-test builds use, including `node:22.12-slim` and `python:3.12-slim` (the bases of `labs/manager/Dockerfile`, built inside the #13, #72 and #475 exams because the exam step sets no `LF_MANAGER_IMAGE`) and `ubuntu:24.04` (the base of the term and java images, whose pre-build retries only a timeout). Each try is capped at 90 s and the step at `timeout-minutes: 8`. That time comes out of the pre-build's 26-minute share of D257 amendment 4's 68-minute job budget (observed pre-builds 73-134 s), so `timeout-minutes: 68` and the 40-minute pytest bound stay as they are. A step that hits its 8 minutes fails with the step named, outside the timed exam, which is criterion 2's intent.
+**Alternatives.** Pre-build the manager image once and pass `LF_MANAGER_IMAGE` (a larger change, and it changes what three exams build; a follow-up if Hub errors keep hitting that build); raise the job timeout (the #243 ceiling is 69 minutes, no room).
+**Revert.** Drop the step's `timeout-minutes` and the 90 s cap; the job budget then needs its own amendment.
+
+Decides: #940 round 1
