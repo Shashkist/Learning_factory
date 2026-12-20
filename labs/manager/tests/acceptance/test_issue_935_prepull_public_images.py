@@ -395,11 +395,11 @@ def test_the_sleeps_and_timeouts_the_script_runs_fit_inside_the_step_timeout(tmp
     assert sleeps, "the script never slept between tries"
     for arg in sleeps:
         assert re.fullmatch(r"\d+", arg), f"sleep argument {arg!r} is not plain seconds"
-    timeouts = _log(tmp_path, "timeout.log")
-    assert len(timeouts) == 3, timeouts
+    cap_lines = _log(tmp_path, "timeout.log")
+    assert len(cap_lines) == 3, cap_lines
     limit = int(_pull_step()[1]["timeout-minutes"]) * 60
     worst = 0.0
-    for ln in timeouts:
+    for ln in cap_lines:
         words = ln.split()
         cap, grace = _parse_timeout(words[:words.index("docker")])
         assert 1 <= cap <= TRY_CAP_MAX_SECONDS, ln
