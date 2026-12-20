@@ -68,7 +68,7 @@ System.out.println(scores.length);
 scores[1] = 10;
 ```
 
-The type `int[]` means "an array of `int`". The first line makes an array of three numbers. The next two lines print `7` (the first item has index 0) and `3`. The last line replaces the second item, `9`, with `10`. Note that `length` has no parentheses here. You can also make an empty array with `new int[3]`: three lockers, each holding 0.
+The type `int[]` means "an array of `int`". The first line makes an array of three numbers. The next two lines print `7` (the first item has index 0) and `3`. The last line replaces the second item, `9`, with `10`. Note that `length` has no parentheses here. You can also make an array with `new int[3]`: three lockers, and Java puts 0 in each of them until you store something else.
 
 A `for` loop is the natural way to walk along an array, with the index as the counter:
 
@@ -111,7 +111,7 @@ Run `java Main 4 5` and it prints `9`. A negative number such as `-5` and a numb
 
 ## The common mistakes
 
-None of these gets a message from the compiler. The program starts, and then it crashes or answers wrongly.
+The compiler accepts all three of these. The program starts, and then it crashes, answers wrongly, or (mistake 3) quietly drops a result.
 
 ### Mistake 1: an index past the end
 
@@ -134,7 +134,7 @@ Java stops the program with `ArrayIndexOutOfBoundsException: Index 3 out of boun
 add(2, 3);
 ```
 
-This line calls the method and then forgets the answer, so nothing visible happens. If you want to see the value, store it in a variable or print it: `System.out.println(add(2, 3));`. A method that should give back a value must also reach a `return` on every path, or the compiler complains.
+This line calls the method and then forgets the answer, so inside a `Main.java` file nothing visible happens. (In `jshell` you would see `$1 ==> 5`, because jshell shows every value for you.) If you want to see the value, store it in a variable or print it: `System.out.println(add(2, 3));`. A method that should give back a value must also reach a `return` on every path, or the compiler complains.
 
 ## In this lab
 
