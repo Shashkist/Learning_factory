@@ -1,0 +1,1 @@
+Think of a shopping receipt: you start with a total of 0 and add each price as you go. Here the prices are the words in `args`. Start by walking along the array with a `for` loop, from index 0 while the index is less than `args.length`, and add each word to the total (words are text, so turn each one into a number with `Integer.parseInt` first).

@@ -1,0 +1,1 @@
+Do the two parts one at a time. First fill the array: loop over `args`, and put `Integer.parseInt` of each word in the same place of `numbers`. Then the method: the first number is the champion for now, and every number that beats it becomes the new champion.
