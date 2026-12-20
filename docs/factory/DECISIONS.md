@@ -2693,11 +2693,11 @@ The PR body is corrected (finding 6). A fresh reviewer verifies the new head, an
 
 Decides: #942 round 2
 
-## D263 · #935: #942 merges at fde7b0f although its round 2 check said CHANGES; the option spellings move to #947
+## D263 · #935: review round 3 of #942 (past the limit, D36) closes the timeout option family with an allowlist; #947 lands in the same PR
 
-**Decision (2026-12-20, pass lf-b6q4).** The fresh check of D262's commit (Review round 2: CHANGES at fde7b0f) found one more spelling of round 2's gap: `_parse_timeout` skips options it does not know, so `timeout -k3600 90s` and `timeout --kill=3600 90s` read the kill-after grace as 0. Every round 1 and round 2 mutation now fails, the real ci.yml passes (worst case 340 s against the 480 s step bound), and all required checks are green. #942 is squash-merged as is. The gap and non-blocking findings 2-4 (`sleep "${wait}s"` refused, a duplicated script run, the PR body's case count) go to **#947** (p3, exam only), which asks for the general rule: every kill-after spelling and an allowlist of `timeout` options, with unknown options failing.
-**Why.** Round 2 was the last round (D36, L11). The step that shipped in #940 is correct; the gap only lets a future odd edit through, and the exam already catches the plain `-k 3600` form. A third exam round trip on #942 would not finish in this pass and has found a new spelling each time; an allowlist closes the family at once.
-**Alternatives.** One more exam-only commit and another fresh check (about 45 minutes, the third on this PR). Park #942 (leaves #935 open with its main part shipped).
-**Revert.** Land #947; or revert the squash commit of #942 (exam only, no code depends on it).
+**Decision (2026-12-20, pass lf-b6q4).** The fresh check of D262's commit (Review round 2: CHANGES at fde7b0f) found one more spelling of round 2's gap: `_parse_timeout` skips options it does not know, so `timeout -k3600 90s` and `timeout --kill=3600 90s` read the kill-after grace as 0. Every round 1 and round 2 mutation fails, the real ci.yml passes (worst case 340 s against the 480 s step bound), and all required checks are green. First decided as "merge as is, findings to #947"; that is withdrawn, because the merge gate takes only an APPROVE at the head and no reviewer gave one. Instead, one more exam-only commit on `f/935-prepull-exam` meets all of **#947** (the general rule, not the instance): every kill-after spelling GNU `timeout` accepts, an allowlist of `timeout` options with any other option failing, `sleep` with an `s` suffix accepted, the "waits add up to more than 0" assertion folded into the always-failing case. A fresh reviewer checks the new head; its verdict is posted as `Review round 3: APPROVE|CHANGES at <head>`, and this entry decides that round. The PR body gets `Closes #947`.
+**Why.** Round 2 was the last round (D36, L11). The step that shipped in #940 is correct; the gap only lets a future odd edit through. Each round so far found a new spelling of the same gap, so this round asks for the allowlist that closes the family. #942 is exam only, so no re-sequence is needed.
+**Alternatives.** Merge as is (the gate refuses without an APPROVE at the head). Park #942 and land #947 on its own (one more PR for the same file).
+**Revert.** Drop the commit; the exam goes back to fde7b0f and #947 reopens.
 
-Decides: #942 round 2
+Decides: #942 round 3
