@@ -1,0 +1,104 @@
+id: java-3
+title:
+  en: 'Java 3: methods, arrays and program arguments'
+  he: 'Java 3: מתודות, מערכים וארגומנטים לתוכנית'
+description:
+  en: Cut a program into methods and handle many values at once. You pass parameters and get a value back with return, give one name to several methods (overloading), keep a row of numbers in an array, and read the words typed after java Main with args and Integer.parseInt. The classic traps are an index past the end of an array and text that is not a number.
+  he: חותכים תוכנית למתודות ומטפלים בהרבה ערכים בבת אחת. מעבירים פרמטרים ומקבלים ערך חזרה עם return, נותנים שם אחד לכמה מתודות (העמסה), שומרים שורה של מספרים במערך, וקוראים את המילים שהוקלדו אחרי java Main באמצעות args ו-Integer.parseInt. המלכודות הקלאסיות הן אינדקס שחורג מסוף המערך וטקסט שאינו מספר.
+course: java
+image: java
+time_limit_min: 45
+internet: false
+allow_domains: []
+sudo: false
+status: published
+module: 1
+lesson: 3
+tasks:
+- id: 01-return-quiz
+  kind: quiz
+  question:
+    en: 'Java has the method static int add(int a, int b) { return a + b; } and runs System.out.println(add(2, 3) * add(1, 1));  What does it print?'
+    he: 'ב-Java יש את המתודה ‎static int add(int a, int b) { return a + b; }‎ והיא מריצה ‎System.out.println(add(2, 3) * add(1, 1));‎. מה היא מדפיסה?'
+  options:
+  - en: '5'
+    he: '‎5‎'
+  - en: '10'
+    he: '‎10‎'
+  - en: '12'
+    he: '‎12‎'
+  - en: Nothing, it does not compile
+    he: כלום, זה לא מתקמפל
+  correct: 1
+- id: 02-sum-args
+  kind: hands-on
+  checklist:
+  - en: The file sumargs/Main.java exists
+    he: הקובץ ‎sumargs/Main.java‎ קיים
+  - en: Main compiles and finishes for every list of numbers
+    he: ‎Main‎ מתקמפלת ומסתיימת לכל רשימת מספרים
+  - en: Main 1 2 3 prints something
+    he: ‎Main 1 2 3‎ מדפיסה משהו
+  - en: Main 1 2 3 prints one line only, the final total
+    he: ‎Main 1 2 3‎ מדפיסה שורה אחת בלבד, הסכום הסופי
+  - en: The numbers are added, not joined as text (Main 1 2 3 does not print 123)
+    he: המספרים מחוברים ולא מודבקים כטקסט (‎Main 1 2 3‎ לא מדפיסה ‎123‎)
+  - en: The first number counts (Main 5 0 prints 5)
+    he: המספר הראשון נספר (‎Main 5 0‎ מדפיסה ‎5‎)
+  - en: The last number counts (Main 0 5 prints 5)
+    he: המספר האחרון נספר (‎Main 0 5‎ מדפיסה ‎5‎)
+  - en: Any amount of numbers works (Main 7 prints 7, Main 1 2 3 prints 6)
+    he: כל כמות של מספרים עובדת (‎Main 7‎ מדפיסה ‎7‎, ‎Main 1 2 3‎ מדפיסה ‎6‎)
+  - en: Long and negative numbers work (Main 10 20 12 prints 42, Main -5 8 prints 3)
+    he: מספרים ארוכים ושליליים עובדים (‎Main 10 20 12‎ מדפיסה ‎42‎, ‎Main -5 8‎ מדפיסה ‎3‎)
+- id: 03-overload-quiz
+  kind: quiz
+  question:
+    en: 'A class has two methods with the same name (an overload): static String kind(int x) { return "int"; } and static String kind(double x) { return "double"; }  Java runs System.out.println(kind(7) + kind(7.5));  What does it print?'
+    he: 'במחלקה יש שתי מתודות עם אותו שם (העמסה): ‎static String kind(int x) { return "int"; }‎ ו-‎static String kind(double x) { return "double"; }‎. Java מריצה ‎System.out.println(kind(7) + kind(7.5));‎. מה היא מדפיסה?'
+  options:
+  - en: intdouble
+    he: '‎intdouble‎'
+  - en: intint
+    he: '‎intint‎'
+  - en: doubledouble
+    he: '‎doubledouble‎'
+  - en: Nothing, two methods cannot have the same name
+    he: כלום, לשתי מתודות אסור שיהיה אותו שם
+  correct: 0
+- id: 04-largest
+  kind: hands-on
+  checklist:
+  - en: The file largest/Main.java exists
+    he: הקובץ ‎largest/Main.java‎ קיים
+  - en: Main compiles and finishes for every list of numbers
+    he: ‎Main‎ מתקמפלת ומסתיימת לכל רשימת מספרים
+  - en: Main 3 9 4 prints something
+    he: ‎Main 3 9 4‎ מדפיסה משהו
+  - en: The largest number is found (Main 3 9 4 prints 9)
+    he: המספר הגדול ביותר נמצא (‎Main 3 9 4‎ מדפיסה ‎9‎)
+  - en: The numbers are compared as numbers, not as text (Main 9 10 4 prints 10)
+    he: המספרים מושווים כמספרים ולא כטקסט (‎Main 9 10 4‎ מדפיסה ‎10‎)
+  - en: Negative numbers work (Main -5 -2 -9 prints -2)
+    he: מספרים שליליים עובדים (‎Main -5 -2 -9‎ מדפיסה ‎-2‎)
+  - en: The first number is looked at too (Main 9 3 4 prints 9)
+    he: גם המספר הראשון נבדק (‎Main 9 3 4‎ מדפיסה ‎9‎)
+  - en: One number alone works (Main 5 prints 5)
+    he: מספר אחד לבדו עובד (‎Main 5‎ מדפיסה ‎5‎)
+  - en: The last number is looked at too (Main 4 3 9 prints 9, Main 7 25 100 prints 100)
+    he: גם המספר האחרון נבדק (‎Main 4 3 9‎ מדפיסה ‎9‎, ‎Main 7 25 100‎ מדפיסה ‎100‎)
+- id: 05-array-quiz
+  kind: quiz
+  question:
+    en: 'Java runs: int[] a = {4, 8, 15}; System.out.println(a[1] + a.length);  What does it print?'
+    he: 'Java מריצה: ‎int[] a = {4, 8, 15}; System.out.println(a[1] + a.length);‎. מה היא מדפיסה?'
+  options:
+  - en: '7'
+    he: '‎7‎'
+  - en: '11'
+    he: '‎11‎'
+  - en: '12'
+    he: '‎12‎'
+  - en: It crashes with ArrayIndexOutOfBoundsException
+    he: היא קורסת עם ‎ArrayIndexOutOfBoundsException‎
+  correct: 1
