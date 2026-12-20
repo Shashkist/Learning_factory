@@ -439,21 +439,27 @@ jobs:
       - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
       - run: uv sync
       - name: Pull the public Docker Hub images the docker exams use, with retries
+        timeout-minutes: 8
         working-directory: .
         run: |
           # Incident #934: a Docker Hub 504 on postgres:16 and an auth error on postgres:16.4-alpine killed shard 2 in test setup.
           # Pulled here, outside the timed exam step, so a Hub failure is one line naming the image (#935).
           # List found by grepping labs/ for docker.io images the docker exams and unit tests start or pull at run time:
           # postgres:16 (the throwaway database of tests 8, 86, 88, 139, 167), postgres:16.4-alpine, nginx:1.27.3-alpine and
-          # curlimages/curl:8.10.1 (test_issue_13_deploy_docker.py), alpine:3.20 (test_issue_3_bootstrap.py), alpine (tests/unit/test_docker_runtime.py).
-          # Not listed: the ubuntu base of the lab images (built by the pre-build step below), hello-world (bootstrap.sh pulls it from mirror.gcr.io).
-          images="postgres:16 postgres:16.4-alpine nginx:1.27.3-alpine curlimages/curl:8.10.1 alpine:3.20 alpine:latest"
+          # curlimages/curl:8.10.1 (test_issue_13_deploy_docker.py), alpine:3.20 (test_issue_3_bootstrap.py), alpine (tests/unit/test_docker_runtime.py),
+          # node:22.12-slim and python:3.12-slim (the FROM lines of labs/manager/Dockerfile, built inside the timed exams 13, 475 and 72)
+          # and ubuntu:24.04 (the base of the term and java images, also pulled by the pre-build step, which retries only a timeout).
+          # Not listed: hello-world (bootstrap.sh pulls it from mirror.gcr.io).
+          # Budget: each try is capped at 90 s and the step at 8 min, inside the 68-minute job (2 setup + 26 pre-build + 40 pytest, D257/D261).
+          images="postgres:16 postgres:16.4-alpine nginx:1.27.3-alpine curlimages/curl:8.10.1 alpine:3.20 alpine:latest node:22.12-slim python:3.12-slim ubuntu:24.04"
           for img in $images; do
             ok=0
+            try=0
             for wait in 0 10 30; do
+              try=$((try + 1))
               sleep "$wait"
-              if timeout -k 10 3m docker pull -q "$img" >/dev/null; then ok=1; break; fi
-              echo "pull of $img failed, retrying"
+              if timeout -k 10 90s docker pull -q "$img" >/dev/null; then ok=1; break; fi
+              echo "pull of $img failed (try $try of 3)"
             done
             if [ "$ok" != 1 ]; then echo "::error::could not pull $img from Docker Hub after 3 tries"; exit 1; fi
           done
