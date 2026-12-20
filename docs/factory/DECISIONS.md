@@ -2680,3 +2680,15 @@ Decides: #937 round 5
 **Revert.** Drop the step's `timeout-minutes` and the 90 s cap; the job budget then needs its own amendment.
 
 Decides: #940 round 1
+
+## D262 · #935: review round 2 of #942 (the last) is fixed with one more exam-only commit, checked by a fresh reviewer
+
+**Decision (2026-12-20, pass lf-w5j3).** Review round 2 of #942 (CHANGES at e0360f68) found that the budget case reads the waits written in the loop, not the waits the script takes. `sleep "${wait}m"` and `timeout -k 3600 90s` pass all 24 cases. #942 is exam only, so the fix needs no re-sequence. The exam-writer adds one exam-only commit on `f/935-prepull-exam`, with these changes:
+1. The fake `sleep` and `timeout` log their arguments. The always-failing case requires each sleep to be a plain number of seconds, and 3 x (cap + kill-after) plus the logged sleeps to fit inside the step's `timeout-minutes`.
+2. Non-blocking findings 2-5: one pull per image when docker succeeds, waits that add up to more than 0, `timeout -s KILL` and `docker image pull` accepted, the cap checked on every pull line, one waits helper.
+The PR body is corrected (finding 6). A fresh reviewer verifies the new head, and its verdict is posted as `Review round 2: APPROVE|CHANGES at <new head>`. The merge gate runs with `--decisions` (L11).
+**Why.** The only blocking finding is the same budget rule as round 1's finding 2, and leaving it open would leave the #934 failure mode unpinned. A follow-up issue would cost more than the fix.
+**Alternatives.** Merge as is and open a follow-up (the exam would claim a budget it does not check). Re-sequence onto a `-2` branch (not needed for an exam-only PR).
+**Revert.** Drop the commit; the exam goes back to e0360f68.
+
+Decides: #942 round 2
