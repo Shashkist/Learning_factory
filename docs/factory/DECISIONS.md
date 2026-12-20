@@ -2701,3 +2701,13 @@ Decides: #942 round 2
 **Revert.** Drop the commit; the exam goes back to fde7b0f and #947 reopens.
 
 Decides: #942 round 3
+
+## D264 · #935: #942's verdicts are numbered by the real round (the fresh check of D262 is round 3, D263's round is round 4)
+
+**Decision (2026-12-20, pass lf-k8t2).** The merge gate needs strictly increasing round numbers, and #942 carried two `Review round 2` verdicts (e0360f68 and the fresh check of D262's commit at fde7b0f). The verdict at fde7b0f is renumbered `Review round 3: CHANGES`, and the approval at 4bd31e9a is posted as `Review round 4: APPROVE`. Each edited comment says it was renumbered. D262 asked for the round 3 check, and D263 asked for the round that is now round 4. No verdict, head or finding changes; only the numbers do.
+**Why.** The gate reads verdicts in posting order. A verifying check after a manager's fix is a review round of its own, so it takes the next number (the memory rule "number verdicts by the real round").
+**Alternatives.** Post fresh verdict comments: the gate would then read round 3 APPROVE followed by more verdicts and hold. Leave the numbers: the gate holds.
+**Revert.** Edit the two comments back. The PR is merged by then, so nothing else changes.
+
+Decides: #942 round 3
+Decides: #942 round 4
