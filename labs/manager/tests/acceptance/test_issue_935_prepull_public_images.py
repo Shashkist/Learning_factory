@@ -1,0 +1,282 @@
+"""Acceptance tests for issue #935 (D261): the docker job pulls the public Docker Hub images its
+exams need in one step before the timed work, with bounded retries, so a Hub outage (incident
+#934) is one line naming the image and not a failure deep in a shard. Non-docker: reads ci.yml
+and the repo, and runs the step's script against a fake `docker`.
+
+The steps are found by what they do, never by position or by "the first step that mentions X":
+the pull step is the one step of the docker job running `docker pull` (exactly one must exist),
+the timed work is every step that runs pytest or `docker build`. The image list is computed from
+the Dockerfiles and the docker-marked test sources; an explicit minimum list is kept on top.
+"""
+import ast
+import os
+import re
+import shutil
+import subprocess
+import warnings
+from pathlib import Path
+
+import pytest
+import yaml
+
+REPO_ROOT = next(
+    p for p in Path(__file__).resolve().parents if (p / "labs").is_dir() or (p / ".git").exists()
+)
+CI = REPO_ROOT / ".github" / "workflows" / "ci.yml"
+MANAGER = REPO_ROOT / "labs" / "manager"
+DOCKERFILES = [
+    REPO_ROOT / "labs" / "manager" / "Dockerfile",
+    REPO_ROOT / "labs" / "images" / "term" / "Dockerfile",
+    REPO_ROOT / "labs" / "images" / "java" / "Dockerfile",
+]
+# hello-world is pulled from mirror.gcr.io by bootstrap and run with --pull=never: not listed
+MINIMUM = [
+    "postgres:16",
+    "postgres:16.4-alpine",
+    "nginx:1.27.3-alpine",
+    "curlimages/curl:8.10.1",
+    "alpine:3.20",
+    "alpine",
+    "node:22.12-slim",
+    "python:3.12-slim",
+    "ubuntu:24.04",
+]
+STEP_MAX_MINUTES = 8
+JOB_MAX_MINUTES = 69  # #243
+IMAGE_SHAPE = re.compile(r"^[a-z][a-z0-9._-]*(/[a-z0-9._-]+)*:[A-Za-z0-9][A-Za-z0-9._-]*$")
+
+
+def _norm(image: str) -> str:
+    last = image.rsplit("/", 1)[-1]
+    return image if ":" in last else image + ":latest"
+
+
+def _job() -> dict:
+    return yaml.safe_load(CI.read_text(encoding="utf-8"))["jobs"]["docker"]
+
+
+def _steps() -> list[dict]:
+    return _job()["steps"]
+
+
+def _pull_step() -> tuple[int, dict]:
+    found = [(i, s) for i, s in enumerate(_steps())
+             if re.search(r"\bdocker pull\b", _code(s.get("run", "")))]
+    assert len(found) == 1, f"the docker job needs exactly one `docker pull` step, has {len(found)}"
+    return found[0]
+
+
+def _code(script: str) -> str:
+    return "\n".join(ln for ln in script.splitlines() if not ln.lstrip().startswith("#"))
+
+
+def _script() -> str:
+    return _pull_step()[1]["run"]
+
+
+def _listed_images() -> list[str]:
+    m = re.search(r'^\s*images="([^"]+)"', _script(), re.M)
+    assert m, 'the pull step has no `images="..."` list'
+    return m.group(1).split()
+
+
+def _is_hub(ref: str) -> bool:
+    first = ref.split("/", 1)[0]
+    return not ("/" in ref and ("." in first or ":" in first or first == "localhost"))
+
+
+def _dockerfile_bases() -> set[str]:
+    bases: set[str] = set()
+    for path in DOCKERFILES:
+        assert path.is_file(), f"{path} is missing"
+        refs, aliases = [], set()
+        for line in path.read_text(encoding="utf-8").splitlines():
+            m = re.match(r"(?i)^\s*FROM\s+(?:--\S+\s+)*(\S+)(?:\s+AS\s+(\S+))?", line)
+            if m:
+                refs.append(m.group(1))
+                if m.group(2):
+                    aliases.add(m.group(2).lower())
+        bases |= {_norm(r) for r in refs
+                  if r.lower() not in aliases and _is_hub(r) and "$" not in r}
+    return bases
+
+
+def _docker_test_files() -> list[Path]:
+    out = []
+    for path in sorted((MANAGER / "tests").rglob("*.py")):
+        if path.name == Path(__file__).name:
+            continue
+        text = path.read_text(encoding="utf-8")
+        if re.search(r"pytest\.mark\.docker|pytestmark\s*=.*docker", text):
+            out.append(path)
+    return out
+
+
+def _test_images() -> set[str]:
+    """Image names that docker-marked tests pass to `docker run` / `docker pull`: string literals
+    of image shape in a call or list that holds the word "run" or "pull", plus *_IMAGE constants."""
+    found: set[str] = set()
+    for path in _docker_test_files():
+        with warnings.catch_warnings():
+            warnings.simplefilter("ignore")
+            tree = ast.parse(path.read_text(encoding="utf-8"))
+        for node in ast.walk(tree):
+            if isinstance(node, ast.Assign) and isinstance(node.value, ast.Constant):
+                names = [t.id for t in node.targets if isinstance(t, ast.Name)]
+                if any(n.endswith("IMAGE") for n in names) and isinstance(node.value.value, str):
+                    found.add(node.value.value)
+            args = []
+            if isinstance(node, ast.Call):
+                args = node.args
+            elif isinstance(node, ast.List):
+                args = node.elts
+            strings = [a.value for a in args
+                       if isinstance(a, ast.Constant) and isinstance(a.value, str)]
+            if not {"run", "pull"} & set(strings):
+                continue
+            found |= {s for s in strings if IMAGE_SHAPE.match(s)}
+    return {s for s in found if _is_hub(s) and not s.startswith("lf-") and s != "hello-world"}
+
+
+def test_the_pull_step_runs_before_the_unit_tests_the_prebuild_and_the_timed_pytest_step():
+    idx, _ = _pull_step()
+    timed = [i for i, s in enumerate(_steps())
+             if i != idx and re.search(r"\bpytest\b|\bdocker build\b", _code(s.get("run", "")))]
+    assert len(timed) >= 3, "expected the unit-test, pre-build and exam steps to be found"
+    assert idx < min(timed), f"pull step at {idx}, first timed step at {min(timed)}"
+
+
+def test_the_pytest_exam_step_is_found_once_and_keeps_its_40_minute_bound():
+    exams = [s for s in _steps()
+             if re.search(r"pytest\s+tests/acceptance", _code(s.get("run", "")))]
+    assert len(exams) == 1, f"{len(exams)} steps run the acceptance exam"
+    assert re.search(r"\btimeout\b[^\n]*\b40m\b[^\n]*\bpytest\b", exams[0]["run"]), exams[0]["run"]
+
+
+def test_the_pull_step_has_its_own_timeout_of_at_most_eight_minutes():
+    value = _pull_step()[1].get("timeout-minutes")
+    assert value is not None, "the pull step has no timeout-minutes"
+    assert 1 <= int(value) <= STEP_MAX_MINUTES, value
+
+
+def test_the_job_timeout_stays_at_most_69_minutes():
+    minutes = int(_job()["timeout-minutes"])
+    assert 20 <= minutes <= JOB_MAX_MINUTES, minutes
+
+
+def test_each_pull_try_is_wrapped_in_timeout():
+    pulls = [ln for ln in _script().splitlines()
+             if re.search(r"\bdocker pull\b", ln) and not ln.lstrip().startswith("#")]
+    assert pulls, "no docker pull line"
+    for ln in pulls:
+        assert re.search(r"\btimeout\b[^|;&]*\bdocker pull\b", ln), ln
+
+
+def test_there_are_three_tries_per_image_in_a_loop():
+    script = _script()
+    m = re.search(r"for\s+\w+\s+in\s+([0-9 ]+);\s*do", script)
+    assert m and len(m.group(1).split()) == 3, "no retry loop over three tries"
+    assert re.search(r"\bfor\s+\w+\s+in\s+\$images\b", script), "no loop over the image list"
+    assert "3 tries" in script or "of 3" in script
+
+
+def test_a_pull_failing_after_the_last_try_prints_one_error_line_naming_the_image_and_exits_1():
+    script = _script()
+    errors = [ln for ln in _code(script).splitlines() if "::error::" in ln]
+    assert len(errors) == 1, errors
+    assert re.search(r'::error::[^\n]*\$\{?img\}?', errors[0]), errors[0]
+    assert re.search(r"\bexit 1\b", errors[0]), "the error line does not end the step with exit 1"
+
+
+@pytest.mark.parametrize("image", MINIMUM)
+def test_the_image_list_holds_the_explicit_minimum(image):
+    assert _norm(image) in {_norm(i) for i in _listed_images()}, image
+
+
+def test_the_image_list_has_no_duplicates():
+    listed = [_norm(i) for i in _listed_images()]
+    assert len(listed) == len(set(listed)), listed
+
+
+def test_the_image_list_covers_every_docker_hub_base_of_the_three_dockerfiles():
+    bases = _dockerfile_bases()
+    assert {"node:22.12-slim", "python:3.12-slim", "ubuntu:24.04"} <= bases, bases
+    missing = bases - {_norm(i) for i in _listed_images()}
+    assert not missing, f"FROM bases not pulled: {sorted(missing)}"
+
+
+def test_the_image_list_covers_every_image_the_docker_marked_tests_run_or_pull():
+    used = _test_images()
+    assert {"postgres:16", "postgres:16.4-alpine", "nginx:1.27.3-alpine", "alpine:3.20"} <= used
+    missing = {_norm(u) for u in used} - {_norm(i) for i in _listed_images()}
+    assert not missing, f"images the docker tests run but the step does not pull: {sorted(missing)}"
+
+
+# --- run the script against a fake docker -------------------------------------------------
+
+def _bash() -> str | None:
+    path = shutil.which("bash")
+    if not path or "system32" in path.lower().replace("\\", "/"):
+        return None  # none, or the WSL launcher
+    return path
+
+
+def _run_script(tmp_path: Path, fail_first_n: int | None, only: str | None = None):
+    """Run the step's script under `bash -e` with a fake docker. fail_first_n None: always fails;
+    otherwise the first N pulls of every image fail (or only of `only`)."""
+    bash = _bash()
+    if bash is None:
+        pytest.skip("no bash on PATH")
+    bindir = tmp_path / "bin"
+    bindir.mkdir()
+    (bindir / "docker").write_bytes(
+        b'#!/bin/bash\n'
+        b'echo "$*" >> "$PWD/docker.log"\n'
+        b'img="${@: -1}"\n'
+        b'if [ "$FAIL_FIRST" = always ]; then echo "fake hub error" >&2; exit 1; fi\n'
+        b'if [ -n "$ONLY" ] && [ "$img" != "$ONLY" ]; then exit 0; fi\n'
+        b'n=$(grep -c -F -x -- "$*" "$PWD/docker.log")\n'
+        b'if [ "$n" -le "$FAIL_FIRST" ]; then echo "fake hub error" >&2; exit 1; fi\n'
+        b'exit 0\n')
+    (bindir / "timeout").write_bytes(
+        b'#!/bin/bash\n'
+        b'while [ "$#" -gt 0 ] && [ "$1" != docker ]; do shift; done\n'
+        b'exec "$@"\n')
+    (bindir / "sleep").write_bytes(b'#!/bin/bash\nexit 0\n')
+    (tmp_path / "step.sh").write_bytes(_script().replace("\r", "").encode("utf-8"))
+    (tmp_path / "docker.log").write_bytes(b"")
+    env = dict(os.environ, FAIL_FIRST="always" if fail_first_n is None else str(fail_first_n),
+               ONLY=only or "")
+    wrapper = 'export PATH="$PWD/bin:$PATH"; chmod +x bin/*; bash -e step.sh'
+    return subprocess.run([bash, "-c", wrapper], cwd=tmp_path, env=env, capture_output=True,
+                          text=True, timeout=60)
+
+
+def test_a_docker_that_always_fails_fails_the_step_with_one_error_naming_the_first_image(tmp_path):
+    first = _listed_images()[0]
+    res = _run_script(tmp_path, None)
+    assert res.returncode != 0, res.stdout
+    errors = [ln for ln in (res.stdout + res.stderr).splitlines() if "::error::" in ln]
+    assert len(errors) == 1, errors
+    assert first in errors[0], errors[0]
+    log = (tmp_path / "docker.log").read_text().splitlines()
+    assert len(log) == 3, f"expected exactly 3 tries of the first image, saw {log}"
+    assert all(first in ln for ln in log), log
+
+
+def test_a_docker_failing_two_tries_still_pulls_every_image_and_the_step_passes(tmp_path):
+    res = _run_script(tmp_path, 2)
+    assert res.returncode == 0, res.stdout + res.stderr
+    log = (tmp_path / "docker.log").read_text().splitlines()
+    for image in _listed_images():
+        assert sum(1 for ln in log if ln.split()[-1] == image) == 3, (image, log)
+    assert "::error::" not in res.stdout + res.stderr
+
+
+def test_a_later_image_failing_all_three_tries_is_the_one_named(tmp_path):
+    images = _listed_images()
+    last = images[-1]
+    res = _run_script(tmp_path, 3, only=last)
+    assert res.returncode != 0
+    errors = [ln for ln in (res.stdout + res.stderr).splitlines() if "::error::" in ln]
+    assert len(errors) == 1 and last in errors[0], errors
