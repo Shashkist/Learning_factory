@@ -1,0 +1,100 @@
+id: java-4
+title:
+  en: 'Java 4: classes and objects'
+  he: 'Java 4: מחלקות ואובייקטים'
+description:
+  en: Build your own types. You write a class with fields, give it a constructor that fills them, use this to tell a field from a parameter, hide the fields with private and read them through getters, share one counter between all objects with static, and make an object print itself with toString. The classic trap is a constructor that forgets this, so the field keeps its default value.
+  he: בונים סוגים משלכם. כותבים מחלקה עם שדות, נותנים לה בנאי שממלא אותם, משתמשים ב-this כדי להבדיל בין שדה לפרמטר, מסתירים את השדות עם private וקוראים אותם דרך getters, חולקים מונה אחד בין כל האובייקטים עם static, וגורמים לאובייקט להדפיס את עצמו עם toString. המלכודת הקלאסית היא בנאי ששוכח את this, ולכן השדה נשאר עם ערך ברירת המחדל.
+course: java
+image: java
+time_limit_min: 45
+internet: false
+allow_domains: []
+sudo: false
+status: published
+module: 2
+lesson: 4
+tasks:
+- id: 01-this-quiz
+  kind: quiz
+  question:
+    en: 'A class Pet has a field String name; and this constructor: Pet(String name) { name = name; }  Java runs Pet p = new Pet("Rex");  What does the field name of p hold, and what fixes it with this?'
+    he: 'למחלקה ‎Pet‎ יש שדה ‎String name;‎ ובנאי ‎Pet(String name) { name = name; }‎. Java מריצה ‎Pet p = new Pet("Rex");‎. מה מחזיק השדה ‎name‎ של ‎p‎, ומה מתקן אותו עם ‎this‎?'
+  options:
+  - en: 'null, and the line should be this.name = name;'
+    he: '‎null‎, והשורה צריכה להיות ‎this.name = name;‎'
+  - en: 'Rex, nothing needs fixing'
+    he: '‎Rex‎, אין מה לתקן'
+  - en: 'null, and the line should be name = this.name;'
+    he: '‎null‎, והשורה צריכה להיות ‎name = this.name;‎'
+  - en: Nothing, it does not compile
+    he: כלום, זה לא מתקמפל
+  correct: 0
+- id: 02-book
+  kind: hands-on
+  checklist:
+  - en: The file book/Book.java exists
+    he: הקובץ ‎book/Book.java‎ קיים
+  - en: Book.java and the given Main.java compile and finish for every book
+    he: ‎Book.java‎ ו-‎Main.java‎ שניתנה מתקמפלים ומסתיימים לכל ספר
+  - en: Main Dune 412 prints three lines
+    he: ‎Main Dune 412‎ מדפיסה שלוש שורות
+  - en: The constructor keeps the title and the pages (Main Dune 412 prints Dune and then 412 on lines 2 and 3)
+    he: הבנאי שומר את הכותרת ואת מספר העמודים (‎Main Dune 412‎ מדפיסה ‎Dune‎ ואחר כך ‎412‎ בשורות 2 ו-3)
+  - en: toString describes the book (Main Dune 412 prints Dune (412 pages) on line 1)
+    he: ‎toString‎ מתארת את הספר (‎Main Dune 412‎ מדפיסה ‎Dune (412 pages)‎ בשורה 1)
+  - en: Other books work too, not only the example
+    he: גם ספרים אחרים עובדים, לא רק הדוגמה
+  - en: The fields are private
+    he: השדות הם ‎private‎
+  - en: Every book keeps its own title and pages (no static fields)
+    he: כל ספר שומר כותרת ועמודים משלו (בלי שדות ‎static‎)
+- id: 03-static-quiz
+  kind: quiz
+  question:
+    en: 'A class has the field static int count = 0; and the constructor Counter() { count++; }  Java runs new Counter(); new Counter(); new Counter(); System.out.println(Counter.count);  What does it print?'
+    he: 'במחלקה יש את השדה ‎static int count = 0;‎ ואת הבנאי ‎Counter() { count++; }‎. Java מריצה ‎new Counter(); new Counter(); new Counter(); System.out.println(Counter.count);‎. מה היא מדפיסה?'
+  options:
+  - en: '0'
+    he: '‎0‎'
+  - en: '1'
+    he: '‎1‎'
+  - en: '3'
+    he: '‎3‎'
+  - en: Nothing, it does not compile
+    he: כלום, זה לא מתקמפל
+  correct: 2
+- id: 04-ticket
+  kind: hands-on
+  checklist:
+  - en: The file ticket/Ticket.java exists
+    he: הקובץ ‎ticket/Ticket.java‎ קיים
+  - en: Ticket.java and the given Main.java compile and finish for every list of owners
+    he: ‎Ticket.java‎ ו-‎Main.java‎ שניתנה מתקמפלים ומסתיימים לכל רשימת בעלים
+  - en: Main Dana Omer Noa prints three lines
+    he: ‎Main Dana Omer Noa‎ מדפיסה שלוש שורות
+  - en: Each ticket knows its owner (the lines of Main Dana Omer Noa end with Dana, Omer and Noa)
+    he: כל כרטיס מכיר את הבעלים שלו (השורות של ‎Main Dana Omer Noa‎ מסתיימות ב-‎Dana‎, ב-‎Omer‎ וב-‎Noa‎)
+  - en: The numbers go 1, 2, 3 (Main Dana Omer Noa prints Ticket #1 for Dana, Ticket #2 for Omer, Ticket #3 for Noa)
+    he: המספרים הם 1, 2, 3 (‎Main Dana Omer Noa‎ מדפיסה ‎Ticket #1 for Dana‎, ‎Ticket #2 for Omer‎, ‎Ticket #3 for Noa‎)
+  - en: The text is exactly Ticket #<number> for <owner>, with the same capital letters and spaces
+    he: הטקסט הוא בדיוק ‎Ticket #<number> for <owner>‎, עם אותן אותיות גדולות ואותם רווחים
+  - en: Other owners and longer lists work too, however many tickets there are
+    he: גם בעלים אחרים ורשימות ארוכות יותר עובדים, בכל כמות של כרטיסים
+  - en: The fields are private
+    he: השדות הם ‎private‎
+- id: 05-encapsulation-quiz
+  kind: quiz
+  question:
+    en: 'A class Account has the field private int balance; and a getter getBalance(). Another class runs Account a = new Account(); a.balance = 500;  What happens, and why do we hide fields this way (encapsulation)?'
+    he: 'למחלקה ‎Account‎ יש שדה ‎private int balance;‎ ו-getter בשם ‎getBalance()‎. מחלקה אחרת מריצה ‎Account a = new Account(); a.balance = 500;‎. מה קורה, ולמה מסתירים שדות כך (הכמסה)?'
+  options:
+  - en: 'It does not compile: only the class itself may touch a private field, so it can guard its own values'
+    he: 'זה לא מתקמפל: רק המחלקה עצמה רשאית לגעת בשדה ‎private‎, ולכן היא יכולה לשמור על הערכים שלה'
+  - en: 'It works and the balance is 500, because every field can be changed from anywhere'
+    he: 'זה עובד והיתרה היא 500, כי כל שדה אפשר לשנות מכל מקום'
+  - en: 'It compiles but crashes with an exception when the program runs'
+    he: 'זה מתקמפל אבל קורס עם חריגה כשהתוכנית רצה'
+  - en: 'It works, but the balance stays 0 because only getBalance() can set it'
+    he: 'זה עובד, אבל היתרה נשארת 0 כי רק ‎getBalance()‎ יכולה לקבוע אותה'
+  correct: 0
