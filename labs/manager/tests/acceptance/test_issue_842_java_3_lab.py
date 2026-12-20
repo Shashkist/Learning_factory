@@ -1306,3 +1306,301 @@ def test_docker_a_wrong_largest_answer_fails_a_behaviour_item_with_a_hint_about_
     # first or last returned, the smallest found, numbers compared as text, exactly two numbers,
     # a returned value never printed)
     _run_family(machine, "04-largest", fid, source, words, what)
+
+
+# ================================================================ round 1: more than three numbers
+
+# Round-1 review of the lab: both checks passed answers that handle up to three numbers, because
+# no check case had more than three numbers and every case was printed in the checklist. The cases
+# below pin the fix: a case of five or more numbers that the checklist does not show (java-2's
+# 02-fizz checks a case its checklist does not print in the same way), wrong answers that only look
+# at three numbers or that know the checklist by heart, and output with more than the number in it.
+
+# Every input the checklist of each task prints (read off lab.yaml): a "switch" answer knows these.
+SUM_CHECKLIST_CASES = {"1 2 3": 6, "5 0": 5, "0 5": 5, "7": 7, "10 20 12": 42, "-5 8": 3}
+LARGEST_CHECKLIST_CASES = {
+    "3 9 4": 9, "9 10 4": 10, "-5 -2 -9": -2, "9 3 4": 9, "5": 5, "4 3 9": 9, "7 25 100": 100,
+}
+# Beyond three numbers (the first two of each are the review's own examples).
+SUM_MORE_PROBES = [
+    "4 1 2 3 5", "5 3 2 1 4", "1 2 3 4", "4 3 2 1", "10 20 30 40 50 60", "-1 -2 -3 -4 -5 9",
+]
+LARGEST_MORE_PROBES = [
+    "1 8 2 3 4", "4 3 2 8 1", "1 9 2 3", "1 2 3 9", "9 2 3 1", "5 4 3 2 1", "1 2 3 4 5 6 7",
+]
+
+SUM_THREE_MUTANTS = [
+    (
+        "sums-the-first-three",
+        _edit(SUM_REF, "i < args.length;", "i < Math.min(3, args.length);"),
+        r"one|three|two|any|how many|every|all|each|length|more|ten|five|fixed|amount",
+        "adds args[0] to args[2] only, so Main 1 2 3 4 prints 6",
+    ),
+    (
+        "knows-the-checklist",
+        """public class Main {
+    public static void main(String[] args) {
+        switch (String.join(" ", args)) {
+            case "1 2 3": System.out.println(6); break;
+            case "5 0": System.out.println(5); break;
+            case "0 5": System.out.println(5); break;
+            case "7": System.out.println(7); break;
+            case "10 20 12": System.out.println(42); break;
+            case "-5 8": System.out.println(3); break;
+            default: System.out.println(0);
+        }
+    }
+}
+""",
+        r"one|three|two|any|how many|every|all|each|length|more|ten|five|fixed|amount|loop",
+        "switches on the inputs that the checklist prints and prints 0 for any other input",
+    ),
+]
+
+LARGEST_THREE_MUTANTS = [
+    (
+        "ends-and-middle-only",
+        _edit(
+            LARGEST_REF,
+            "System.out.println(largest(numbers));",
+            "System.out.println(Math.max(numbers[0], "
+            "Math.max(numbers[numbers.length / 2], numbers[numbers.length - 1])));",
+        ),
+        r"one|three|two|any|how many|every|all|each|length|more|ten|five|fixed|amount|array",
+        "takes the largest of the first, the middle and the last number: Main 1 9 2 3 prints 3",
+    ),
+    (
+        "compares-the-first-three",
+        _edit(LARGEST_REF, "i < numbers.length;", "i < Math.min(3, numbers.length);"),
+        r"one|three|two|any|how many|every|all|each|length|more|ten|five|fixed|amount|array",
+        "looks at the first three numbers only, so Main 1 2 3 9 prints 3",
+    ),
+    (
+        "knows-the-checklist",
+        """public class Main {
+    public static void main(String[] args) {
+        switch (String.join(" ", args)) {
+            case "3 9 4": System.out.println(9); break;
+            case "9 10 4": System.out.println(10); break;
+            case "-5 -2 -9": System.out.println(-2); break;
+            case "9 3 4": System.out.println(9); break;
+            case "5": System.out.println(5); break;
+            case "4 3 9": System.out.println(9); break;
+            case "7 25 100": System.out.println(100); break;
+            default: System.out.println(0);
+        }
+    }
+}
+""",
+        r"one|three|two|any|how many|every|all|each|length|more|ten|five|fixed|amount|array|loop",
+        "switches on the inputs that the checklist prints and prints 0 for any other input",
+    ),
+]
+
+
+def test_the_three_number_wrong_answers_are_valid_single_edits_of_the_references():
+    # catches: an exam edit that silently changed nothing, or two families with one source
+    for family, refs in ((SUM_THREE_MUTANTS, SUM_REF), (LARGEST_THREE_MUTANTS, LARGEST_REF)):
+        assert len({m[0] for m in family}) == len(family), "duplicate family id"
+        assert len({m[1] for m in family}) == len(family), "two families with one source"
+        for _id, src, words, what in family:
+            assert src != refs and "class Main" in src, _id
+            assert "static void main(String[] args)" in src and words and what, _id
+
+
+def _check_cases(tid: str) -> list[str]:
+    """The inputs that check.sh hands to lf-javacheck: the words after `printf "%s\\n"` up to the
+    redirect into the cases file, one case per word (a quoted word may hold several numbers)."""
+    import shlex
+
+    body = text(tdir(tid) / "check.sh")
+    found = re.findall(r'printf\s+"%s\\n"\s+(.*?)\s*>\s*"\$f"', body, flags=re.S)
+    assert found, f"{tid}: check.sh has no `printf \"%s\\n\" <cases> > \"$f\"` line with its cases"
+    cases: list[str] = []
+    for segment in found:
+        cases += shlex.split(segment)
+    assert cases, f"{tid}: check.sh lists no case"
+    return cases
+
+
+def _shown_in_checklist(tid: str, case: str) -> bool:
+    item = next(t for t in lab_data()["tasks"] if t["id"] == tid)
+    shown = " ".join(f"{e['en']} {e['he']}" for e in item["checklist"])
+    return bool(re.search(rf"Main {re.escape(case)}(?![\d-])", shown))
+
+
+@pytest.mark.parametrize("tid", list(TASK_FILE))
+def test_each_check_runs_at_least_one_case_of_five_or_more_numbers(tid):
+    # catches: a check whose longest case has three numbers (review round 1: a sum of args[0..2]
+    # and a largest of the first three passed every item); e.g. sum 4 1 2 3 5 -> 15
+    cases = _check_cases(tid)
+    longest = max(len(c.split()) for c in cases)
+    assert longest >= 5, f"{tid}: the longest case of check.sh has {longest} numbers: {cases}"
+
+
+@pytest.mark.parametrize("tid", list(TASK_FILE))
+def test_each_check_holds_an_any_amount_case_that_the_checklist_does_not_show(tid):
+    # catches: a check whose every case is printed in the checklist, so a student can answer the
+    # checklist by heart (the "switch" answer); a hidden case of five or more numbers makes the
+    # claim "any amount of numbers works" true (java-2's 02-fizz keeps such a case)
+    hidden = [
+        c for c in _check_cases(tid)
+        if len(c.split()) >= 5 and not _shown_in_checklist(tid, c)
+    ]
+    assert hidden, f"{tid}: every case of five or more numbers is printed in the checklist"
+
+
+def _run_hidden_family(machine, tid, fid, source, words, what):
+    """Like _run_family, for answers that are right on the checklist's own inputs: the failure
+    comes from an item that is not about any shown input, so the hint may name no digit."""
+    assert _as_root(machine, tdir(tid) / "setup.sh").returncode == 0
+    path = f"/home/student/{TASK_FILE[tid]}"
+    _write_as_student(machine, path, source)
+    _assert_compiles(machine, path)
+    res, parsed = _check(machine, tid)
+    _assert_failed_with_a_helpful_item(res, parsed, f"{fid} ({what})")
+    n, item = _first_failure(res, parsed)
+    assert n >= 3, f"{fid} ({what}) failed item {n}: it compiles and runs, so items 1-2 pass"
+    assert re.search(words, item.hint, re.I), (
+        f"{fid} ({what}): the hint of item {n} does not speak about the mistake "
+        f"(want /{words}/): {item.hint!r}"
+    )
+
+
+@pytest.mark.docker
+def test_docker_the_exactly_three_number_answers_are_right_on_the_checklist_and_wrong_beyond(
+    machine,
+):
+    # catches: an exam wrong answer that is not what it claims: it must be right on every input
+    # the checklist prints (so the old checks passed it) and wrong on a longer one
+    for label, ref, family, shown, more, expected in (
+        ("sum", SUM_REF, SUM_THREE_MUTANTS, SUM_CHECKLIST_CASES, SUM_MORE_PROBES, _sum_expected),
+        (
+            "max", LARGEST_REF, LARGEST_THREE_MUTANTS, LARGEST_CHECKLIST_CASES,
+            LARGEST_MORE_PROBES, _largest_expected,
+        ),
+    ):
+        probes = list(shown) + more
+        assert _wrong_probes(machine, f"{label}-ref3", ref, probes, expected) == set(), label
+        assert all(str(v) == expected(k) for k, v in shown.items()), f"{label}: exam table"
+        for fid, src, _words, what in family:
+            wrong = _wrong_probes(machine, f"{label}-{fid}", src, probes, expected)
+            assert not wrong & set(shown), f"{label} {fid} is wrong on a checklist input: {wrong}"
+            assert wrong, f"{label} {fid} ({what}) is not wrong on any longer input"
+
+
+@pytest.mark.docker
+@pytest.mark.parametrize(
+    "fid, source, words, what", SUM_THREE_MUTANTS, ids=[m[0] for m in SUM_THREE_MUTANTS]
+)
+def test_docker_a_sum_that_handles_only_three_numbers_fails_a_behaviour_item(
+    machine, fid, source, words, what
+):
+    # catches: the "exactly three numbers" family for 02-sum-args (args[0..2] only; the
+    # checklist's own inputs by heart): each is right on every input the checklist prints
+    _run_hidden_family(machine, "02-sum-args", fid, source, words, what)
+
+
+@pytest.mark.docker
+@pytest.mark.parametrize(
+    "fid, source, words, what", LARGEST_THREE_MUTANTS, ids=[m[0] for m in LARGEST_THREE_MUTANTS]
+)
+def test_docker_a_largest_that_handles_only_three_numbers_fails_a_behaviour_item(
+    machine, fid, source, words, what
+):
+    # catches: the "exactly three numbers" family for 04-largest (first, middle and last only;
+    # the first three only; the checklist's own inputs by heart)
+    _run_hidden_family(machine, "04-largest", fid, source, words, what)
+
+
+# (task, id, source, what the student did)
+EXTRA_WORDS = [
+    (
+        "02-sum-args", "total-label",
+        _edit(SUM_REF, "System.out.println(total);", 'System.out.println("Total: " + total);'),
+        "prints `Total: 6` instead of the number",
+    ),
+    (
+        "02-sum-args", "sentence",
+        _edit(SUM_REF, "System.out.println(total);", 'System.out.println("The sum is " + total);'),
+        "prints a sentence around the number",
+    ),
+    (
+        "02-sum-args", "number-every-round",
+        _edit(
+            SUM_REF,
+            "total += Integer.parseInt(args[i]);",
+            "total += Integer.parseInt(args[i]);\n            System.out.println(args[i]);",
+        ),
+        "prints every number on its own round, then the total",
+    ),
+    (
+        "04-largest", "largest-label",
+        _edit(
+            LARGEST_REF,
+            "System.out.println(largest(numbers));",
+            'System.out.println("The largest is " + largest(numbers));',
+        ),
+        "prints `The largest is 9` instead of the number",
+    ),
+    (
+        "04-largest", "value-every-round",
+        _edit(
+            LARGEST_REF,
+            "numbers[i] = Integer.parseInt(args[i]);",
+            "numbers[i] = Integer.parseInt(args[i]);\n            System.out.println(numbers[i]);",
+        ),
+        "prints every number while it fills the array, then the largest",
+    ),
+]
+
+
+def test_the_extra_words_answers_are_edits_of_the_references():
+    # catches: an exam edit that silently changed nothing
+    assert len({m[:2] for m in EXTRA_WORDS}) == len(EXTRA_WORDS)
+    for tid, _fid, src, what in EXTRA_WORDS:
+        assert src not in (SUM_REF, LARGEST_REF) and what and tid in TASK_FILE
+
+
+@pytest.mark.docker
+@pytest.mark.parametrize(
+    "tid, fid, source, what", EXTRA_WORDS, ids=[f"{m[0]}-{m[1]}" for m in EXTRA_WORDS]
+)
+def test_docker_output_with_extra_words_fails_with_a_hint_to_print_only_the_number(
+    machine, tid, fid, source, what
+):
+    # catches: a check that blames the loop or the starting value when the number is right but
+    # the output carries more than the number (`Total: 6`, `The largest is 9`, a value printed
+    # every round); the hint must say to print only the number, on one line
+    assert _as_root(machine, tdir(tid) / "setup.sh").returncode == 0
+    path = f"/home/student/{TASK_FILE[tid]}"
+    _write_as_student(machine, path, source)
+    _assert_compiles(machine, path)
+    res, parsed = _check(machine, tid)
+    _assert_failed_with_a_helpful_item(res, parsed, f"{fid} ({what})")
+    n, item = _first_failure(res, parsed)
+    assert n >= 3, f"{fid} ({what}) failed item {n}: it compiles and runs, so items 1-2 pass"
+    hint = item.hint.lower()
+    # "only" must sit in a sentence about printing (a hint that says "returning only the first
+    # number" is about another mistake)
+    verb = r"(?:print|output|show|write|say)\w*"
+    about_output = re.search(rf"{verb}[^.]{{0,40}}\bonly\b|\bonly\b[^.]{{0,40}}\b{verb}", hint)
+    assert about_output and re.search(r"number|line", hint), (
+        f"{fid} ({what}): the hint of item {n} must say to print only the number on one line: "
+        f"{item.hint!r}"
+    )
+
+
+@pytest.mark.docker
+def test_docker_the_untouched_sum_starter_does_not_tick_the_output_items(machine):
+    # catches: a check that gives green ticks to a starter that prints 0 (review round 1: items
+    # 3-5 ticked for work that was not done); the ticks of items 3-5 are about a real total
+    assert _as_root(machine, tdir("02-sum-args") / "setup.sh").returncode == 0
+    res, parsed = _check(machine, "02-sum-args")
+    _assert_failed_with_a_helpful_item(res, parsed, "the untouched sum starter")
+    for n in (3, 4, 5):
+        got = parsed.items.get(n)
+        assert got is None or not got.passed, f"item {n} is ticked for the untouched starter:\n" + (
+            res.stdout
+        )
+    assert "PASS 3" not in res.stdout, res.stdout
