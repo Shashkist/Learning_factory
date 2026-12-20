@@ -55,7 +55,20 @@ Contract fixed by this exam (the content author follows it)
    `TICKET_MUTANTS`): each is the reference with ONE plausible mistake; the exam verifies against
    the real JVM that each is wrong exactly where its table says. Generic mutants (an empty `main`,
    a `main` that prints `0`, loop bounds moved, loops that end early, a broken brace) must fail too.
-8. Each check finishes in under 15 s at 384 MB and 1 CPU in the real `lf-lab-java` image, alone and
+8. The behaviour items are judged with the GIVEN `Main.java`, never with a `Main.java` the student
+   changed (the task says "edit only the class file"). A student whose `Main.java` differs in
+   behaviour from the given one fails: the check prints `FAIL <n> <hint>` (n from 2 on) whose hint
+   names `Main.java`, says it was changed (changed, edited, differs) and says how to get it back
+   (put it back, restore, as it was, original). Examples this exam writes out (`CHANGED_MAIN`):
+   the untouched starter `Ticket.java` with a `Main.java` that prints `Ticket #<n> for <name>`
+   itself; a `Ticket` with only a private final owner and a getter and the numbering in `Main`;
+   a `Book` without `toString` with a `Main.java` that prints the getters in the `toString`
+   wording; a correct class with a `Main.java` that constructs its objects differently. Putting
+   the given `Main.java` back (with the right class) must pass every item again. Plainer hints
+   (not blocking): `04-ticket` with no `toString` (output `Ticket@...`) says `toString`; a `static`
+   owner (every line the same owner) says `static`; a counter reset to 1 in the constructor says
+   `reset`.
+9. Each check finishes in under 15 s at 384 MB and 1 CPU in the real `lf-lab-java` image, alone and
    with six such containers running the same check at the same time (the CI capacity setup).
 
 The docker cases carry `@pytest.mark.docker` (CI only). They build `lf-lab-java:exam` from
@@ -1812,3 +1825,245 @@ def test_docker_the_starter_main_is_the_given_main_and_the_references_pass_every
         assert res.returncode == 0 and parsed.passed, f"{label} did not pass:\n{res.stdout}"
         assert "FAIL" not in res.stdout, res.stdout
         assert sorted(parsed.items) == list(range(1, n_items + 1)), res.stdout
+
+
+# ============================================================ the given Main.java judges the answer
+# The task tells the student to edit the class file only. A check that runs the student's own
+# Main.java can be passed by moving the work into Main (review round 1 of PR #948).
+
+TICKET_STARTER = None  # keep the starter Ticket.java that setup.sh wrote
+
+BOOK_BARE = """public class Book {
+    private final String title;
+    private final int pages;
+
+    public Book(String title, int pages) {
+        this.title = title;
+        this.pages = pages;
+    }
+
+    public String getTitle() {
+        return title;
+    }
+
+    public int getPages() {
+        return pages;
+    }
+}
+"""
+
+TICKET_BARE = """public class Ticket {
+    private final String owner;
+
+    public Ticket(String owner) {
+        this.owner = owner;
+    }
+
+    public String getOwner() {
+        return owner;
+    }
+}
+"""
+
+TICKET_MAIN_PRINTS_ITSELF = """public class Main {
+    public static void main(String[] args) {
+        for (int i = 0; i < args.length; i++) {
+            System.out.println("Ticket #" + (i + 1) + " for " + args[i]);
+        }
+    }
+}
+"""
+
+TICKET_MAIN_NUMBERS_ITSELF = """public class Main {
+    public static void main(String[] args) {
+        Ticket[] tickets = new Ticket[args.length];
+        for (int i = 0; i < args.length; i++) {
+            tickets[i] = new Ticket(args[i]);
+        }
+        for (int i = 0; i < args.length; i++) {
+            System.out.println("Ticket #" + (i + 1) + " for " + tickets[i].getOwner());
+        }
+    }
+}
+"""
+
+BOOK_MAIN_PRINTS_GETTERS = """public class Main {
+    public static void main(String[] args) {
+        Book book = new Book(args[0], Integer.parseInt(args[1]));
+        System.out.println(book.getTitle() + " (" + book.getPages() + " pages)");
+        System.out.println(book.getTitle());
+        System.out.println(book.getPages());
+    }
+}
+"""
+
+# (id, task, class source or None for the starter, student's Main.java, what is wrong)
+CHANGED_MAIN = [
+    (
+        "ticket-starter-class-main-prints-the-numbering",
+        "04-ticket", TICKET_STARTER, TICKET_MAIN_PRINTS_ITSELF,
+        "Ticket.java untouched, Main prints Ticket #<n> for <name> itself",
+    ),
+    (
+        "ticket-no-static-numbering-in-main",
+        "04-ticket", TICKET_BARE, TICKET_MAIN_NUMBERS_ITSELF,
+        "Ticket keeps only the owner, Main counts the tickets",
+    ),
+    (
+        "book-no-tostring-main-prints-the-getters",
+        "02-book", BOOK_BARE, BOOK_MAIN_PRINTS_GETTERS,
+        "Book has no toString, Main prints the getters in its wording",
+    ),
+    (
+        "ticket-main-reverses-the-order",
+        "04-ticket", TICKET_REF,
+        _edit(TICKET_MAIN, "for (int i = 0; i < args.length; i++) {\n            tickets[i] =",
+              "for (int i = args.length - 1; i >= 0; i--) {\n            tickets[i] ="),
+        "a correct Ticket, Main makes the tickets from the last owner to the first",
+    ),
+    (
+        "ticket-main-makes-one-more-ticket",
+        "04-ticket", TICKET_REF,
+        _edit(TICKET_MAIN, "Ticket[] tickets = new Ticket[args.length];",
+              "new Ticket(\"spare\");\n        Ticket[] tickets = new Ticket[args.length];"),
+        "a correct Ticket, Main makes a spare ticket first, so the numbers start at 2",
+    ),
+    (
+        "book-main-constructs-the-book-differently",
+        "02-book", BOOK_REF,
+        _edit(BOOK_MAIN, "new Book(args[0], Integer.parseInt(args[1]))",
+              "new Book(args[0].toUpperCase(), Integer.parseInt(args[1]) + 1)"),
+        "a correct Book, Main hands it another title and another page count",
+    ),
+]
+
+SAID_CHANGED = r"chang|edit|modif|differ|rewr|not the (given|original)"
+SAID_BACK = r"back|restor|reset|original|as it was|again|copy"
+
+
+def test_the_changed_main_answers_are_valid_programs_that_differ_from_the_given_main():
+    # catches: an exam answer that does not apply (the edit changed nothing) or that is not the
+    # shape the review found (a Main without main, a class with main)
+    ids = [c[0] for c in CHANGED_MAIN]
+    assert len(set(ids)) == len(ids)
+    for fid, tid, cls, main, what in CHANGED_MAIN:
+        assert main != REFS[tid][2], fid
+        assert "static void main(String[] args)" in main and "class Main" in main, fid
+        assert cls is None or "static void main" not in cls, fid
+        assert what, fid
+    assert {c[1] for c in CHANGED_MAIN} == {"02-book", "04-ticket"}
+
+
+def _student_state(machine: str, tid: str, cls: str | None, main: str) -> str:
+    """Reset the task as setup.sh does, then write the student's class (None: keep the starter)
+    and Main.java. Returns the task folder."""
+    assert _as_root(machine, tdir(tid) / "setup.sh").returncode == 0
+    folder = f"/home/student/{TASK_DIR[tid]}"
+    if cls is not None:
+        _write_as_student(machine, f"{folder}/{REFS[tid][0]}", cls)
+    _write_as_student(machine, f"{folder}/Main.java", main)
+    return folder
+
+
+def _refusal_lines(res) -> list[str]:
+    return [ln for ln in res.stdout.splitlines() if ln.startswith("FAIL ")]
+
+
+@pytest.mark.docker
+@pytest.mark.parametrize(
+    "fid, tid, cls, main, what", CHANGED_MAIN, ids=[c[0] for c in CHANGED_MAIN]
+)
+def test_docker_a_student_who_changed_main_fails_with_a_hint_that_says_so(
+    machine, fid, tid, cls, main, what
+):
+    # catches: a check that runs the student's own Main.java (the numbering or the text can then
+    # be done in Main, so static and toString are never needed); a refusal that does not say that
+    # Main.java was changed and how to get it back
+    folder = _student_state(machine, tid, cls, main)
+    _assert_compiles(machine, f"{folder}/Main.java")
+    res, parsed = _check(machine, tid)
+    _assert_failed_with_a_helpful_item(res, parsed, f"{fid} ({what})")
+    n, item = _first_failure(res, parsed)
+    assert n >= 2, f"{fid}: item {n} failed, but item 1 (the file exists) is true here"
+    refusal = _refusal_lines(res)
+    assert refusal and refusal[0].startswith(f"FAIL {n} "), res.stdout
+    hint = item.hint
+    assert re.search(r"Main\.java", hint), (
+        f"{fid} ({what}): the refusal of item {n} does not name Main.java: {refusal[0]!r}"
+    )
+    assert re.search(SAID_CHANGED, hint, re.I), (
+        f"{fid} ({what}): the refusal of item {n} does not say Main.java was changed: {hint!r}"
+    )
+    assert re.search(SAID_BACK, hint, re.I), (
+        f"{fid} ({what}): the refusal of item {n} does not say how to get Main.java back: {hint!r}"
+    )
+    # nothing after the first refusal: a check stops at its first failing item
+    assert len(refusal) == 1 and res.stdout.strip().splitlines()[-1] == refusal[0], res.stdout
+
+
+@pytest.mark.docker
+@pytest.mark.parametrize("tid", list(REFS))
+def test_docker_putting_the_given_main_back_makes_the_right_class_pass_again(machine, tid):
+    # catches: a check that keeps refusing after the student restored Main.java, or one that
+    # blames the class for the student's edit of Main.java
+    cls, ref, main, _alt = REFS[tid]
+    wrong_main = next(c[3] for c in CHANGED_MAIN if c[1] == tid and c[2] is ref)
+    folder = _student_state(machine, tid, ref, wrong_main)
+    res, parsed = _check(machine, tid)
+    assert not parsed.passed, f"a changed Main.java passed:\n{res.stdout}"
+    _write_as_student(machine, f"{folder}/Main.java", main)
+    res, parsed = _check(machine, tid)
+    assert res.returncode == 0 and parsed.passed, f"the given Main.java did not pass:\n{res.stdout}"
+    assert "FAIL" not in res.stdout, res.stdout
+
+
+TICKET_NO_TOSTRING = _edit(
+    TICKET_REF,
+    """
+    @Override
+    public String toString() {
+        return "Ticket #" + number + " for " + owner;
+    }
+""",
+    "",
+)
+TICKET_STATIC_OWNER = _edit(
+    TICKET_REF, "private final String owner;", "private static String owner;"
+)
+TICKET_COUNTER_RESET = _edit(
+    TICKET_REF, "this.owner = owner;\n        this.number = next;",
+    "this.owner = owner;\n        next = 1;\n        this.number = next;",
+)
+
+# (id, class source, the hint must say, the hint must not say, what is wrong)
+TICKET_PLAIN_HINTS = [
+    (
+        "no-tostring", TICKET_NO_TOSTRING, r"toString", r"\bthis\.",
+        "no toString: the output is Ticket@ and a number; the hint is about toString, not this.",
+    ),
+    (
+        "static-owner", TICKET_STATIC_OWNER, r"static", r"\bthis\.",
+        "the owner is static: every line shows the last owner; the hint says static",
+    ),
+    (
+        "counter-reset-in-constructor", TICKET_COUNTER_RESET, r"reset", r"^$",
+        "the constructor sets the counter back to 1: every ticket is number 1; the hint says reset",
+    ),
+]
+
+
+@pytest.mark.docker
+@pytest.mark.parametrize(
+    "fid, source, says, avoids, what", TICKET_PLAIN_HINTS, ids=[m[0] for m in TICKET_PLAIN_HINTS]
+)
+def test_docker_a_ticket_with_one_of_these_mistakes_gets_a_hint_that_names_it(
+    machine, fid, source, says, avoids, what
+):
+    # catches: one generic hint ("use this.", "make the counter static") for three different
+    # mistakes (review round 1, points 3 and 4)
+    _run_family(machine, "04-ticket", fid, source, says, what, "shape")
+    res, parsed = _check(machine, "04-ticket")
+    n, item = _first_failure(res, parsed)
+    assert not re.search(avoids, item.hint, re.M), (
+        f"{fid} ({what}): the hint of item {n} gives the advice of another mistake: {item.hint!r}"
+    )
