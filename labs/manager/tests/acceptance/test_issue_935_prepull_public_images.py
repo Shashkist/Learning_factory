@@ -40,6 +40,8 @@ MINIMUM = [
 ]
 STEP_MAX_MINUTES = 8
 TRY_CAP_MAX_SECONDS = 120  # D261: each try is capped at 90 s
+PULL = r"\bdocker(?:\s+image)?\s+pull\b"
+UNITS = {"": 1, "s": 1, "m": 60, "h": 3600, "d": 86400}
 BOOLEAN_FLAGS = {"-d", "-i", "-t", "-it", "--rm", "--init", "--privileged", "--read-only"}
 UNTAGGED = re.compile(r"^[a-z][a-z0-9._-]*(/[a-z0-9._-]+)*$")
 IMAGE_SHAPE = re.compile(r"^[a-z][a-z0-9._-]*(/[a-z0-9._-]+)*:[A-Za-z0-9][A-Za-z0-9._-]*$")
@@ -60,7 +62,7 @@ def _steps() -> list[dict]:
 
 def _pull_step() -> tuple[int, dict]:
     found = [(i, s) for i, s in enumerate(_steps())
-             if re.search(r"\bdocker pull\b", _code(s.get("run", "")))]
+             if re.search(PULL, _code(s.get("run", "")))]
     assert len(found) == 1, f"the docker job needs exactly one `docker pull` step, has {len(found)}"
     return found[0]
 
@@ -185,12 +187,15 @@ def test_the_pull_step_has_its_own_timeout_of_at_most_eight_minutes():
     assert 1 <= int(value) <= STEP_MAX_MINUTES, value
 
 
+def _pull_lines() -> list[str]:
+    lines = [ln for ln in _code(_script()).splitlines() if re.search(PULL, ln)]
+    assert lines, "no docker pull line"
+    return lines
+
+
 def test_each_pull_try_is_wrapped_in_timeout():
-    pulls = [ln for ln in _script().splitlines()
-             if re.search(r"\bdocker pull\b", ln) and not ln.lstrip().startswith("#")]
-    assert pulls, "no docker pull line"
-    for ln in pulls:
-        assert re.search(r"\btimeout\b[^|;&]*\bdocker pull\b", ln), ln
+    for ln in _pull_lines():
+        assert re.search(r"\btimeout\b[^|;&]*" + PULL, ln), ln
 
 
 def test_the_pull_step_has_no_condition_and_does_not_continue_on_error():
@@ -201,33 +206,66 @@ def test_the_pull_step_has_no_condition_and_does_not_continue_on_error():
         f"continue-on-error: {coe!r} lets a failed pull go on into the timed exam")
 
 
-def _try_cap_seconds() -> int:
-    lines = [ln for ln in _code(_script()).splitlines() if re.search(r"\bdocker pull\b", ln)]
-    assert lines, "no docker pull line"
-    m = re.search(
-        r"\btimeout\b((?:\s+-\S+(?:\s+\d+[smhd]?)?)*)\s+(\d+(?:\.\d+)?)([smhd]?)\s+docker pull\b",
-        lines[0])
-    assert m, f"no `timeout [options] <duration> docker pull` in: {lines[0]}"
-    return int(float(m.group(2)) * {"": 1, "s": 1, "m": 60, "h": 3600, "d": 86400}[m.group(3)])
+def _seconds(text: str) -> float:
+    m = re.fullmatch(r"(\d+(?:\.\d+)?)([smhd]?)", text)
+    assert m, f"not a duration: {text!r}"
+    return float(m.group(1)) * UNITS[m.group(2)]
+
+
+def _parse_timeout(tokens: list[str]) -> tuple[float, float]:
+    """(cap, kill-after grace) in seconds from the words after `timeout` up to the command."""
+    grace, rest, i = 0.0, [], 0
+    while i < len(tokens):
+        t = tokens[i]
+        if t in ("-k", "--kill-after"):
+            grace = _seconds(tokens[i + 1])
+            i += 2
+        elif t.startswith("--kill-after="):
+            grace = _seconds(t.split("=", 1)[1])
+            i += 1
+        elif t in ("-s", "--signal"):
+            i += 2
+        elif t.startswith("-"):
+            i += 1
+        else:
+            rest.append(t)
+            i += 1
+    assert len(rest) == 1, f"expected exactly one duration after the options, got {rest}"
+    return _seconds(rest[0]), grace
+
+
+def _line_timeouts() -> list[tuple[float, float]]:
+    out = []
+    for ln in _pull_lines():
+        words = ln.split()
+        assert "timeout" in words, ln
+        tail = words[words.index("timeout") + 1:]
+        end = tail.index("docker")
+        out.append(_parse_timeout(tail[:end]))
+    return out
+
+
+def _waits() -> list[int]:
+    m = re.search(r"for\s+\w+\s+in\s+([0-9 ]+);\s*do", _script())
+    assert m, "no retry loop over numbers"
+    return [int(w) for w in m.group(1).split()]
 
 
 def test_each_pull_try_is_capped_between_one_and_120_seconds():
-    cap = _try_cap_seconds()
-    assert 1 <= cap <= TRY_CAP_MAX_SECONDS, f"per-try cap is {cap} s, D261 says 90 s (1..120)"
+    for cap, _ in _line_timeouts():
+        assert 1 <= cap <= TRY_CAP_MAX_SECONDS, f"per-try cap is {cap} s, D261 says 90 s (1..120)"
 
 
 def test_three_capped_tries_and_their_waits_fit_inside_the_step_timeout():
-    waits = re.search(r"for\s+\w+\s+in\s+([0-9 ]+);\s*do", _script())
-    assert waits, "no retry loop"
-    worst = 3 * _try_cap_seconds() + sum(int(w) for w in waits.group(1).split())
     limit = int(_pull_step()[1]["timeout-minutes"]) * 60
-    assert worst < limit, f"one image's worst case {worst} s does not fit the step's {limit} s"
+    for cap, grace in _line_timeouts():
+        worst = 3 * (cap + grace) + sum(_waits())
+        assert worst < limit, f"one image's worst case {worst} s does not fit the step's {limit} s"
 
 
 def test_there_are_three_tries_per_image_in_a_loop():
     script = _script()
-    m = re.search(r"for\s+\w+\s+in\s+([0-9 ]+);\s*do", script)
-    assert m and len(m.group(1).split()) == 3, "no retry loop over three tries"
+    assert len(_waits()) == 3, "no retry loop over three tries"
     assert re.search(r"\bfor\s+\w+\s+in\s+\$images\b", script), "no loop over the image list"
     assert re.search(r"\bof 3\b", "\n".join(
         ln for ln in _code(script).splitlines() if "echo" in ln)), "no `of 3` in an echoed line"
@@ -302,9 +340,10 @@ def _run_script(tmp_path: Path, fail_first_n: int | None, only: str | None = Non
         b'exit 0\n')
     (bindir / "timeout").write_bytes(
         b'#!/bin/bash\n'
+        b'echo "$*" >> "$PWD/timeout.log"\n'
         b'while [ "$#" -gt 0 ] && [ "$1" != docker ]; do shift; done\n'
         b'exec "$@"\n')
-    (bindir / "sleep").write_bytes(b'#!/bin/bash\nexit 0\n')
+    (bindir / "sleep").write_bytes(b'#!/bin/bash\necho "$*" >> "$PWD/sleep.log"\nexit 0\n')
     (tmp_path / "step.sh").write_bytes(_script().replace("\r", "").encode("utf-8"))
     (tmp_path / "docker.log").write_bytes(b"")
     env = dict(os.environ, FAIL_FIRST="always" if fail_first_n is None else str(fail_first_n),
@@ -342,3 +381,40 @@ def test_a_later_image_failing_all_three_tries_is_the_one_named(tmp_path):
     assert res.returncode != 0
     errors = [ln for ln in (res.stdout + res.stderr).splitlines() if "::error::" in ln]
     assert len(errors) == 1 and last in errors[0], errors
+
+
+def _log(tmp_path: Path, name: str) -> list[str]:
+    path = tmp_path / name
+    return path.read_text().splitlines() if path.exists() else []
+
+
+def test_the_sleeps_and_timeouts_the_script_runs_fit_inside_the_step_timeout(tmp_path):
+    res = _run_script(tmp_path, None)
+    assert res.returncode != 0
+    sleeps = _log(tmp_path, "sleep.log")
+    assert sleeps, "the script never slept between tries"
+    for arg in sleeps:
+        assert re.fullmatch(r"\d+", arg), f"sleep argument {arg!r} is not plain seconds"
+    timeouts = _log(tmp_path, "timeout.log")
+    assert len(timeouts) == 3, timeouts
+    limit = int(_pull_step()[1]["timeout-minutes"]) * 60
+    worst = 0.0
+    for ln in timeouts:
+        words = ln.split()
+        cap, grace = _parse_timeout(words[:words.index("docker")])
+        assert 1 <= cap <= TRY_CAP_MAX_SECONDS, ln
+        worst += cap + grace
+    worst += sum(int(a) for a in sleeps)
+    assert worst < limit, f"one image's measured worst case {worst} s vs the step's {limit} s"
+
+
+def test_the_tries_back_off_with_waits_that_add_up_to_more_than_zero(tmp_path):
+    _run_script(tmp_path, None)
+    assert sum(int(a) for a in _log(tmp_path, "sleep.log") if a.isdigit()) > 0
+
+
+def test_a_docker_that_always_succeeds_pulls_each_image_exactly_once(tmp_path):
+    res = _run_script(tmp_path, 0)
+    assert res.returncode == 0, res.stdout + res.stderr
+    log = _log(tmp_path, "docker.log")
+    assert [ln.split()[-1] for ln in log] == _listed_images(), log
