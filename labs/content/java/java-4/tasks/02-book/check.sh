@@ -9,9 +9,9 @@
 GIVEN='public class Main {
     public static void main(String[] args) {
         Book book = new Book(args[0], Integer.parseInt(args[1]));
-        System.out.println(book);
-        System.out.println(book.getTitle());
-        System.out.println(book.getPages());
+        java.lang.System.out.println(book);
+        java.lang.System.out.println(book.getTitle());
+        java.lang.System.out.println(book.getPages());
     }
 }'
 fail() {
@@ -22,10 +22,14 @@ if ! su student -s /bin/sh -c 'test -f /home/student/book/Book.java' </dev/null;
   fail 1 "The file book/Book.java is missing in your home folder"
 fi
 echo "PASS 1"
-out=$(printf '%s\n' "$GIVEN" | su student -s /bin/sh -c 'd=$(mktemp -d) && f=$(mktemp) && cp /home/student/book/*.java "$d" && cat > "$d/Main.java" && printf "%s\n" "Dune 412" "Hobbit 95" "Ab 7" "Ulysses 730" > "$f" && lf-javacheck "$d" Main "$f"; rm -rf "$d" "$f"')
+MAINMSG="Main.java was changed: it differs from the given one, and the checks always run the given Main.java with your Book.java. Put Main.java back as it was and edit only Book.java. To get the original back, first copy your class outside the task folder (for example cp Book.java ~/), then press Restart task (it restores the given Main.java and a starter Book.java), then paste your class back"
+mine=$(su student -s /bin/sh -c 'tr -d " \t\r\n" < /home/student/book/Main.java' </dev/null 2>/dev/null)
+given=$(printf '%s' "$GIVEN" | sed 's/java\.lang\.System/System/g' | tr -d ' \t\r\n')
+out=$(printf '%s\n' "$GIVEN" | su student -s /bin/sh -c 'd=$(mktemp -d) && f=$(mktemp) && cp /home/student/book/Book.java "$d" && cat > "$d/Main.java" && printf "%s\n" "Dune 412" "Hobbit 95" "Ab 7" "Ulysses 730" > "$f" && lf-javacheck "$d" Main "$f"; rm -rf "$d" "$f"')
 case "$out" in
   "C fail "*)
     rest=${out#C fail }
+    [ "$mine" = "$given" ] || fail 2 "$MAINMSG"
     fail 2 "Your code does not compile (line ${rest%% *}): ${rest#* }"
     ;;
 esac
@@ -36,9 +40,7 @@ if printf '%s\n' "$out" | grep -Eq '^X 1 1( |$)'; then
   fail 2 "Your program stopped with an error on java Main Dune 412. Run it yourself and read the first line of the error message"
 fi
 echo "PASS 2"
-mine=$(su student -s /bin/sh -c 'tr -d " \t\r\n" < /home/student/book/Main.java' </dev/null 2>/dev/null)
-given=$(printf '%s' "$GIVEN" | tr -d ' \t\r\n')
-[ "$mine" = "$given" ] || fail 3 "Main.java was changed: it differs from the given one, and the checks always run the given Main.java with your Book.java. Put Main.java back as it was and edit only Book.java. To get the original back, copy your Book.java somewhere safe, press Reset (it restores the given Main.java and a starter Book.java), then paste your class back"
+[ "$mine" = "$given" ] || fail 3 "$MAINMSG"
 res() { printf '%s\n' "$out" | sed -n "s/^X $1 0 *//p" | head -1; }
 line() { res "$1" | cut -d'|' -f"$2"; }
 shown() {
@@ -95,13 +97,13 @@ public class Probe {
                 open.append(f.getName()).append(" ");
             }
         }
-        System.out.println("open:" + open);
+        java.lang.System.out.println("open:" + open);
         Book a = new Book("A", 1);
         Book b = new Book("B", 2);
-        System.out.println(a.getTitle() + a.getPages() + b.getTitle() + b.getPages());
+        java.lang.System.out.println(a.getTitle() + a.getPages() + b.getTitle() + b.getPages());
     }
 }'
-pout=$(printf '%s\n' "$probe" | su student -s /bin/sh -c 'd=$(mktemp -d) && f=$(mktemp) && cp /home/student/book/*.java "$d" && cat > "$d/Probe.java" && echo x > "$f" && lf-javacheck "$d" Probe "$f"; rm -rf "$d" "$f"')
+pout=$(printf '%s\n' "$probe" | su student -s /bin/sh -c 'd=$(mktemp -d) && f=$(mktemp) && cp /home/student/book/Book.java "$d" && cat > "$d/Probe.java" && echo x > "$f" && lf-javacheck "$d" Probe "$f"; rm -rf "$d" "$f"')
 pres=$(printf '%s\n' "$pout" | sed -n 's/^X 1 0 *//p' | head -1)
 opened=$(printf '%s' "$pres" | cut -d'|' -f1)
 if [ "$opened" != "open:" ]; then

@@ -13,7 +13,7 @@ GIVEN='public class Main {
             tickets[i] = new Ticket(args[i]);
         }
         for (int i = 0; i < args.length; i++) {
-            System.out.println(tickets[i]);
+            java.lang.System.out.println(tickets[i]);
         }
     }
 }'
@@ -25,10 +25,14 @@ if ! su student -s /bin/sh -c 'test -f /home/student/ticket/Ticket.java' </dev/n
   fail 1 "The file ticket/Ticket.java is missing in your home folder"
 fi
 echo "PASS 1"
-out=$(printf '%s\n' "$GIVEN" | su student -s /bin/sh -c 'd=$(mktemp -d) && f=$(mktemp) && cp /home/student/ticket/*.java "$d" && cat > "$d/Main.java" && printf "%s\n" "Dana Omer Noa" "Eli Ron" "Ron Gal Tal Eli Mia" "Mia Eli Tal Gal Ron" > "$f" && lf-javacheck "$d" Main "$f"; rm -rf "$d" "$f"')
+MAINMSG="Main.java was changed: it differs from the given one, and the checks always run the given Main.java with your Ticket.java. Put Main.java back as it was and edit only Ticket.java. To get the original back, first copy your class outside the task folder (for example cp Ticket.java ~/), then press Restart task (it restores the given Main.java and a starter Ticket.java), then paste your class back"
+mine=$(su student -s /bin/sh -c 'tr -d " \t\r\n" < /home/student/ticket/Main.java' </dev/null 2>/dev/null)
+given=$(printf '%s' "$GIVEN" | sed 's/java\.lang\.System/System/g' | tr -d ' \t\r\n')
+out=$(printf '%s\n' "$GIVEN" | su student -s /bin/sh -c 'd=$(mktemp -d) && f=$(mktemp) && cp /home/student/ticket/Ticket.java "$d" && cat > "$d/Main.java" && printf "%s\n" "Dana Omer Noa" "Eli Ron" "Ron Gal Tal Eli Mia" "Mia Eli Tal Gal Ron" > "$f" && lf-javacheck "$d" Main "$f"; rm -rf "$d" "$f"')
 case "$out" in
   "C fail "*)
     rest=${out#C fail }
+    [ "$mine" = "$given" ] || fail 2 "$MAINMSG"
     fail 2 "Your code does not compile (line ${rest%% *}): ${rest#* }"
     ;;
 esac
@@ -39,9 +43,7 @@ if printf '%s\n' "$out" | grep -Eq '^X 1 1( |$)'; then
   fail 2 "Your program stopped with an error on java Main Dana Omer Noa. Run it yourself and read the first line of the error message"
 fi
 echo "PASS 2"
-mine=$(su student -s /bin/sh -c 'tr -d " \t\r\n" < /home/student/ticket/Main.java' </dev/null 2>/dev/null)
-given=$(printf '%s' "$GIVEN" | tr -d ' \t\r\n')
-[ "$mine" = "$given" ] || fail 3 "Main.java was changed: it differs from the given one, and the checks always run the given Main.java with your Ticket.java. Put Main.java back as it was and edit only Ticket.java. To get the original back, copy your Ticket.java somewhere safe, press Reset (it restores the given Main.java and a starter Ticket.java), then paste your class back"
+[ "$mine" = "$given" ] || fail 3 "$MAINMSG"
 res() { printf '%s\n' "$out" | sed -n "s/^X $1 0 *//p" | head -1; }
 line() { res "$1" | cut -d'|' -f"$2"; }
 shown() {
@@ -129,10 +131,10 @@ public class Probe {
                 open.append(f.getName()).append(" ");
             }
         }
-        System.out.println("open:" + open);
+        java.lang.System.out.println("open:" + open);
     }
 }'
-pout=$(printf '%s\n' "$probe" | su student -s /bin/sh -c 'd=$(mktemp -d) && f=$(mktemp) && cp /home/student/ticket/*.java "$d" && cat > "$d/Probe.java" && echo x > "$f" && lf-javacheck "$d" Probe "$f"; rm -rf "$d" "$f"')
+pout=$(printf '%s\n' "$probe" | su student -s /bin/sh -c 'd=$(mktemp -d) && f=$(mktemp) && cp /home/student/ticket/Ticket.java "$d" && cat > "$d/Probe.java" && echo x > "$f" && lf-javacheck "$d" Probe "$f"; rm -rf "$d" "$f"')
 opened=$(printf '%s\n' "$pout" | sed -n 's/^X 1 0 *//p' | head -1)
 if [ "$opened" != "open:" ]; then
   names=$(printf '%s' "$opened" | sed 's/^open: *//; s/ *$//; s/ /, /g')
