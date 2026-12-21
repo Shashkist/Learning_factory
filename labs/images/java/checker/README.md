@@ -37,7 +37,13 @@ The Dockerfile compiles `JavaCheck.java` into `/opt/lf/javacheck.jar` and instal
 
 What a case's threads print after its line is written appears in no other line. Its platform threads are
 interrupted when it ends; virtual threads and common-pool workers still running its tasks are not stopped,
-only cut off from the output. A case cannot call `System.setSecurityManager`, `System.setOut/setErr/setIn` or
-open `FileDescriptor.out/err` for writing (a `SecurityException` ends that case). Not covered: writing to
-`/proc/self/fd/1` or `/dev/stdout` by path. The design needs the security manager, which JDK 24 removes: keep
-the image on JDK 21.
+only cut off from the output. The JDK's delayed tasks (`delayedExecutor`, `orTimeout`, `completeOnTimeout`) still
+waiting when the case ends are dropped (the wrapper passes `--add-opens java.base/java.util.concurrent=ALL-UNNAMED` for that).
+
+A case's classes load in a loader that cannot see `JavaCheck`, with an empty protection domain: whatever a case
+asks of the JDK for itself (files, `setAccessible`, class loaders, threads of the checker, other processes) is
+refused (system properties, its own pid and shutting down its executors are allowed) with a `SecurityException`; what the JDK does inside `doPrivileged` (`Enum.valueOf`, streams) works. It cannot
+call `System.setSecurityManager`, `System.setOut/setErr/setIn`, start a process, interrupt the checker thread, or open
+`FileDescriptor.out/err`, `/proc/*`, `/dev/std*` or `/dev/fd/*` for writing. A student-owned pipe behind
+a symlink is the one thing not covered; the check scripts' stdout pipe is made by root. The design needs the
+security manager, which JDK 24 removes: keep the image on JDK 21.
