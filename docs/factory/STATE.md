@@ -3,6 +3,8 @@
 **This is the resume point.** Any session that runs the factory reads this first and rewrites it as it works. Keep it short: it is a dashboard, not a log (the log is git history and the issues).
 
 ## Now
+**Pass lf-r4t9 (laptop, from 08:47 UTC 2026-12-21) in progress.** Stole LF #881, LF #843 and e-sign #254 from lf-q7d3. **LF #949 (#881) merged 03177332** (gate MERGE); Deploy and smoke pending. #843: implementer making both java-4 checks judge the given `Main.java` on `f/843-java-4-lab-2`. e-sign #264 (#254): review round 2 (the last) running. O43 still open.
+
 **Pass lf-q7d3 (laptop, 14:26-~15:45 UTC 2026-12-20) stopped at the wait budget with 0 merges.** Stole LF #843 and e-sign #251 from lf-k8t2. **LF #935 and #947 closed** with evidence (main CI 50631441933 green incl. `manager-exam / exam` and ten docker shards; Deploy 50634257349 green; live `/api/health` ok + database ok); done, released, `lf-935` pruned. **e-sign #251**: PR #260 `Review round 2: APPROVE at 0b97635` (posted; title/body corrected: `get_page_image` gained `notice`), but the merge gate holds every e-sign PR: e-sign has no `exam-integrity` / `acceptance / gate` checks -> **D265** (LF main 18ffa98f): **e-sign PR #263** (#262) adds `.github/workflows/factory-exam.yml` + `web/vitest.acceptance.config.ts`; workflows are owner-held in e-sign -> **OWNER O43**; #251 and #262 labelled `status:needs-owner`, claims released. Follow-ups: e-sign **#261** (register citations, notice on file names), **#265** (keyboard move), factory **#517** (claim comment shows the runner's tool name), LF **#950** (#881 exam with non-default env). Retro due in LF; v0.4.0 has no retro skill. Factory #134 (owner trial), #439 and #461 (large) skipped again in the pick.
 
 Pending closes: none.
