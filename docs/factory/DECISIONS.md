@@ -2792,3 +2792,22 @@ Decides: #886
 **Revert.** Merge #954 as it is at 7212c6e6 with `Part of #886` and close #886 from #955.
 
 Decides: #886
+
+## D274 · #877: round 2 of #956 (the last) found two regressions and two more leaks; a `-3` branch states the thread rule and the file rule by construction, with a past-limit round 3
+
+**Decision (2026-12-21, pass lf-z2p7).** `Review round 2: CHANGES at b23451be` (the last regular round) confirmed that every round 1 repro holds. It found four faults:
+1. A worker abandoned by an earlier case keeps that mark, so a later case's own common-pool output is credited to the frozen case (a regression; correct students fail in labs 13-14).
+2. A delayed task that fires during a case and runs past its end is credited to `current`.
+3. Threads in the parent group, unowned virtual threads, or threads started into another case's group write into or interrupt later cases.
+4. Case code can touch no file (a regression; spec section 7, lab 6 needs `java.nio.file`).
+
+Not mergeable. Per L1, the next pass builds `f/877-java-checker-hardening-3` from main: the exam commits 0391e50e and 826bfed8, then an **exam-writer** commit with cases for faults 1-4 (a crashed case with an in-flight pool task followed by a case that prints from the pool, expecting its own output; `delayedExecutor`, `orTimeout(...).exceptionally` and `thenAcceptAsync` after `completeOnTimeout` callbacks running past the case end, appearing in no later line; a thread in the parent group, an unowned virtual thread, and a thread started into a later case's group, each without effect on later lines; reading and writing files under the student's home, reading elsewhere, and refused writes into the checker's own `/tmp/lfjc*` folder), then 639126af, b23451be and one fix commit. The fix states two rules so that they hold by construction, not as guards on the named branches:
+- **Thread rule.** A thread belongs to the case whose code created it or whose task it is running, and only while it runs that work. A thread with no case gets no case: its output is dropped and its exit or interrupt reaches no other case. `checkAccess(ThreadGroup)` is refused outside a case's own group.
+- **File rule.** Case code gets the file access `java Main` would have as the student, minus writes to the checker's own folder.
+
+PR `Replaces #956`. A fresh **past-limit round 3** re-runs the round 1 and round 2 repros (L9), and the gate runs with `--decisions` (L11). If round 3 still finds a way for one case to change another's verdict, faults that need deliberate code (fault 3's kind) may become a follow-up issue. A correct student marked wrong (faults 1 and 4's kind) may not.
+**Why.** Rounds 1 and 2 each found narrower routes to one rule, "a case cannot affect another case's verdict". Ownership by work, not by a mark that outlives it, closes the family. The file regression comes from a permission set narrower than the spec's labs need.
+**Alternatives.** Merge with faults 2-3 as a follow-up (faults 1 and 4 still mark correct students wrong). Drop the protection domain (re-opens round 1's reflection route).
+**Revert.** Close the `-3` PR and reopen #956 at b23451be.
+
+Decides: #877
