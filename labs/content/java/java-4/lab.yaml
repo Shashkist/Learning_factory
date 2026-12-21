@@ -36,7 +36,7 @@ tasks:
   - en: The file book/Book.java exists
     he: הקובץ ‎book/Book.java‎ קיים
   - en: Book.java and the given Main.java compile and finish for every book
-    he: ‎Book.java‎ ו-‎Main.java‎ שניתנה מתקמפלים ומסתיימים לכל ספר
+    he: ‎Book.java‎ ו-‎Main.java‎ שניתן מתקמפלים ומסתיימים לכל ספר
   - en: Main Dune 412 prints three lines
     he: ‎Main Dune 412‎ מדפיסה שלוש שורות
   - en: The constructor keeps the title and the pages (Main Dune 412 prints Dune and then 412 on lines 2 and 3)
@@ -70,7 +70,7 @@ tasks:
   - en: The file ticket/Ticket.java exists
     he: הקובץ ‎ticket/Ticket.java‎ קיים
   - en: Ticket.java and the given Main.java compile and finish for every list of owners
-    he: ‎Ticket.java‎ ו-‎Main.java‎ שניתנה מתקמפלים ומסתיימים לכל רשימת בעלים
+    he: ‎Ticket.java‎ ו-‎Main.java‎ שניתן מתקמפלים ומסתיימים לכל רשימת בעלים
   - en: Main Dana Omer Noa prints three lines
     he: ‎Main Dana Omer Noa‎ מדפיסה שלוש שורות
   - en: Each ticket knows its owner (the lines of Main Dana Omer Noa end with Dana, Omer and Noa)
