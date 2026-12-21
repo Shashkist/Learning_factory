@@ -14,10 +14,15 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.Paths;
 import java.security.Permission;
+import java.lang.management.ManagementFactory;
 import java.util.ArrayList;
+import java.util.Collections;
 import java.util.Comparator;
 import java.util.List;
 import java.util.Locale;
+import java.util.Map;
+import java.util.WeakHashMap;
+import java.util.concurrent.ForkJoinWorkerThread;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.TimeUnit;
 import java.util.regex.Matcher;
@@ -55,14 +60,48 @@ public class JavaCheck {
     /** The checker's own thread, which may end the JVM. */
     static volatile Thread checkerThread;
 
-    /** The case a thread belongs to: its group or an ancestor group; a thread with none (virtual, common pool) belongs to the running case. */
+    /** Set by a case's main thread and inherited by the threads it starts, virtual ones included. */
+    static final InheritableThreadLocal<CaseGroup> OWNER = new InheritableThreadLocal<>();
+
+    /** Common-pool workers still busy with a finished case's task, and the case they belong to. */
+    static final Map<Thread, CaseGroup> abandoned = Collections.synchronizedMap(new WeakHashMap<>());
+
+    /** The case the current thread belongs to: its group, the owner it inherited, or the case whose task it was left running; any other thread belongs to the running case. */
     static CaseGroup caseOf(Thread t) {
         for (ThreadGroup g = t.getThreadGroup(); g != null; g = g.getParent()) {
             if (g instanceof CaseGroup) {
                 return (CaseGroup) g;
             }
         }
-        return current;
+        CaseGroup owner = OWNER.get();
+        if (owner != null) {
+            return owner;
+        }
+        CaseGroup left = abandoned.get(t);
+        return left != null ? left : current;
+    }
+
+    /** Ends a case's hold on the JVM: interrupts its threads and marks the common-pool workers still running its tasks, so their output goes to no later case. */
+    static void abandon(CaseGroup group) {
+        group.interrupt();
+        for (Map.Entry<Thread, StackTraceElement[]> e : Thread.getAllStackTraces().entrySet()) {
+            if (!(e.getKey() instanceof ForkJoinWorkerThread)) {
+                continue;
+            }
+            boolean busy = false;
+            for (StackTraceElement f : e.getValue()) {
+                String c = f.getClassName();
+                if (!c.startsWith("java.") && !c.startsWith("jdk.")) {
+                    busy = true;
+                    break;
+                }
+            }
+            if (busy) {
+                abandoned.putIfAbsent(e.getKey(), group);
+            } else {
+                abandoned.remove(e.getKey());
+            }
+        }
     }
 
     /** System.out for every case thread: each write goes to the case of the writing thread, so a thread that outlives its case cannot write into the next one. */
@@ -209,6 +248,7 @@ public class JavaCheck {
         int[] rc = {0};
         URLClassLoader loader = new URLClassLoader(new URL[] {classes.toUri().toURL()});
         Thread t = new Thread(group, () -> {
+            OWNER.set(group);
             try {
                 Method main = loader.loadClass(mainName).getDeclaredMethod("main", String[].class);
                 main.setAccessible(true);
@@ -259,14 +299,18 @@ public class JavaCheck {
             return rc[0];
         } finally {
             group.cap.freeze();
+            abandon(group);
             current = null;
         }
     }
 
     public static void main(String[] args) throws Exception {
         PrintStream real = new PrintStream(new FileOutputStream(FileDescriptor.out), true, "UTF-8");
+        // The whole check, JVM start and compile included, ends 2 s before the lab's check time.
+        long total = System.nanoTime() - ManagementFactory.getRuntimeMXBean().getUptime() * 1000000L;
         boolean he = false;
         int timeoutS = 0;
+        int totalS = 20;
         List<String> pos = new ArrayList<>();
         try {
             timeoutS = 4;
@@ -275,6 +319,8 @@ public class JavaCheck {
                     he = args[++i].equals("he");
                 } else if (args[i].equals("--case-timeout-s")) {
                     timeoutS = Integer.parseInt(args[++i]);
+                } else if (args[i].equals("--total-timeout-s")) {
+                    totalS = Integer.parseInt(args[++i]);
                 } else {
                     pos.add(args[i]);
                 }
@@ -282,11 +328,13 @@ public class JavaCheck {
         } catch (RuntimeException e) {
             pos.clear();
         }
-        if (pos.size() != 3 || timeoutS < 1) {
-            System.err.println("usage: lf-javacheck <src-dir> <MainClass> <cases-file> [--case-timeout-s N] [--lang en|he]");
+        if (pos.size() != 3 || timeoutS < 1 || totalS < 1) {
+            // On stdout: the wrapper drops stderr.
+            real.println("usage: lf-javacheck <src-dir> <MainClass> <cases-file> [--case-timeout-s N] [--total-timeout-s N] [--lang en|he]");
             System.exit(2);
         }
 
+        total += totalS * 1000000000L - 2000000000L;
         Path out = Files.createTempDirectory("lfjc");
         List<File> files = new ArrayList<>();
         try (DirectoryStream<Path> ds = Files.newDirectoryStream(Paths.get(pos.get(0)), "*.java")) {
@@ -325,6 +373,7 @@ public class JavaCheck {
         }
         // System.exit and Runtime.halt both go through checkExit; needs -Djava.security.manager=allow.
         // The JDK prints its setSecurityManager warning on the original stderr; the wrapper drops it.
+        checkerThread = Thread.currentThread();
         System.setSecurityManager(new SecurityManager() {
             @Override
             public void checkExit(int status) {
@@ -341,31 +390,53 @@ public class JavaCheck {
 
             @Override
             public void checkPermission(Permission p) {
+                if (Thread.currentThread() != checkerThread && p instanceof RuntimePermission) {
+                    String n = p.getName();
+                    // A case cannot remove or replace this manager, nor reset System.out/err/in.
+                    if (n.equals("setSecurityManager") || n.equals("createSecurityManager") || n.equals("setIO")) {
+                        throw new SecurityException("not allowed in a check: " + n);
+                    }
+                }
+            }
+
+            @Override
+            public void checkWrite(FileDescriptor fd) {
+                if (Thread.currentThread() != checkerThread && (fd == FileDescriptor.out || fd == FileDescriptor.err)) {
+                    throw new SecurityException("not allowed in a check: raw stdout");
+                }
             }
         });
-        checkerThread = Thread.currentThread();
         // The JDK's shared delay scheduler (orTimeout, completeOnTimeout, delayedExecutor) takes the group of the thread
         // that first uses it; start it here so it is not born inside a case group and kept by that case.
         CompletableFuture.delayedExecutor(0, TimeUnit.MILLISECONDS).execute(() -> { });
         System.setOut(new PrintStream(new Router(), true, "UTF-8"));
         PrintStream sink = new PrintStream(java.io.OutputStream.nullOutputStream());
         int n = 0;
+        boolean stop = false;
         for (String[] a : cases) {
             n++;
+            if (stop || total - System.nanoTime() <= 0) {
+                real.println("X " + n + " T");
+                stop = true;
+                continue;
+            }
             CaseGroup group = new CaseGroup("case" + n);
             current = group;
             System.setErr(sink);
             System.setIn(new ByteArrayInputStream(new byte[0]));
-            int rc = runCase(group, out, pos.get(1), a, System.nanoTime() + timeoutS * 1000000000L);
+            long own = System.nanoTime() + timeoutS * 1000000000L;
+            boolean byTotal = total - own < 0;
+            int rc = runCase(group, out, pos.get(1), a, byTotal ? total : own);
             String text = oneLine(group.cap.text());
-            real.println("X " + n + " " + rc + (text.isEmpty() ? "" : " " + text));
-            real.flush();
             if (rc == 124) {
-                for (int k = n + 1; k <= cases.size(); k++) {
-                    real.println("X " + k + " T");
-                }
-                break;
+                stop = true;
             }
+            if (rc == 124 && byTotal) {
+                real.println("X " + n + " T");
+            } else {
+                real.println("X " + n + " " + rc + (text.isEmpty() ? "" : " " + text));
+            }
+            real.flush();
         }
         finish(real, out);
     }
