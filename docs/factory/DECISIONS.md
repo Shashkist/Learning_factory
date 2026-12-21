@@ -2756,3 +2756,12 @@ Decides: e-sign #254
 **Revert.** Close the `-3` PR and reopen #951 at 2aa5d4de.
 
 Decides: #843
+
+## D270 · e-sign #254: after round 5 of #264, the sign route removes no images or rows after `record_marks`; a fresh reviewer checks that commit
+
+**Decision (2026-12-21, pass lf-m3x8).** `Review round 5: CHANGES at ee8193d` (the last round under D268) found the family once more, on the branch D268 did not cover: the `record_marks` failure branch removes this request's images without proof that `record_marks` did not land, so a lost answer (or the draft takeover of e-sign #266) leaves boxes pointing at removed images. As D268 set out for a last-round miss, the route turns safe by construction: one code commit drops every removal of rows and images after the claim (the `record_marks` failure branch and the `signed_at` failure branch); a failed signing only releases its own claim (conditional on its stamp and `signed_at IS NULL`). Orphaned rows and images after a failed signing become a known limit, added to e-sign #266. The same commit takes round 5's non-blocking 2-4 (release the claim on a lost claim-update answer, a test for a failed event insert, test names and comments that say nothing is deleted) and a test where `record_marks` links and then answers an error, expecting nothing removed. A fresh reviewer verifies that commit (`Review round 6`); the gate runs with `--decisions` (L11). The merge still waits on O43 (D265).
+**Why.** Five rounds each found a narrower instance of "a failed signing must not undo a landed one"; removing the undo is the one fix that cannot be met halfway, and orphaned files cost storage, not a signature.
+**Alternatives.** Guard the `record_marks` branch with the placements proof as on the `signed_at` branch (a sixth instance of the same guard, with the same risk of a seventh round). Merge at ee8193d with a follow-up (can lose a signed owner's images).
+**Revert.** Drop the round 6 commit; the branch is back at ee8193d.
+
+Decides: e-sign #254
