@@ -2765,3 +2765,12 @@ Decides: #843
 **Revert.** Drop the round 6 commit; the branch is back at ee8193d.
 
 Decides: e-sign #254
+
+## D271 · #843: round 3 of #953 found round 2's rule on one more item-2 branch; a `-4` branch compares `Main.java` before any item-2 failure, and round 4 is the last
+
+**Decision (2026-12-21, pass lf-m3x8).** `Review round 3: CHANGES at bcfe83f2` found that the changed-`Main.java` comparison runs only when the given Main fails to compile, not when it crashes or times out with the student's class (a counter started from a changed Main). Same rule as rounds 1-2 (D269), so it is written this time so it cannot be met halfway: **the check compares the student's `Main.java` with the given one before judging any item-2 result, and a difference fails item 2 with the changed-Main hint, whatever the run did**. Per L1 a `f/843-java-4-lab-4` branch from main: the three exam commits (ecd88007, 4fae718d, f88311e0), one exam-writer commit adding a changed-Main row whose class crashes with the given Main for both tasks, then the content commits (fc4dcecf, be875b6f, bcfe83f2) and one fix commit (the comparison moved up, the dead later comparison removed, the header comment updated; round 3 non-blocking 2: the compile-failure hint says the check uses only the task's class file and the given `Main.java`). PR `Replaces #953`, a fresh **round 4, the last**, re-running rounds 1-3's inputs; gate with `--decisions` (L11). If round 4 finds anything that still lets a changed `Main.java` fail without naming it, the PR does not merge and the leftover becomes a follow-up issue only if the lab stays correct for students who leave `Main.java` alone. Round 3 non-blocking 3 (name the file of a compile error) is the #836 checker follow-up of round 2.
+**Why.** Every round has found a narrower route to one rule; ordering the comparison first makes every item-2 failure carry it by construction.
+**Alternatives.** Add the crash case to the existing `C fail` branch only (leaves the timeout branch). Merge at bcfe83f2 with a follow-up (D269 requires an APPROVE).
+**Revert.** Close the `-4` PR and reopen #953 at bcfe83f2.
+
+Decides: #843
