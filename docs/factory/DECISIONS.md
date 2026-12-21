@@ -2811,3 +2811,12 @@ PR `Replaces #956`. A fresh **past-limit round 3** re-runs the round 1 and round
 **Revert.** Close the `-3` PR and reopen #956 at b23451be.
 
 Decides: #877
+
+## D275 · #843: PR #957 (approved in round 4) is replaced by a rebased branch; a fresh past-limit round 5 checks only that the tree is the approved one
+
+**Decision (2026-12-21, pass lf-k8v4).** `Review round 4: APPROVE at 5fd340fd` is on #957. The last pass updated the branch with `gh pr update-branch`, which made a merge commit, and the pinned exam integrity check refuses merge commits on a PR branch. Force-pushing a factory branch is refused, so `f/843-java-4-lab-5` cherry-picks the same eight commits (exam first) onto main 59876edd and opens **PR #963** (`Replaces #957`; #957 closed). `git diff 5fd340fd 72231c4f -- labs/content labs/manager/tests` is empty. A fresh reviewer gives round 5 (past the limit of 2, after D271's round 4). It checks that the tree equals the approved one, that the commit order keeps the exam first, and that CI is green on the new head. The gate runs with `--decisions`.
+**Why.** The verdict must be at the head the gate checks. Only main's commits differ, so a full re-review would repeat round 4.
+**Alternatives.** Revert the merge commit on #957 (a revert still leaves the merge in history, so exam integrity still refuses). Post round 4's APPROVE again at the new head (no reviewer gave it).
+**Revert.** Close #963 and reopen #957 after removing the merge commit.
+
+Decides: #843
