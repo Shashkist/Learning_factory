@@ -2738,3 +2738,12 @@ Decides: e-sign #254
 **Revert.** Drop the round 4 commit; the branch is back at de31638.
 
 Decides: e-sign #254
+
+## D268 · e-sign #254: after round 4 of #264, a failed signing deletes nothing unless a successful read-back proves the write did not land; round 5 is the last check
+
+**Decision (2026-12-21, pass lf-r4t9).** `Review round 4: CHANGES at db3bd65` found one more instance of D267's family: when the `signed_at` write lands, its answer is lost and the read-back also fails, the route still deletes the landed signature's rows. The next pass makes one code commit on the same branch: the `signed_at` failure branch deletes rows and images only when the read-back succeeded and shows `signed_at` is not this request's stamp, and it applies the placements check (never delete a row a box references) on both branches; tests for "write lands, answer lost, read-back errors -> nothing deleted" and "placements read fails on the no-row branch -> nothing deleted"; the `loseSignedAnswer` mock gets its `.eq("id", ...)`; `signNotDraft` covers "no longer a draft". A fresh reviewer checks it as **review round 5**, the last: if it still finds an undo path that can lose a landed signature, that commit instead removes the cleanup on the `signed_at` failure branch entirely (orphaned rows are a known limit in e-sign #266, a lost signature is not), and the gate runs with `--decisions` (L11).
+**Why.** Every round since 2 has found a narrower instance of the same rule; the rule is now written so it cannot be met halfway ("delete only on proof"), and a fallback that is safe by construction ends the series.
+**Alternatives.** Remove the cleanup now (orphaned rows on every failed write, which round 2 item 3 asked to clean). Merge at db3bd65 with a follow-up (the gate needs an APPROVE at the head; the gap can lose a signature).
+**Revert.** Drop the round 5 commit; the branch is back at db3bd65.
+
+Decides: e-sign #254
