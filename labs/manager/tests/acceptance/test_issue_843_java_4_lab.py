@@ -1951,6 +1951,45 @@ BOOK_MAIN_PRINTS_GETTERS = """public class Main {
 }
 """
 
+# The student also changed Main.java to set the class up (review round 3 of PR #953, D271): the
+# class compiles with the given Main.java, but the run with the given Main.java crashes (or never
+# ends) because nothing sets the static field. Their own javac and java work. The check must
+# compare Main.java before it judges the run, so the refusal still names Main.java.
+TICKET_NEEDS_START = _edits(TICKET_REF, [
+    ("    private static int next = 1;\n",
+     "    private static Integer next;\n\n    public static void start(int first) {\n"
+     "        next = first;\n    }\n"),
+])
+
+TICKET_WAITS_FOR_START = _edit(
+    TICKET_NEEDS_START, "        this.number = next;\n",
+    "        while (next == null) {\n        }\n        this.number = next;\n",
+)
+
+TICKET_MAIN_STARTS_THE_NUMBERS = _edit(
+    TICKET_MAIN, "Ticket[] tickets = new Ticket[args.length];",
+    "Ticket.start(1);\n        Ticket[] tickets = new Ticket[args.length];",
+)
+
+BOOK_NEEDS_UNIT = _edits(BOOK_REF, [
+    ("    private int pages;\n", "    private int pages;\n    private static String unit;\n"),
+    ('        return title + " (" + pages + " pages)";',
+     '        return title + " (" + pages + " " + unit.trim() + ")";'),
+    ("    @Override\n    public String toString",
+     "    public static void setUnit(String value) {\n        unit = value;\n    }\n\n"
+     "    @Override\n    public String toString"),
+])
+
+BOOK_WAITS_FOR_UNIT = _edit(
+    BOOK_NEEDS_UNIT, '        return title + " (" + pages + " " + unit.trim() + ")";',
+    '        while (unit == null) {\n        }\n'
+    '        return title + " (" + pages + " " + unit.trim() + ")";',
+)
+
+BOOK_MAIN_SETS_THE_UNIT = _edit(
+    BOOK_MAIN, "Book book = new Book(", 'Book.setUnit("pages");\n        Book book = new Book(',
+)
+
 # (id, task, class source or None for the starter, student's Main.java, what is wrong)
 CHANGED_MAIN = [
     (
@@ -2000,6 +2039,30 @@ CHANGED_MAIN = [
         "02-book", BOOK_AUTHOR_CTOR, BOOK_MAIN_WITH_AUTHOR,
         "Book(String title, String author) and a Main that matches: their own javac and java "
         "work, the given Main.java does not compile against it",
+    ),
+    (
+        "ticket-class-crashes-under-the-given-main",
+        "04-ticket", TICKET_NEEDS_START, TICKET_MAIN_STARTS_THE_NUMBERS,
+        "static Integer next set only by Ticket.start(1) in their Main: with the given Main.java "
+        "the constructor throws a NullPointerException",
+    ),
+    (
+        "ticket-class-never-ends-under-the-given-main",
+        "04-ticket", TICKET_WAITS_FOR_START, TICKET_MAIN_STARTS_THE_NUMBERS,
+        "the constructor waits until Ticket.start(1) was called by their Main: with the given "
+        "Main.java the run never ends",
+    ),
+    (
+        "book-class-crashes-under-the-given-main",
+        "02-book", BOOK_NEEDS_UNIT, BOOK_MAIN_SETS_THE_UNIT,
+        "static String unit set only by Book.setUnit(...) in their Main: with the given Main.java "
+        "toString throws a NullPointerException",
+    ),
+    (
+        "book-class-never-ends-under-the-given-main",
+        "02-book", BOOK_WAITS_FOR_UNIT, BOOK_MAIN_SETS_THE_UNIT,
+        "toString waits until Book.setUnit(...) was called by their Main: with the given "
+        "Main.java the run never ends",
     ),
 ]
 
