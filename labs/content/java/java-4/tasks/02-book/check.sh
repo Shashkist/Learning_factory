@@ -4,6 +4,16 @@
 # own values (two books at once). Items 7 and 8 run a small Probe program that reads the fields with reflection, so the
 # names of the fields do not matter. Cases 2 to 4 are not in the checklist.
 # The program runs once for all cases (lf-javacheck, as the student). Root cannot read the student's files (D45).
+# The given Main.java (the same text as setup.sh writes). Every behaviour item is judged with it, never with the
+# student's own copy; a student Main.java that differs (ignoring spaces and blank lines) is refused at item 3.
+GIVEN='public class Main {
+    public static void main(String[] args) {
+        Book book = new Book(args[0], Integer.parseInt(args[1]));
+        System.out.println(book);
+        System.out.println(book.getTitle());
+        System.out.println(book.getPages());
+    }
+}'
 fail() {
   echo "FAIL $1 $2"
   exit 1
@@ -12,7 +22,7 @@ if ! su student -s /bin/sh -c 'test -f /home/student/book/Book.java' </dev/null;
   fail 1 "The file book/Book.java is missing in your home folder"
 fi
 echo "PASS 1"
-out=$(su student -s /bin/sh -c 'f=$(mktemp) && printf "%s\n" "Dune 412" "Hobbit 95" "Ab 7" "Ulysses 730" > "$f" && lf-javacheck /home/student/book Main "$f"; rm -f "$f"' </dev/null)
+out=$(printf '%s\n' "$GIVEN" | su student -s /bin/sh -c 'd=$(mktemp -d) && f=$(mktemp) && cp /home/student/book/*.java "$d" && cat > "$d/Main.java" && printf "%s\n" "Dune 412" "Hobbit 95" "Ab 7" "Ulysses 730" > "$f" && lf-javacheck "$d" Main "$f"; rm -rf "$d" "$f"')
 case "$out" in
   "C fail "*)
     rest=${out#C fail }
@@ -26,6 +36,9 @@ if printf '%s\n' "$out" | grep -Eq '^X 1 1( |$)'; then
   fail 2 "Your program stopped with an error on java Main Dune 412. Run it yourself and read the first line of the error message"
 fi
 echo "PASS 2"
+mine=$(su student -s /bin/sh -c 'tr -d " \t\r\n" < /home/student/book/Main.java' </dev/null 2>/dev/null)
+given=$(printf '%s' "$GIVEN" | tr -d ' \t\r\n')
+[ "$mine" = "$given" ] || fail 3 "Main.java was changed: it differs from the given one, and the checks always run the given Main.java with your Book.java. Put Main.java back as it was and edit only Book.java. To get the original back, copy your Book.java somewhere safe, press Reset (it restores the given Main.java and a starter Book.java), then paste your class back"
 res() { printf '%s\n' "$out" | sed -n "s/^X $1 0 *//p" | head -1; }
 line() { res "$1" | cut -d'|' -f"$2"; }
 shown() {
@@ -38,10 +51,10 @@ shown() {
 }
 r=$(res 1)
 if [ -z "$r" ]; then
-  fail 3 "Main Dune 412 printed nothing. The given Main.java prints three lines: the book, its title and its pages. Did you change Main.java? Put it back as it was, and edit only Book.java"
+  fail 3 "Main Dune 412 printed nothing. The given Main.java prints three lines: the book, its title and its pages."
 fi
 count=$(( $(printf '%s' "$r" | tr -cd '|' | wc -c) + 1 ))
-[ "$count" = 3 ] || fail 3 "Main Dune 412 should print three lines, but it printed $count: $(shown 1). Main.java asks the book for three lines, so Book.java itself must never print, it only returns values. Did you change Main.java? Put it back as it was"
+[ "$count" = 3 ] || fail 3 "Main Dune 412 should print three lines, but it printed $count: $(shown 1). Main.java asks the book for three lines, so Book.java itself must never print, it only returns values."
 echo "PASS 3"
 t=$(line 1 2)
 p=$(line 1 3)
@@ -77,7 +90,8 @@ public class Probe {
     public static void main(String[] args) {
         StringBuilder open = new StringBuilder();
         for (Field f : Book.class.getDeclaredFields()) {
-            if (!Modifier.isPrivate(f.getModifiers())) {
+            int m = f.getModifiers();
+            if (!Modifier.isPrivate(m) && !(Modifier.isStatic(m) && Modifier.isFinal(m))) {
                 open.append(f.getName()).append(" ");
             }
         }
