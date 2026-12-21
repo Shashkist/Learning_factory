@@ -3,7 +3,7 @@
 For content authors. A check script compiles the student's code once and runs every case in a single JVM
 (one JVM start costs about 1 s at 384 MB and one CPU; one JVM per case would be too slow).
 
-    lf-javacheck <src-dir> <MainClass> <cases-file> [--case-timeout-s N] [--lang en|he]
+    lf-javacheck <src-dir> <MainClass> <cases-file> [--case-timeout-s N] [--total-timeout-s N] [--lang en|he]
 
 Run it as the student (`su student -s /bin/sh -c '...'` from a check script). It compiles `<src-dir>/*.java`.
 
@@ -18,15 +18,26 @@ are not cases. Cases are numbered 1, 2, ... in file order. Every case gets an em
   plain, in `--lang en` (default) or `--lang he`, never javac's wording.
 - Compile worked: `C ok`, then one line per case: `X <case> <rc> <output>`. Line breaks of the output are
   written as `|` and the final one is dropped, so `Hello\nWorld\n` is `Hello|World`. No output: `X <case> <rc>`.
-- `X <case> T`: the case was not run because time ran out (only after a case that was abandoned with 124).
+- `X <case> T`: the case was not run (or was cut off) because time ran out: after a case abandoned with 124, or
+  once the whole check passed its deadline (`--total-timeout-s N`, default 20, the lab's check time; the deadline
+  is N minus 2 s, counted from JVM start).
 
 Return codes of a case: `0` main returned; `1` System.exit (any status) or an uncaught exception;
 `124` ran longer than the limit (4 s, or `--case-timeout-s N`); `137` out of memory.
 
 The exit code of the checker is 0 whenever it printed verdicts (compile failure included), 2 on a usage error.
-It never shows the JVM's `Picked up JAVA_TOOL_OPTIONS` line.
+On a usage error the usage line is on stdout. It never shows the JVM's `Picked up JAVA_TOOL_OPTIONS` line.
 
 ## Build
 
 The Dockerfile compiles `JavaCheck.java` into `/opt/lf/javacheck.jar` and installs `lf-javacheck` into
 `/usr/local/bin`. Plain JDK only, no libraries.
+
+## Leftover threads and tampering
+
+What a case's threads print after its line is written appears in no other line. Its platform threads are
+interrupted when it ends; virtual threads and common-pool workers still running its tasks are not stopped,
+only cut off from the output. A case cannot call `System.setSecurityManager`, `System.setOut/setErr/setIn` or
+open `FileDescriptor.out/err` for writing (a `SecurityException` ends that case). Not covered: writing to
+`/proc/self/fd/1` or `/dev/stdout` by path. The design needs the security manager, which JDK 24 removes: keep
+the image on JDK 21.
