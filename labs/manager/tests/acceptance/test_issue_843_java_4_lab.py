@@ -1887,6 +1887,60 @@ TICKET_MAIN_NUMBERS_ITSELF = """public class Main {
 }
 """
 
+# The student changes the constructor AND Main.java to match, so their own `javac *.java && java
+# Main` works (review round 2 of PR #951, D269). The check compiles its hidden copy of the given
+# Main.java against this class, so it cannot compile: the refusal must still name Main.java.
+TICKET_NUMBER_CTOR = _edits(TICKET_REF, [
+    ("    private static int next = 1;\n", ""),
+    ("    public Ticket(String owner) {\n        this.owner = owner;\n        this.number = next;\n"
+     "        next++;\n    }",
+     "    public Ticket(String owner, int number) {\n        this.owner = owner;\n"
+     "        this.number = number;\n    }"),
+])
+
+TICKET_MAIN_PASSES_THE_NUMBER = _edit(
+    TICKET_MAIN, "new Ticket(args[i])", "new Ticket(args[i], i + 1)"
+)
+
+BOOK_AUTHOR_CTOR = """public class Book {
+    private final String title;
+    private final String author;
+    private int pages;
+
+    public Book(String title, String author) {
+        this.title = title;
+        this.author = author;
+    }
+
+    public String getTitle() {
+        return title;
+    }
+
+    public String getAuthor() {
+        return author;
+    }
+
+    public int getPages() {
+        return pages;
+    }
+
+    public void setPages(int pages) {
+        this.pages = pages;
+    }
+
+    @Override
+    public String toString() {
+        return title + " (" + pages + " pages)";
+    }
+}
+"""
+
+BOOK_MAIN_WITH_AUTHOR = _edit(
+    BOOK_MAIN, "Book book = new Book(args[0], Integer.parseInt(args[1]));",
+    "Book book = new Book(args[0], \"unknown\");\n"
+    "        book.setPages(Integer.parseInt(args[1]));",
+)
+
 BOOK_MAIN_PRINTS_GETTERS = """public class Main {
     public static void main(String[] args) {
         Book book = new Book(args[0], Integer.parseInt(args[1]));
@@ -1934,6 +1988,18 @@ CHANGED_MAIN = [
         _edit(BOOK_MAIN, "new Book(args[0], Integer.parseInt(args[1]))",
               "new Book(args[0].toUpperCase(), Integer.parseInt(args[1]) + 1)"),
         "a correct Book, Main hands it another title and another page count",
+    ),
+    (
+        "ticket-changed-constructor-with-a-matching-main",
+        "04-ticket", TICKET_NUMBER_CTOR, TICKET_MAIN_PASSES_THE_NUMBER,
+        "Ticket(String owner, int number) and Main calls new Ticket(args[i], i + 1): their own "
+        "javac and java work, the given Main.java does not compile against it",
+    ),
+    (
+        "book-changed-constructor-with-a-matching-main",
+        "02-book", BOOK_AUTHOR_CTOR, BOOK_MAIN_WITH_AUTHOR,
+        "Book(String title, String author) and a Main that matches: their own javac and java "
+        "work, the given Main.java does not compile against it",
     ),
 ]
 
