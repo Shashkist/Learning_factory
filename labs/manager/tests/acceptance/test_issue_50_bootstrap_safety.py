@@ -663,19 +663,20 @@ def download_path():
         # path (a symlink, or a merged-usr alias) points at the same file: an alias that was moved
         # first no longer exists by the time its twin is looked at, and a symlink moved on its
         # own must not leave the pinned binary behind. All of them are restored afterwards.
+        # The undo is registered before the loop, so a failure part-way still restores what was
+        # moved so far (a path is recorded only once its move has succeeded).
+        def _undo() -> None:
+            if not any(p == RUNSC_DEST for p, _ in moved):
+                _sudo("rm", "-f", RUNSC_DEST, check=False)
+            for p, aside in moved:
+                _sudo("mv", "-f", aside, p, check=False)
+
+        sc.undo.append(_undo)
         for p in ("/usr/local/bin/runsc", "/usr/bin/runsc", "/bin/runsc", "/usr/sbin/runsc",
                   "/usr/local/sbin/runsc", "/sbin/runsc", CI_RUNSC):
             if os.path.lexists(p):
                 _sudo("mv", p, p + ASIDE)
-                moved.append((p, p + ASIDE, os.path.realpath(p + ASIDE)))
-
-        def _undo() -> None:
-            if not any(p == RUNSC_DEST for p, _, _ in moved):
-                _sudo("rm", "-f", RUNSC_DEST, check=False)
-            for p, aside, _ in moved:
-                _sudo("mv", "-f", aside, p, check=False)
-
-        sc.undo.append(_undo)
+                moved.append((p, p + ASIDE))
         s.moved = [m[0] for m in moved]
         s.which = _run(["sudo", "-n", "sh", "-c", "command -v runsc"]).stdout.strip()
         s.res = _bootstrap(sc.good_env)
