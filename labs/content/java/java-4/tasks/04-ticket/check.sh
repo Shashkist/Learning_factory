@@ -5,7 +5,8 @@
 # fields do not matter.
 # The program runs once for all cases (lf-javacheck, as the student). Root cannot read the student's files (D45).
 # The given Main.java (the same text as setup.sh writes). Every behaviour item is judged with it, never with the
-# student's own copy; a student Main.java that differs (ignoring spaces and blank lines) is refused at item 3.
+# student's own copy; a student Main.java that differs (ignoring spaces and blank lines) is compared before any
+# item-2 result is judged and fails item 2 with the changed-Main hint, whatever the run did.
 GIVEN='public class Main {
     public static void main(String[] args) {
         Ticket[] tickets = new Ticket[args.length];
@@ -29,11 +30,11 @@ MAINMSG="Main.java was changed: it differs from the given one, and the checks al
 mine=$(su student -s /bin/sh -c 'tr -d " \t\r\n" < /home/student/ticket/Main.java' </dev/null 2>/dev/null)
 given=$(printf '%s' "$GIVEN" | sed 's/java\.lang\.System/System/g' | tr -d ' \t\r\n')
 out=$(printf '%s\n' "$GIVEN" | su student -s /bin/sh -c 'd=$(mktemp -d) && f=$(mktemp) && cp /home/student/ticket/Ticket.java "$d" && cat > "$d/Main.java" && printf "%s\n" "Dana Omer Noa" "Eli Ron" "Ron Gal Tal Eli Mia" "Mia Eli Tal Gal Ron" > "$f" && lf-javacheck "$d" Main "$f"; rm -rf "$d" "$f"')
+[ "$mine" = "$given" ] || fail 2 "$MAINMSG"
 case "$out" in
   "C fail "*)
     rest=${out#C fail }
-    [ "$mine" = "$given" ] || fail 2 "$MAINMSG"
-    fail 2 "Your code does not compile (line ${rest%% *}): ${rest#* }"
+    fail 2 "Your code does not compile (line ${rest%% *}): ${rest#* }. The check compiles only your class file and the given Main.java"
     ;;
 esac
 if printf '%s\n' "$out" | grep -Eq '^X [0-9]+ (124|137|T)( |$)'; then
@@ -43,7 +44,6 @@ if printf '%s\n' "$out" | grep -Eq '^X 1 1( |$)'; then
   fail 2 "Your program stopped with an error on java Main Dana Omer Noa. Run it yourself and read the first line of the error message"
 fi
 echo "PASS 2"
-[ "$mine" = "$given" ] || fail 3 "$MAINMSG"
 res() { printf '%s\n' "$out" | sed -n "s/^X $1 0 *//p" | head -1; }
 line() { res "$1" | cut -d'|' -f"$2"; }
 shown() {
