@@ -2774,3 +2774,40 @@ Decides: e-sign #254
 **Revert.** Close the `-4` PR and reopen #953 at bcfe83f2.
 
 Decides: #843
+
+## D272 · #886: CI's plain runsc gets the server's runtime args; the code ships first, the #50 exam fix second
+
+**Decision (2026-12-21, pass lf-z2p7).** Criterion 2 of #886: yes. The manager docker job registers its plain `runsc` with the server's runtime args (`RUNSC_OVERLAY` read from `labs/deploy/bootstrap/bootstrap.sh`, today `--overlay2=root:memory`), so docker exams run on the root overlay production runs, and the step checks `.runsc.path == "/opt/lf-runsc/runsc"` and that `.runsc.runtimeArgs` holds the overlay arg, printing `.runsc | {path, runtimeArgs}` (criterion 1). `runsc-suid` stays the plain entry plus `--allow-suid` (D179, D181), the shape `bootstrap.sh` checks. As in D241, the CI change and the exam change are two PRs: the `ci.yml` PR (`Part of #886`) first, then the exam-only PR for criterion 3 (`Closes #886`).
+**Why.** Rule 5: a docker exam is evidence for production only when it runs under production's runtime; root writes counted against the memory limit (the server's overlay) is exactly what a lab can hit there and not in CI today.
+**Alternatives.** Keep CI's plain runsc without args (exams keep passing on a filesystem the server does not have). Add a third runtime only for exams (one more shape `bootstrap.sh` does not know).
+**Revert.** Drop the overlay arg from the manager docker job's runsc step; the exams go back to gVisor's default overlay.
+
+Decides: #886
+
+## D273 · #886: PR #954 (exam half) goes past its review limit: #955 merges first, then #954 is rebased with an exam-only fix and gets a fresh round
+
+**Decision (2026-12-21, pass lf-z2p7).** Review rounds 1 and 2 of #954 (both at 7212c6e6) found the exam change correct (criterion 3 met, no weaker assertion, every shard green). Both blocking items were the body's issue line, not the code. Round 1: `Closes #886` before the `ci.yml` half existed. Round 2: the manager's edit named #955 as the closer, which contradicts D272. The body now reads `Closes #886 (merges after #955 ...)`, and #955 says `Part of #886`. Order, per D272 and D241: #955 merges first, with green main CI. Then `f/886-exam-50-runsc` is rebased onto the new main with one exam-only commit for round 1-2 non-blocking items 2 and 3 (drop the unused realpath field; register `_undo` before the move loop). CI then runs the #50 file under the overlay arg, and a fresh reviewer gives a past-limit round 3. The gate runs with `--decisions` (L11). Non-blocking 5 (no CI run on a fresh runner) is recorded on #886 and gets no new exam.
+**Why.** The exam code passed review twice. Both blockers were PR text that the manager can fix exactly. The rebase is needed anyway so that the docker shards run this file under #955's runner config.
+**Alternatives.** Merge #954 now as `Part of #886`, then rebase #955 (the same CI cost, and #954's green run would still predate the overlay arg). Park #954 to a follow-up issue (leaves criterion 3 unshipped for no code reason).
+**Revert.** Merge #954 as it is at 7212c6e6 with `Part of #886` and close #886 from #955.
+
+Decides: #886
+
+## D274 · #877: round 2 of #956 (the last) found two regressions and two more leaks; a `-3` branch states the thread rule and the file rule by construction, with a past-limit round 3
+
+**Decision (2026-12-21, pass lf-z2p7).** `Review round 2: CHANGES at b23451be` (the last regular round) confirmed that every round 1 repro holds. It found four faults:
+1. A worker abandoned by an earlier case keeps that mark, so a later case's own common-pool output is credited to the frozen case (a regression; correct students fail in labs 13-14).
+2. A delayed task that fires during a case and runs past its end is credited to `current`.
+3. Threads in the parent group, unowned virtual threads, or threads started into another case's group write into or interrupt later cases.
+4. Case code can touch no file (a regression; spec section 7, lab 6 needs `java.nio.file`).
+
+Not mergeable. Per L1, the next pass builds `f/877-java-checker-hardening-3` from main: the exam commits 0391e50e and 826bfed8, then an **exam-writer** commit with cases for faults 1-4 (a crashed case with an in-flight pool task followed by a case that prints from the pool, expecting its own output; `delayedExecutor`, `orTimeout(...).exceptionally` and `thenAcceptAsync` after `completeOnTimeout` callbacks running past the case end, appearing in no later line; a thread in the parent group, an unowned virtual thread, and a thread started into a later case's group, each without effect on later lines; reading and writing files under the student's home, reading elsewhere, and refused writes into the checker's own `/tmp/lfjc*` folder), then 639126af, b23451be and one fix commit. The fix states two rules so that they hold by construction, not as guards on the named branches:
+- **Thread rule.** A thread belongs to the case whose code created it or whose task it is running, and only while it runs that work. A thread with no case gets no case: its output is dropped and its exit or interrupt reaches no other case. `checkAccess(ThreadGroup)` is refused outside a case's own group.
+- **File rule.** Case code gets the file access `java Main` would have as the student, minus writes to the checker's own folder.
+
+PR `Replaces #956`. A fresh **past-limit round 3** re-runs the round 1 and round 2 repros (L9), and the gate runs with `--decisions` (L11). If round 3 still finds a way for one case to change another's verdict, faults that need deliberate code (fault 3's kind) may become a follow-up issue. A correct student marked wrong (faults 1 and 4's kind) may not.
+**Why.** Rounds 1 and 2 each found narrower routes to one rule, "a case cannot affect another case's verdict". Ownership by work, not by a mark that outlives it, closes the family. The file regression comes from a permission set narrower than the spec's labs need.
+**Alternatives.** Merge with faults 2-3 as a follow-up (faults 1 and 4 still mark correct students wrong). Drop the protection domain (re-opens round 1's reflection route).
+**Revert.** Close the `-3` PR and reopen #956 at b23451be.
+
+Decides: #877
