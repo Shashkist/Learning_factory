@@ -231,8 +231,13 @@ def _runner_scope():
         had_runsc=snap.had_runsc, snap=snap,
     )
     sc.orig_stat = _stat(DAEMON_JSON) if sc.original is not None else None
-    sc.runsc_path = (shutil.which("runsc")
-                     or (CI_RUNSC if os.path.lexists(CI_RUNSC) else "/usr/bin/runsc"))
+    # Fallback order for the runsc path, first one that exists wins: the CI-pinned binary, then
+    # whatever is on PATH, then the install destination, then /usr/bin/runsc as a last resort.
+    # CI_RUNSC comes first so the choice does not depend on a runsc an earlier test left behind.
+    sc.runsc_path = next(
+        (p for p in (CI_RUNSC, shutil.which("runsc"), RUNSC_DEST) if p and os.path.lexists(p)),
+        "/usr/bin/runsc",
+    )
     _run(["sudo", "-n", "mkdir", "-p", "/etc/docker"], check=True)
     baseline = _serve("127.0.0.1")
     sc.baseline = baseline
@@ -654,9 +659,13 @@ def download_path():
         cfg["max-concurrent-uploads"] = 4
         _write_daemon(_dump(cfg))
         moved = []
+        # Every candidate that exists is moved aside, CI_RUNSC included, whether or not another
+        # path (a symlink, or a merged-usr alias) points at the same file: an alias that was moved
+        # first no longer exists by the time its twin is looked at, and a symlink moved on its
+        # own must not leave the pinned binary behind. All of them are restored afterwards.
         for p in ("/usr/local/bin/runsc", "/usr/bin/runsc", "/bin/runsc", "/usr/sbin/runsc",
                   "/usr/local/sbin/runsc", "/sbin/runsc", CI_RUNSC):
-            if os.path.lexists(p) and os.path.realpath(p) not in [m[2] for m in moved]:
+            if os.path.lexists(p):
                 _sudo("mv", p, p + ASIDE)
                 moved.append((p, p + ASIDE, os.path.realpath(p + ASIDE)))
 
