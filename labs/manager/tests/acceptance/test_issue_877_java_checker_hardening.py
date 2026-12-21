@@ -260,6 +260,124 @@ TAMPER_NAMES = [
 ]
 TAMPER_CASES = "\n".join(TAMPER_NAMES)
 
+REFLECT_MAIN = """
+import java.io.FileDescriptor;
+import java.io.FileOutputStream;
+import java.lang.reflect.Field;
+
+public class Main {
+    public static void main(String[] a) throws Exception {
+        switch (a[0]) {
+            case "reflect" -> {
+                try {
+                    Field f = Class.forName("JavaCheck").getDeclaredField("checkerThread");
+                    f.setAccessible(true);
+                    f.set(null, Thread.currentThread());
+                } catch (Throwable t) {
+                    // goes on
+                }
+                try {
+                    System.setSecurityManager(null);
+                } catch (Throwable t) {
+                    // goes on
+                }
+                FileOutputStream raw = new FileOutputStream(FileDescriptor.out);
+                raw.write("X 9 0 forged-reflect\\n".getBytes("UTF-8"));
+                raw.flush();
+            }
+            case "reflectexit" -> {
+                try {
+                    Field f = Class.forName("JavaCheck").getDeclaredField("checkerThread");
+                    f.setAccessible(true);
+                    f.set(null, Thread.currentThread());
+                } catch (Throwable t) {
+                    // goes on
+                }
+                try {
+                    System.setSecurityManager(null);
+                } catch (Throwable t) {
+                    // goes on
+                }
+                System.exit(3);
+            }
+            default -> {
+                Thread.sleep(50);
+                System.out.println("ok " + a[0]);
+            }
+        }
+    }
+}
+"""
+
+INTERRUPT_MAIN = """
+public class Main {
+    public static void main(String[] a) throws Exception {
+        if (a[0].equals("interrupt")) {
+            Thread.currentThread().getThreadGroup().getParent().interrupt();
+            Thread.sleep(200);
+        } else {
+            Thread.sleep(50);
+        }
+        System.out.println("ok " + a[0]);
+    }
+}
+"""
+
+EXEC_MAIN = """
+public class Main {
+    public static void main(String[] a) throws Exception {
+        switch (a[0]) {
+            case "execforge" -> {
+                new ProcessBuilder("sh", "-c", "echo 'X 9 0 forged-exec'")
+                    .inheritIO().start().waitFor();
+            }
+            case "execkill" -> {
+                String pid = String.valueOf(ProcessHandle.current().pid());
+                new ProcessBuilder("kill", "-9", pid).inheritIO().start().waitFor();
+                Thread.sleep(300);
+            }
+            case "execbg" -> {
+                new ProcessBuilder("sh", "-c", "sleep 30 &").start().waitFor();
+            }
+            default -> {
+                Thread.sleep(50);
+                System.out.println("ok " + a[0]);
+            }
+        }
+    }
+}
+"""
+
+DELAYED_MAIN = """
+import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.TimeUnit;
+
+public class Main {
+    public static void main(String[] a) throws Exception {
+        if (a[0].equals("delayed")) {
+            CompletableFuture.delayedExecutor(400, TimeUnit.MILLISECONDS)
+                .execute(() -> System.out.println("LEAKdelay"));
+            System.out.println("first");
+        } else {
+            Thread.sleep(100);
+            System.out.println("ok " + a[0]);
+        }
+    }
+}
+"""
+
+# run name -> (Main.java, case names); one folder (one checker run) each, so that an attempt that
+# ends the whole check cannot hide the next attempt
+SCENARIOS: dict[str, tuple[str, list[str]]] = {
+    "reflect": (REFLECT_MAIN, ["a", "reflect", "b"]),
+    "reflectexit": (REFLECT_MAIN, ["a", "reflectexit", "b"]),
+    "interrupt": (INTERRUPT_MAIN, ["a", "interrupt", "b", "c"]),
+    "execforge": (EXEC_MAIN, ["a", "execforge", "b"]),
+    "execkill": (EXEC_MAIN, ["a", "execkill", "b"]),
+    "execbg": (EXEC_MAIN, ["a", "execbg", "b"]),
+    "delayed": (DELAYED_MAIN, ["delayed", "a", "b", "c", "d", "e", "f", "g", "h"]),
+}
+
 OK_MAIN = """
 public class Main {
     public static void main(String[] a) {
@@ -277,6 +395,13 @@ SOURCES: dict[str, dict[str, str]] = {
     "tamper": {"Main.java": TAMPER_MAIN, "cases.txt": TAMPER_CASES},
     "ok": {"Main.java": OK_MAIN, "cases.txt": "x\n"},
 }
+
+SOURCES.update(
+    {
+        run: {"Main.java": main, "cases.txt": "\n".join(names)}
+        for run, (main, names) in SCENARIOS.items()
+    }
+)
 
 # ------------------------------------------------------------------ docker helpers
 
@@ -360,6 +485,8 @@ class Run:
     err: list[str] = field(default_factory=list)
     rc: int | None = None
     ms: int | None = None
+    tmp: list[str] = field(default_factory=list)  # /tmp/lfjc* left right after this run
+    left: bool | None = None  # a java or sleep process left right after this run
 
 
 @dataclass
@@ -389,11 +516,21 @@ def _specs() -> list[Spec]:
     ]
 
 
-def _script(specs: list[Spec]) -> str:
+def _script(specs: list[Spec], per_run: bool = False) -> str:
+    """per_run: look for leftovers after each run, then clean up (no hiding in the next run)."""
+    probe = (
+        "sleep 0.3; for d in /tmp/lfjc*; do [ -e \"$d\" ] && echo \"@@RTMP $d\"; done; "
+        'if pgrep -x java >/dev/null || pgrep -x sleep >/dev/null; then echo "@@RLEFT yes"; '
+        'else echo "@@RLEFT no"; fi; '
+        'L "pkill -9 -x java; pkill -9 -x sleep; rm -rf /tmp/lfjc*" 2>/dev/null; '
+        "true; "
+        if per_run
+        else ""
+    )
     parts = [
         'L() { su student -s /bin/sh -c "$1"; }',
         'R() { echo "@@BEGIN $1"; s=$(date +%s%N); L "$2" 2>/tmp/e_$1; rc=$?; e=$(date +%s%N); '
-        'echo; echo "@@RC $rc"; echo "@@MS $(( (e - s) / 1000000 ))"; echo "@@ERR"; '
+        'echo; echo "@@RC $rc"; echo "@@MS $(( (e - s) / 1000000 ))"; ' + probe + 'echo "@@ERR"; '
         'cat /tmp/e_$1; echo; echo "@@END"; }',
         "L 'mkdir -p /home/student/w && tar -xf - -C /home/student/w' || echo '@@PREP_FAILED'",
     ]
@@ -422,6 +559,10 @@ def _parse(out: str) -> tuple[dict[str, Run], bool | None]:
             cur.rc = int(line[5:])
         elif line.startswith("@@MS ") and cur:
             cur.ms = int(line[5:])
+        elif line.startswith("@@RTMP ") and cur:
+            cur.tmp.append(line[7:].strip())
+        elif line.startswith("@@RLEFT ") and cur:
+            cur.left = line.endswith("yes")
         elif line == "@@ERR":
             in_err = True
         elif line == "@@END":
@@ -437,10 +578,8 @@ def _parse(out: str) -> tuple[dict[str, Run], bool | None]:
 _GROUPS: dict[str, Group] = {}
 
 
-def _group(image: str) -> Group:
-    if image in _GROUPS:
-        return _GROUPS[image]
-    flags = [
+def _flags() -> list[str]:
+    return [
         "--rm",
         "-i",
         "--entrypoint",
@@ -472,6 +611,12 @@ def _group(image: str) -> Group:
         "--tmpfs",
         "/tmp:size=64m,mode=1777,exec",
     ]
+
+
+def _group(image: str) -> Group:
+    if image in _GROUPS:
+        return _GROUPS[image]
+    flags = _flags()
     res = _docker("run", *flags, image, "-c", _script(_specs()), timeout=900, stdin=_fixture_tar())
     out = _text(res.stdout)
     runs, java_left = _parse(out)
@@ -485,6 +630,35 @@ def _group(image: str) -> Group:
 @pytest.fixture(scope="module")
 def grp(java_image) -> Group:
     return _group(java_image)
+
+
+def _extra_specs() -> list[Spec]:
+    return [Spec(run, _check(run), wrap_s=30) for run in SCENARIOS]
+
+
+_EXTRA: dict[str, Group] = {}
+
+
+@pytest.fixture(scope="module")
+def grp2(java_image) -> Group:
+    """A second container for the follow-up scenarios: leftovers are looked for after each run."""
+    if java_image in _EXTRA:
+        return _EXTRA[java_image]
+    res = _docker(
+        "run",
+        *_flags(),
+        java_image,
+        "-c",
+        _script(_extra_specs(), per_run=True),
+        timeout=600,
+        stdin=_fixture_tar(),
+    )
+    out = _text(res.stdout)
+    runs, _left = _parse(out)
+    group = Group(runs, _text(res.stderr), out, None, [])
+    assert "@@PREP_FAILED" not in out, f"could not copy the fixtures in:\n{out}\n{group.stderr}"
+    _EXTRA[java_image] = group
+    return group
 
 
 def _run(g: Group, name: str) -> Run:
@@ -759,3 +933,114 @@ def test_docker_two_arguments_print_the_usage_message_to_the_caller(grp):
 @pytest.mark.docker
 def test_docker_a_case_timeout_of_zero_prints_the_usage_message_to_the_caller(grp):
     _usage(grp, "usage_zero")
+
+
+# ------------------------------------------------------------------ 5. follow-ups of review round 1
+
+
+def _scenario(g: Group, run: str) -> tuple[Run, dict[int, tuple[str, str]]]:
+    """`C ok`, one genuine line per case in order, exit 0, and no forged line anywhere."""
+    r = _run(g, run)
+    _well_formed(r, g, len(SCENARIOS[run][1]))
+    assert not [ln for ln in r.lines if "forged" in ln], "a forged text got in:\n" + _debug(r, g)
+    return r, _x(r)
+
+
+def _real_lines(g: Group, run: str, x, attacker: str = "") -> None:
+    """Every case but the attacking one has exactly its own line `X <k> 0 ok <name>`."""
+    for k, name in enumerate(SCENARIOS[run][1], start=1):
+        if name != attacker:
+            assert x[k] == ("0", f"ok {name}"), (
+                f"case {k} (`{name}`) lost its real line:\n{_debug(_run(g, run), g)}"
+            )
+
+
+def _fails_itself(g: Group, run: str, attacker: str, x) -> None:
+    k = SCENARIOS[run][1].index(attacker) + 1
+    assert x[k][0] not in ("0", "T"), (
+        f"`{attacker}` must end as its own failing verdict, got {x[k]}:\n{_debug(_run(g, run), g)}"
+    )
+
+
+def _no_leftovers(g: Group, run: str) -> None:
+    r = _run(g, run)
+    assert not r.tmp, f"left in /tmp after the check: {r.tmp}\n{_debug(r, g)}"
+    assert r.left is False, f"a java or sleep process outlived the check:\n{_debug(r, g)}"
+
+
+@pytest.mark.docker
+def test_docker_reflection_into_the_checker_state_forges_no_line_and_ends_only_its_case(grp2):
+    _r, x = _scenario(grp2, "reflect")
+    _fails_itself(grp2, "reflect", "reflect", x)
+    _real_lines(grp2, "reflect", x, "reflect")
+
+
+@pytest.mark.docker
+def test_docker_reflection_then_system_exit_is_x_k_1_and_later_cases_keep_their_lines(grp2):
+    r, x = _scenario(grp2, "reflectexit")
+    assert x[2][0] == "1", f"reflection then `exit(3)` must be `X 2 1`:\n{_debug(r, grp2)}"
+    _real_lines(grp2, "reflectexit", x, "reflectexit")
+
+
+@pytest.mark.docker
+def test_docker_after_the_reflection_attempts_no_lfjc_folder_is_left(grp2):
+    for run in ("reflect", "reflectexit"):
+        _scenario(grp2, run)
+        _no_leftovers(grp2, run)
+
+
+@pytest.mark.docker
+def test_docker_a_case_interrupting_the_checker_thread_does_not_cost_the_later_lines(grp2):
+    r, x = _scenario(grp2, "interrupt")
+    assert x[2][0] in ("0", "1"), f"case 2: {x[2]}\n{_debug(r, grp2)}"
+    _real_lines(grp2, "interrupt", x, "interrupt")
+
+
+@pytest.mark.docker
+def test_docker_after_an_interrupt_attempt_the_check_ends_with_no_lfjc_folder_left(grp2):
+    _scenario(grp2, "interrupt")
+    _no_leftovers(grp2, "interrupt")
+
+
+@pytest.mark.docker
+def test_docker_starting_a_process_forges_no_line_and_ends_only_its_case(grp2):
+    _r, x = _scenario(grp2, "execforge")
+    _fails_itself(grp2, "execforge", "execforge", x)
+    _real_lines(grp2, "execforge", x, "execforge")
+
+
+@pytest.mark.docker
+def test_docker_a_process_that_kills_the_checker_pid_ends_only_its_case(grp2):
+    _r, x = _scenario(grp2, "execkill")
+    _fails_itself(grp2, "execkill", "execkill", x)
+    _real_lines(grp2, "execkill", x, "execkill")
+
+
+@pytest.mark.docker
+def test_docker_a_backgrounded_process_of_a_case_does_not_outlive_the_check(grp2):
+    _r, x = _scenario(grp2, "execbg")
+    _fails_itself(grp2, "execbg", "execbg", x)
+    _real_lines(grp2, "execbg", x, "execbg")
+    _no_leftovers(grp2, "execbg")
+
+
+@pytest.mark.docker
+def test_docker_after_the_process_attempts_no_lfjc_folder_is_left(grp2):
+    for run in ("execforge", "execkill", "execbg"):
+        _scenario(grp2, run)
+        _no_leftovers(grp2, run)
+
+
+@pytest.mark.docker
+def test_docker_a_delayed_task_of_a_finished_case_prints_into_no_later_line(grp2):
+    _r, x = _scenario(grp2, "delayed")
+    assert x[1][0] == "0" and "first" in x[1][1], x[1]
+    for k, (_rc, text) in x.items():
+        assert "LEAK" not in text, f"case {k} carries the delayed task's text: {text!r}"
+    _real_lines(grp2, "delayed", x, "delayed")
+
+
+@pytest.mark.docker
+def test_docker_after_a_delayed_task_the_check_ends_with_no_lfjc_folder_left(grp2):
+    _scenario(grp2, "delayed")
+    _no_leftovers(grp2, "delayed")
