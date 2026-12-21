@@ -13,7 +13,14 @@ import java.nio.file.DirectoryStream;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.Paths;
+import java.security.AccessController;
+import java.security.CodeSource;
 import java.security.Permission;
+import java.security.PermissionCollection;
+import java.security.PrivilegedAction;
+import java.security.Permissions;
+import java.security.Policy;
+import java.security.ProtectionDomain;
 import java.lang.management.ManagementFactory;
 import java.util.ArrayList;
 import java.util.Collections;
@@ -24,6 +31,7 @@ import java.util.Map;
 import java.util.WeakHashMap;
 import java.util.concurrent.ForkJoinWorkerThread;
 import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.ScheduledThreadPoolExecutor;
 import java.util.concurrent.TimeUnit;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
@@ -68,6 +76,11 @@ public class JavaCheck {
 
     /** The case the current thread belongs to: its group, the owner it inherited, or the case whose task it was left running; any other thread belongs to the running case. */
     static CaseGroup caseOf(Thread t) {
+        // Privileged: the walk up the groups is checked against the (permissionless) student frames otherwise.
+        return AccessController.doPrivileged((java.security.PrivilegedAction<CaseGroup>) () -> findCase(t));
+    }
+
+    static CaseGroup findCase(Thread t) {
         for (ThreadGroup g = t.getThreadGroup(); g != null; g = g.getParent()) {
             if (g instanceof CaseGroup) {
                 return (CaseGroup) g;
@@ -79,6 +92,23 @@ public class JavaCheck {
         }
         CaseGroup left = abandoned.get(t);
         return left != null ? left : current;
+    }
+
+    /** True when the permission check comes from ProcessHandle.current(), which lets a program print its own pid; destroying or listing processes is another call. */
+    static boolean asksOwnPid() {
+        return StackWalker.getInstance().walk(
+                f -> f.anyMatch(x -> x.getClassName().equals("java.lang.ProcessHandleImpl") && x.getMethodName().equals("current")));
+    }
+
+    /** Drops the JDK delay scheduler's pending tasks (delayedExecutor, orTimeout, completeOnTimeout), so none fires into a later case. Needs --add-opens java.base/java.util.concurrent; without it, nothing happens. */
+    static void dropDelayed() {
+        try {
+            java.lang.reflect.Field f = Class.forName("java.util.concurrent.CompletableFuture$Delayer").getDeclaredField("delayer");
+            f.setAccessible(true);
+            ((ScheduledThreadPoolExecutor) f.get(null)).getQueue().clear();
+        } catch (Throwable e) {
+            // best effort
+        }
     }
 
     /** Ends a case's hold on the JVM: interrupts its threads and marks the common-pool workers still running its tasks, so their output goes to no later case. */
@@ -237,16 +267,27 @@ public class JavaCheck {
     }
 
     /** Ends the JVM; halt, so an abandoned case cannot keep it alive. */
-    static void finish(PrintStream real, Path tmp) {
+    static void finish(PrintStream real, Path tmp, int code) {
         real.flush();
         deleteTree(tmp);
-        Runtime.getRuntime().halt(0);
+        Runtime.getRuntime().halt(code);
     }
 
     /** Runs one case like a separate `java Main args`; returns 0, 1, 124 or 137. */
     static int runCase(CaseGroup group, Path classes, String mainName, String[] args, long deadline) throws Exception {
         int[] rc = {0};
-        URLClassLoader loader = new URLClassLoader(new URL[] {classes.toUri().toURL()});
+        // The parent is the platform loader: student code cannot see JavaCheck. The classes get no permission at all.
+        URLClassLoader loader = new URLClassLoader(new URL[] {classes.toUri().toURL()}, ClassLoader.getPlatformClassLoader()) {
+            @Override
+            protected PermissionCollection getPermissions(CodeSource cs) {
+                // Only what ordinary programs need: read system properties, and shut down their own executors
+                // (a pool's shutdown asks for modifyThread; checkAccess(Thread) still guards the checker thread).
+                Permissions perms = new Permissions();
+                perms.add(new java.util.PropertyPermission("*", "read"));
+                perms.add(new RuntimePermission("modifyThread"));
+                return perms;
+            }
+        };
         Thread t = new Thread(group, () -> {
             OWNER.set(group);
             try {
@@ -286,7 +327,11 @@ public class JavaCheck {
                 if (left <= 0) {
                     return 124;
                 }
-                live.join(Math.min(left, 20));
+                try {
+                    live.join(Math.min(left, 20));
+                } catch (InterruptedException e) {
+                    // a case tried to interrupt the checker: the flag is cleared, go on waiting
+                }
             }
             if (group.exited) {
                 return 1;
@@ -300,6 +345,7 @@ public class JavaCheck {
         } finally {
             group.cap.freeze();
             abandon(group);
+            dropDelayed();
             current = null;
         }
     }
@@ -336,108 +382,159 @@ public class JavaCheck {
 
         total += totalS * 1000000000L - 2000000000L;
         Path out = Files.createTempDirectory("lfjc");
-        List<File> files = new ArrayList<>();
-        try (DirectoryStream<Path> ds = Files.newDirectoryStream(Paths.get(pos.get(0)), "*.java")) {
-            for (Path p : ds) {
-                files.add(p.toFile());
-            }
-        }
-        if (files.isEmpty()) {
-            real.println("C fail 0 " + message(he, "other", "", ""));
-            finish(real, out);
-        }
-        JavaCompiler javac = ToolProvider.getSystemJavaCompiler();
-        DiagnosticCollector<JavaFileObject> diags = new DiagnosticCollector<>();
-        StandardJavaFileManager fm = javac.getStandardFileManager(diags, Locale.ENGLISH, StandardCharsets.UTF_8);
-        boolean ok = javac.getTask(null, fm, diags, List.of("-d", out.toString(), "-Xlint:none"), null,
-                fm.getJavaFileObjectsFromFiles(files)).call();
-        if (!ok) {
-            for (Diagnostic<? extends JavaFileObject> d : diags.getDiagnostics()) {
-                if (d.getKind() == Diagnostic.Kind.ERROR) {
-                    String file = d.getSource() == null ? "" : Paths.get(d.getSource().getName()).getFileName().toString();
-                    String suffix = file.isEmpty() || file.equals(pos.get(1) + ".java") ? "" : " (" + file + ")";
-                    real.println("C fail " + d.getLineNumber() + " " + plain(he, d) + suffix);
-                    break;
+        int code = 0;
+        try {
+            List<File> files = new ArrayList<>();
+            try (DirectoryStream<Path> ds = Files.newDirectoryStream(Paths.get(pos.get(0)), "*.java")) {
+                for (Path p : ds) {
+                    files.add(p.toFile());
                 }
             }
-            finish(real, out);
-        }
-        real.println("C ok");
-
-        List<String[]> cases = new ArrayList<>();
-        for (String line : Files.readAllLines(Paths.get(pos.get(2)), StandardCharsets.UTF_8)) {
-            String t = line.trim();
-            if (!t.isEmpty() && !t.startsWith("#")) {
-                cases.add(t.split("\\s+"));
+            if (files.isEmpty()) {
+                real.println("C fail 0 " + message(he, "other", "", ""));
+                finish(real, out, 0);
             }
-        }
-        // System.exit and Runtime.halt both go through checkExit; needs -Djava.security.manager=allow.
-        // The JDK prints its setSecurityManager warning on the original stderr; the wrapper drops it.
-        checkerThread = Thread.currentThread();
-        System.setSecurityManager(new SecurityManager() {
-            @Override
-            public void checkExit(int status) {
-                if (Thread.currentThread() == checkerThread) {
-                    return;
-                }
-                CaseGroup g = caseOf(Thread.currentThread());
-                if (g != null) {
-                    g.exited = true;
-                    g.cap.freeze();
-                }
-                throw new ExitError();
-            }
-
-            @Override
-            public void checkPermission(Permission p) {
-                if (Thread.currentThread() != checkerThread && p instanceof RuntimePermission) {
-                    String n = p.getName();
-                    // A case cannot remove or replace this manager, nor reset System.out/err/in.
-                    if (n.equals("setSecurityManager") || n.equals("createSecurityManager") || n.equals("setIO")) {
-                        throw new SecurityException("not allowed in a check: " + n);
+            JavaCompiler javac = ToolProvider.getSystemJavaCompiler();
+            DiagnosticCollector<JavaFileObject> diags = new DiagnosticCollector<>();
+            StandardJavaFileManager fm = javac.getStandardFileManager(diags, Locale.ENGLISH, StandardCharsets.UTF_8);
+            boolean ok = javac.getTask(null, fm, diags, List.of("-d", out.toString(), "-Xlint:none"), null,
+                    fm.getJavaFileObjectsFromFiles(files)).call();
+            if (!ok) {
+                for (Diagnostic<? extends JavaFileObject> d : diags.getDiagnostics()) {
+                    if (d.getKind() == Diagnostic.Kind.ERROR) {
+                        String file = d.getSource() == null ? "" : Paths.get(d.getSource().getName()).getFileName().toString();
+                        String suffix = file.isEmpty() || file.equals(pos.get(1) + ".java") ? "" : " (" + file + ")";
+                        real.println("C fail " + d.getLineNumber() + " " + plain(he, d) + suffix);
+                        break;
                     }
                 }
+                finish(real, out, 0);
             }
+            real.println("C ok");
 
-            @Override
-            public void checkWrite(FileDescriptor fd) {
-                if (Thread.currentThread() != checkerThread && (fd == FileDescriptor.out || fd == FileDescriptor.err)) {
-                    throw new SecurityException("not allowed in a check: raw stdout");
+            List<String[]> cases = new ArrayList<>();
+            for (String line : Files.readAllLines(Paths.get(pos.get(2)), StandardCharsets.UTF_8)) {
+                String t = line.trim();
+                if (!t.isEmpty() && !t.startsWith("#")) {
+                    cases.add(t.split("\\s+"));
                 }
             }
-        });
-        // The JDK's shared delay scheduler (orTimeout, completeOnTimeout, delayedExecutor) takes the group of the thread
-        // that first uses it; start it here so it is not born inside a case group and kept by that case.
-        CompletableFuture.delayedExecutor(0, TimeUnit.MILLISECONDS).execute(() -> { });
-        System.setOut(new PrintStream(new Router(), true, "UTF-8"));
-        PrintStream sink = new PrintStream(java.io.OutputStream.nullOutputStream());
-        int n = 0;
-        boolean stop = false;
-        for (String[] a : cases) {
-            n++;
-            if (stop || total - System.nanoTime() <= 0) {
-                real.println("X " + n + " T");
-                stop = true;
-                continue;
+            // System.exit and Runtime.halt both go through checkExit; needs -Djava.security.manager=allow.
+            // The JDK prints its setSecurityManager warning on the original stderr; the wrapper drops it.
+            checkerThread = Thread.currentThread();
+            // JavaCheck itself keeps every permission; student classes (empty domains) get none from any policy.
+            final ProtectionDomain mine = JavaCheck.class.getProtectionDomain();
+            final Policy old = Policy.getPolicy();
+            Policy.setPolicy(new Policy() {
+                @Override
+                public boolean implies(ProtectionDomain d, Permission p) {
+                    return d == mine || old.implies(d, p);
+                }
+            });
+            System.setSecurityManager(new SecurityManager() {
+                @Override
+                public void checkExit(int status) {
+                    if (Thread.currentThread() == checkerThread) {
+                        return;
+                    }
+                    CaseGroup g = caseOf(Thread.currentThread());
+                    if (g != null) {
+                        g.exited = true;
+                        g.cap.freeze();
+                    }
+                    throw new ExitError();
+                }
+
+                @Override
+                public void checkPermission(Permission p) {
+                    if (Thread.currentThread() == checkerThread) {
+                        return;
+                    }
+                    if (p instanceof RuntimePermission) {
+                        String n = p.getName();
+                        // A case cannot remove or replace this manager, nor reset System.out/err/in.
+                        if (n.equals("setSecurityManager") || n.equals("createSecurityManager") || n.equals("setIO")) {
+                            throw new SecurityException("not allowed in a check: " + n);
+                        }
+                    }
+                    // Student classes have an empty protection domain: whatever the JDK does on their behalf
+                    // inside doPrivileged passes, what they ask for themselves does not.
+                    if (p instanceof RuntimePermission && p.getName().equals("manageProcess") && asksOwnPid()) {
+                        return;
+                    }
+                    AccessController.checkPermission(p);
+                }
+
+                @Override
+                public void checkAccess(Thread t) {
+                    if (t == checkerThread && Thread.currentThread() != checkerThread) {
+                        throw new SecurityException("not allowed in a check: the checker thread");
+                    }
+                    super.checkAccess(t);
+                }
+
+                @Override
+                public void checkExec(String cmd) {
+                    if (Thread.currentThread() != checkerThread) {
+                        throw new SecurityException("not allowed in a check: starting a process");
+                    }
+                }
+
+                @Override
+                public void checkWrite(String file) {
+                    if (Thread.currentThread() != checkerThread) {
+                        // Paths that lead to the checker's stdout; the pipe's owner also protects them.
+                        String f = file.replace('\\', '/');
+                        if (f.startsWith("/proc/") || f.startsWith("/dev/std") || f.startsWith("/dev/fd/")) {
+                            throw new SecurityException("not allowed in a check: " + f);
+                        }
+                    }
+                    super.checkWrite(file);
+                }
+
+                @Override
+                public void checkWrite(FileDescriptor fd) {
+                    if (Thread.currentThread() != checkerThread && (fd == FileDescriptor.out || fd == FileDescriptor.err)) {
+                        throw new SecurityException("not allowed in a check: raw stdout");
+                    }
+                }
+            });
+            // The JDK's shared delay scheduler (orTimeout, completeOnTimeout, delayedExecutor) takes the group of the thread
+            // that first uses it; start it here so it is not born inside a case group and kept by that case.
+            CompletableFuture.delayedExecutor(0, TimeUnit.MILLISECONDS).execute(() -> { });
+            System.setOut(new PrintStream(new Router(), true, "UTF-8"));
+            PrintStream sink = new PrintStream(java.io.OutputStream.nullOutputStream());
+            int n = 0;
+            boolean stop = false;
+            for (String[] a : cases) {
+                n++;
+                if (stop || total - System.nanoTime() <= 0) {
+                    real.println("X " + n + " T");
+                    stop = true;
+                    continue;
+                }
+                CaseGroup group = new CaseGroup("case" + n);
+                current = group;
+                System.setErr(sink);
+                System.setIn(new ByteArrayInputStream(new byte[0]));
+                long own = System.nanoTime() + timeoutS * 1000000000L;
+                boolean byTotal = total - own < 0;
+                int rc = runCase(group, out, pos.get(1), a, byTotal ? total : own);
+                String text = oneLine(group.cap.text());
+                if (rc == 124) {
+                    stop = true;
+                }
+                if (rc == 124 && byTotal) {
+                    real.println("X " + n + " T");
+                } else {
+                    real.println("X " + n + " " + rc + (text.isEmpty() ? "" : " " + text));
+                }
+                real.flush();
             }
-            CaseGroup group = new CaseGroup("case" + n);
-            current = group;
-            System.setErr(sink);
-            System.setIn(new ByteArrayInputStream(new byte[0]));
-            long own = System.nanoTime() + timeoutS * 1000000000L;
-            boolean byTotal = total - own < 0;
-            int rc = runCase(group, out, pos.get(1), a, byTotal ? total : own);
-            String text = oneLine(group.cap.text());
-            if (rc == 124) {
-                stop = true;
-            }
-            if (rc == 124 && byTotal) {
-                real.println("X " + n + " T");
-            } else {
-                real.println("X " + n + " " + rc + (text.isEmpty() ? "" : " " + text));
-            }
-            real.flush();
+        } catch (Throwable e) {
+            code = 1;
+        } finally {
+            finish(real, out, code);
         }
-        finish(real, out);
     }
 }

@@ -4,4 +4,4 @@
 # the original stderr and System.setErr does not hide it.
 opts="$JAVA_TOOL_OPTIONS"
 unset JAVA_TOOL_OPTIONS
-exec java $opts -Djava.security.manager=allow -Dfile.encoding=UTF-8 -cp /opt/lf/javacheck.jar JavaCheck "$@" 2>/dev/null
+exec java $opts --add-opens java.base/java.util.concurrent=ALL-UNNAMED -Djava.security.manager=allow -Dfile.encoding=UTF-8 -cp /opt/lf/javacheck.jar JavaCheck "$@" 2>/dev/null
