@@ -2729,3 +2729,12 @@ Decides: e-sign #262
 **Revert.** Drop the fix commit and merge at ede7e92 after a new APPROVE, with the race as a follow-up issue.
 
 Decides: e-sign #254
+
+## D267 · e-sign #254: review round 4 of #264 (past the limit) closes the "undo only what did not land" family; the draft exception in `record_marks` is a known limit
+
+**Decision (2026-12-21, pass lf-r4t9).** `Review round 3: CHANGES at de31638` confirms the race is fixed but finds two blocking gaps in the same family: a lost answer on the `signed_at` write makes the cleanup delete a signing that landed, and three claim/write conditions have no test. One more code commit on the same branch closes the family by its rule: the route reads the participant back before any undo and treats its own `signed_at` stamp as success (as the guest route does), the no-row branch never deletes rows a placement still references, every condition of the claim and the conditional write gets a test that fails without it, the 409 message tells "already signed" from "already sent" by the body, and the two `draft-sign.tsx` changes get tests. `record_marks` skipping its checks for drafts (0019) needs a migration, an owner-held path, so it is written as a known limit in the spec and added to e-sign #266. A fresh reviewer checks the commit as **review round 4** and re-runs every earlier mutation plus round 3's probes and condition mutations; the gate runs with `--decisions` (L11). No further round: if round 4 finds a new family, it becomes a follow-up issue and the PR merges only on an APPROVE.
+**Why.** Same family as rounds 1-3 (a party signs once, and a failed signing leaves the data as it found it); the merge waits on O43 (D265), so the round costs no merge time, and shipping a cleanup that can delete a landed signature is worse than the race it replaced.
+**Alternatives.** Revert de31638's cleanup (the orphaned rows of round 2's item 3 come back). Merge at de31638 with a follow-up (the gate needs an APPROVE at the head).
+**Revert.** Drop the round 4 commit; the branch is back at de31638.
+
+Decides: e-sign #254
