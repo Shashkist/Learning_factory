@@ -2774,3 +2774,12 @@ Decides: e-sign #254
 **Revert.** Close the `-4` PR and reopen #953 at bcfe83f2.
 
 Decides: #843
+
+## D272 · #886: CI's plain runsc gets the server's runtime args; the code ships first, the #50 exam fix second
+
+**Decision (2026-12-21, pass lf-z2p7).** Criterion 2 of #886: yes. The manager docker job registers its plain `runsc` with the server's runtime args (`RUNSC_OVERLAY` read from `labs/deploy/bootstrap/bootstrap.sh`, today `--overlay2=root:memory`), so docker exams run on the root overlay production runs, and the step checks `.runsc.path == "/opt/lf-runsc/runsc"` and that `.runsc.runtimeArgs` holds the overlay arg, printing `.runsc | {path, runtimeArgs}` (criterion 1). `runsc-suid` stays the plain entry plus `--allow-suid` (D179, D181), the shape `bootstrap.sh` checks. As in D241, the CI change and the exam change are two PRs: the `ci.yml` PR (`Part of #886`) first, then the exam-only PR for criterion 3 (`Closes #886`).
+**Why.** Rule 5: a docker exam is evidence for production only when it runs under production's runtime; root writes counted against the memory limit (the server's overlay) is exactly what a lab can hit there and not in CI today.
+**Alternatives.** Keep CI's plain runsc without args (exams keep passing on a filesystem the server does not have). Add a third runtime only for exams (one more shape `bootstrap.sh` does not know).
+**Revert.** Drop the overlay arg from the manager docker job's runsc step; the exams go back to gVisor's default overlay.
+
+Decides: #886
