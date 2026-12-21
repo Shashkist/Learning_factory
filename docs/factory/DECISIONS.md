@@ -2747,3 +2747,12 @@ Decides: e-sign #254
 **Revert.** Drop the round 5 commit; the branch is back at db3bd65.
 
 Decides: e-sign #254
+
+## D269 · #843: review round 2 of #951 (the last) needs a new exam row, so a `-3` branch carries it and a fresh reviewer checks it as round 3
+
+**Decision (2026-12-21, pass lf-m3x8).** `Review round 2: CHANGES at 2aa5d4de` found that a changed constructor with a matching changed `Main.java` (`Ticket(String, int)` with `new Ticket(args[i], i + 1)`, or `Book(String, String)`) fails item 2 with a compile error from the check's hidden given `Main.java` that never names `Main.java`, against exam contract item 8 (a changed `Main.java` fails with the hint that names it). Per L1 the fix goes on a fresh branch `f/843-java-4-lab-3` from main: the two exam commits (ca549466, 3d11d217), one exam-writer commit adding changed-constructor rows for both tasks to the changed-Main cases (the hint is expected at item 2), then the content commits (f68a86f1, 2aa5d4de) and one fix commit: on `C fail` with a `Main.java` that differs from the given one, item 2 fails with the changed-Main hint; non-blocking items 2-3 (the button is "Restart task", copy the class outside the task folder; copy only the task's class file and use `java.lang.System` in the check's own Main and probe). PR `Replaces #951`. A fresh reviewer runs **round 3**, past the limit, re-running rounds 1-2's inputs (L9); the gate runs with `--decisions` (L11). If round 3 finds another family, it becomes a follow-up issue and the PR merges only on an APPROVE.
+**Why.** Same rule as round 1 (the check judges the given `Main.java`, and a student who changed it is told so); the gap is one route to it, and the fix is small. The new exam row keeps it from coming back.
+**Alternatives.** Merge at 2aa5d4de with a follow-up (the gate needs an APPROVE at the head, and students on the most natural "number in Main" route get a message that points nowhere). Fix without an exam row (the reviewer asked for one).
+**Revert.** Close the `-3` PR and reopen #951 at 2aa5d4de.
+
+Decides: #843
