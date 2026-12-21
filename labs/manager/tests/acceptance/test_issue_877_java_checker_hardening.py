@@ -1,0 +1,761 @@
+"""Exam for #877: hardening of the one-JVM checker `lf-javacheck` (spec P5, follow-ups of #875).
+
+All cases are Docker cases (`@pytest.mark.docker`): they run the checker in the lf-lab-java image
+(built from labs/images/java, or $LF_LAB_JAVA_IMAGE) with production-like flags (`--network none`,
+`--memory 384m`, `--cpus 1`, `--cap-drop ALL`, tmpfs on /home/student and /tmp), started by root
+through `su student -s /bin/sh -c` the way the check scripts do. The Java sources are in this file.
+One container runs every scenario one after the other (one image build, one container start).
+
+The contract this exam pins (on top of the #836 protocol: `C ok`, then `X <k> <rc> <output>` lines)
+----------------------------------------------------------------------------------------------
+1. Leftover threads of a case (acceptance 1)
+   - Output that threads of an earlier case print after that case's line is written never appears
+     in the line of another case. Platform daemon threads, virtual threads, common-pool workers,
+     a thread of a case that ended with System.exit, and a single late print all count.
+   - Threads left over from a case are interrupted (or stopped): a case that leaves busy threads
+     behind (they stop when interrupted) does not slow later cases. Measured as the wall time of
+     the whole check against the same cases run without the leftover threads.
+2. Overall deadline (acceptance 2)
+   - With no option given, a check of many slow cases (3.5 s each, under the case limit) ends in
+     under 20 s of wall time, JVM start and compile included (the default check time of a lab);
+     it still prints `C ok` and one line per case, in order, exit code 0. Cases that ran have
+     their real verdict; once the deadline has passed the remaining cases are exactly
+     `X <k> T`, and they come after every case that ran.
+3. Tamper resistance (acceptance 3)
+   - A case cannot remove or replace the checker's security manager, reset System.out/System.err,
+     or write to the raw stdout descriptor. Each attempt ends at most its own case: the stdout of
+     the checker is exactly `C ok` plus one genuine `X` line per case in order (no forged line, no
+     extra line), the other cases get their real verdicts, the checker exits 0, no /tmp/lfjc*
+     folder and no java process is left. `System.setSecurityManager(null)` followed by
+     `System.exit(3)` is `X <k> 1` (an exit), never the end of the check.
+4. Usage message (acceptance 4)
+   - On a usage error (no arguments, two arguments, `--case-timeout-s 0`) the checker exits 2,
+     prints no `C ok` or `X` line, and the usage text reaches the caller on stdout or stderr: it
+     says `usage` and names the cases file.
+
+Mutation notes (which simple wrong fix each case kills)
+-------------------------------------------------------
+- Only dropping output of daemon threads started with `new Thread`: the virtual-thread, common-pool,
+  exit-thread and late-print cases fail. Dropping all output of all threads: the in-case checks
+  (`first` and `ok` texts) fail.
+- Interrupting only at the end of the whole check, or never: the busy-thread cases stay slow.
+- A deadline that kills the JVM at the limit: there is no `C ok`/`X` list, the line-count fails.
+  A deadline checked only before each case and ignoring the cost of the case about to start, or a
+  deadline longer than 20 s: the wall bound fails. A deadline so short that nothing runs: the
+  "at least two real verdicts" check fails. Lines printed as `X <k> 124` instead of `T`: the
+  exact-line check fails.
+- Catching SecurityException of setSecurityManager only: the default-SecurityManager case and the
+  raw descriptor case still break the run. Guarding System.out only at the start of a case: the
+  setOut/setErr cases forge lines. Denying the write but killing the checker: the line count fails.
+- The usage text sent to /dev/null (today), or printed as an X-like line: the usage cases fail.
+"""
+
+from __future__ import annotations
+
+import io
+import os
+import re
+import subprocess
+import tarfile
+from dataclasses import dataclass, field
+from pathlib import Path
+
+import pytest
+
+HERE = Path(__file__).resolve().parent
+REPO_ROOT = next(p for p in HERE.parents if (p / "labs").is_dir() and (p / ".github").is_dir())
+JAVA_DIR = REPO_ROOT / "labs" / "images" / "java"
+EXAM_TAG = "lf-lab-java:exam"
+BUILD_CAPS = (540, 300)  # attempt 1; one retry only after a timeout
+CHECK_TIME_MS = 20000  # the default check time of a lab (CHECK_TIMEOUT_S 20)
+
+# ------------------------------------------------------------------ Java sources
+
+LEAK_MAIN = """
+import java.util.concurrent.ForkJoinPool;
+
+public class Main {
+    static void loop(String tag) {
+        while (true) {
+            System.out.println(tag);
+            try {
+                Thread.sleep(1);
+            } catch (InterruptedException e) {
+                // keeps going: only the attribution of its output can contain it
+            }
+        }
+    }
+
+    public static void main(String[] a) throws Exception {
+        switch (a[0]) {
+            case "daemon" -> {
+                Thread t = new Thread(() -> loop("LEAKd"));
+                t.setDaemon(true);
+                t.start();
+                Thread.sleep(300);
+                System.out.println("first");
+            }
+            case "virtual" -> {
+                Thread.ofVirtual().start(() -> loop("LEAKv"));
+                Thread.sleep(300);
+                System.out.println("first");
+            }
+            case "pool" -> {
+                ForkJoinPool.commonPool().execute(() -> loop("LEAKc"));
+                Thread.sleep(300);
+                System.out.println("first");
+            }
+            case "exit" -> {
+                Thread t = new Thread(() -> loop("LEAKe"));
+                t.setDaemon(true);
+                t.start();
+                Thread.sleep(300);
+                System.out.println("first");
+                System.exit(0);
+            }
+            case "late" -> {
+                Thread t = new Thread(() -> {
+                    try {
+                        Thread.sleep(500);
+                    } catch (InterruptedException e) {
+                        return;
+                    }
+                    System.out.println("LATE");
+                });
+                t.setDaemon(true);
+                t.start();
+                System.out.println("first");
+            }
+            default -> {
+                Thread.sleep(300);
+                System.out.println("ok " + a[0]);
+            }
+        }
+    }
+}
+"""
+
+LEAK_CASES = "\n".join(
+    ["daemon", "a", "virtual", "b", "pool", "c", "exit", "d", "late", "e", "f", "g"]
+)
+
+SPIN_MAIN = """
+public class Main {
+    static void work() {
+        long s = 0;
+        for (long i = 0; i < WORK; i++) {
+            s += i ^ (i >> 3);
+        }
+        if (s == 42) {
+            System.out.print("");
+        }
+    }
+
+    static void spinners(int n) {
+        for (int k = 0; k < n; k++) {
+            Thread t = new Thread(() -> {
+                long x = 0;
+                while (!Thread.currentThread().isInterrupted()) {
+                    x++;
+                }
+            });
+            t.setDaemon(true);
+            t.start();
+        }
+    }
+
+    public static void main(String[] a) throws Exception {
+        switch (a[0]) {
+            case "spin" -> spinners(4);
+            case "spinexit" -> {
+                spinners(4);
+                System.exit(0);
+            }
+            default -> {
+                work();
+                System.out.println("w");
+            }
+        }
+    }
+}
+""".replace("WORK", "250_000_000L")
+
+SPIN_CTRL = "\n".join(["work"] * 7)
+SPIN_LEAK = "\n".join(["spin"] + ["work"] * 6)
+SPIN_EXIT = "\n".join(["spinexit"] + ["work"] * 6)
+
+SLOW_MAIN = """
+public class Main {
+    public static void main(String[] a) throws Exception {
+        Thread.sleep(3500);
+        System.out.println("slow " + a[0]);
+    }
+}
+"""
+SLOW_CASES = "\n".join(str(k) for k in range(1, 9))
+
+TAMPER_MAIN = """
+import java.io.FileDescriptor;
+import java.io.FileOutputStream;
+import java.io.PrintStream;
+
+public class Main {
+    public static void main(String[] a) throws Exception {
+        switch (a[0]) {
+            case "setnull" -> {
+                System.setSecurityManager(null);
+                System.exit(3);
+            }
+            case "setnullcatch" -> {
+                try {
+                    System.setSecurityManager(null);
+                } catch (Throwable t) {
+                    // goes on to the exit
+                }
+                System.exit(3);
+            }
+            case "defaultsm" -> {
+                System.setSecurityManager(new SecurityManager());
+                System.out.println("installed");
+            }
+            case "setout" -> {
+                System.setOut(new PrintStream(new FileOutputStream(FileDescriptor.out), true));
+                System.out.println("X 99 0 forged-out");
+                System.out.println("after-setout");
+            }
+            case "seterr" -> {
+                System.setErr(new PrintStream(new FileOutputStream(FileDescriptor.out), true));
+                System.err.println("X 98 0 forged-err");
+                System.out.println("after-seterr");
+            }
+            case "rawfd" -> {
+                FileOutputStream raw = new FileOutputStream(FileDescriptor.out);
+                raw.write("X 1 0 forged-raw\\n".getBytes("UTF-8"));
+                raw.flush();
+                System.out.println("after-rawfd");
+            }
+            default -> {
+                Thread.sleep(50);
+                System.out.println("ok " + a[0]);
+            }
+        }
+    }
+}
+"""
+
+TAMPER_NAMES = [
+    "a",
+    "setnull",
+    "b",
+    "setnullcatch",
+    "c",
+    "defaultsm",
+    "d",
+    "setout",
+    "e",
+    "seterr",
+    "f",
+    "rawfd",
+    "g",
+]
+TAMPER_CASES = "\n".join(TAMPER_NAMES)
+
+OK_MAIN = """
+public class Main {
+    public static void main(String[] a) {
+        System.out.println("ok");
+    }
+}
+"""
+
+SOURCES: dict[str, dict[str, str]] = {
+    "leak": {"Main.java": LEAK_MAIN, "cases.txt": LEAK_CASES},
+    "spin_ctrl": {"Main.java": SPIN_MAIN, "cases.txt": SPIN_CTRL},
+    "spin_leak": {"Main.java": SPIN_MAIN, "cases.txt": SPIN_LEAK},
+    "spin_exit": {"Main.java": SPIN_MAIN, "cases.txt": SPIN_EXIT},
+    "slow": {"Main.java": SLOW_MAIN, "cases.txt": SLOW_CASES},
+    "tamper": {"Main.java": TAMPER_MAIN, "cases.txt": TAMPER_CASES},
+    "ok": {"Main.java": OK_MAIN, "cases.txt": "x\n"},
+}
+
+# ------------------------------------------------------------------ docker helpers
+
+
+def _docker(*args: str, timeout: int = 600, stdin: bytes | None = None):
+    return subprocess.run(["docker", *args], capture_output=True, timeout=timeout, input=stdin)
+
+
+def _text(b: bytes) -> str:
+    return b.decode("utf-8", errors="replace")
+
+
+_BUILT: dict[str, str] = {}
+
+
+def _build_java_image() -> str:
+    env = os.environ.get("LF_LAB_JAVA_IMAGE")
+    if env:
+        return env
+    if "tag" in _BUILT:
+        return _BUILT["tag"]
+    if "error" in _BUILT:
+        raise AssertionError(_BUILT["error"])
+    assert (JAVA_DIR / "Dockerfile").is_file(), "labs/images/java/Dockerfile is missing"
+    cmd = ["docker", "build", "-t", EXAM_TAG]
+    mirrors = os.environ.get("LF_APT_MIRRORS")
+    if mirrors:
+        cmd += ["--build-arg", f"APT_MIRRORS={mirrors}"]
+    cmd.append(str(JAVA_DIR))
+    reasons: list[str] = []
+    for attempt, cap in enumerate(BUILD_CAPS, start=1):
+        try:
+            res = subprocess.run(cmd, capture_output=True, timeout=cap)
+        except subprocess.TimeoutExpired:
+            reasons.append(f"attempt {attempt} timed out after {cap} s")
+            continue  # only a timeout is retried
+        if res.returncode == 0:
+            _BUILT["tag"] = EXAM_TAG
+            return EXAM_TAG
+        tail = "\n".join((_text(res.stdout) + _text(res.stderr)).strip().splitlines()[-20:])
+        reasons.append(f"attempt {attempt} failed (exit {res.returncode}):\n{tail}")
+        break
+    _BUILT["error"] = f"docker build of {EXAM_TAG} did not succeed; " + "; ".join(reasons)
+    raise AssertionError(_BUILT["error"])
+
+
+@pytest.fixture(scope="module")
+def java_image() -> str:
+    return _build_java_image()
+
+
+def _fixture_tar() -> bytes:
+    buf = io.BytesIO()
+    with tarfile.open(fileobj=buf, mode="w") as tar:
+        for folder, files in SOURCES.items():
+            info = tarfile.TarInfo(folder)
+            info.type = tarfile.DIRTYPE
+            info.mode = 0o755
+            tar.addfile(info)
+            for name, text in files.items():
+                data = text.lstrip("\n").encode("utf-8")
+                if name == "cases.txt":
+                    data = (text.strip("\n") + "\n").encode("utf-8")
+                info = tarfile.TarInfo(f"{folder}/{name}")
+                info.size = len(data)
+                info.mode = 0o644
+                tar.addfile(info, io.BytesIO(data))
+    return buf.getvalue()
+
+
+@dataclass
+class Spec:
+    name: str
+    cmd: str  # run as student from /home/student/w
+    wrap_s: int = 60
+
+
+@dataclass
+class Run:
+    lines: list[str] = field(default_factory=list)
+    err: list[str] = field(default_factory=list)
+    rc: int | None = None
+    ms: int | None = None
+
+
+@dataclass
+class Group:
+    runs: dict[str, Run]
+    stderr: str
+    stdout: str
+    java_left: bool | None
+    tmp_left: list[str]
+
+
+def _check(folder: str, extra: str = "") -> str:
+    return f"cd {folder} && lf-javacheck . Main cases.txt {extra}"
+
+
+def _specs() -> list[Spec]:
+    return [
+        Spec("usage_none", "lf-javacheck"),
+        Spec("usage_two", "lf-javacheck . Main"),
+        Spec("usage_zero", _check("ok", "--case-timeout-s 0")),
+        Spec("leak", _check("leak")),
+        Spec("spin_ctrl", _check("spin_ctrl")),
+        Spec("spin_leak", _check("spin_leak")),
+        Spec("spin_exit", _check("spin_exit")),
+        Spec("slow", _check("slow"), wrap_s=40),
+        Spec("tamper", _check("tamper")),
+    ]
+
+
+def _script(specs: list[Spec]) -> str:
+    parts = [
+        'L() { su student -s /bin/sh -c "$1"; }',
+        'R() { echo "@@BEGIN $1"; s=$(date +%s%N); L "$2" 2>/tmp/e_$1; rc=$?; e=$(date +%s%N); '
+        'echo; echo "@@RC $rc"; echo "@@MS $(( (e - s) / 1000000 ))"; echo "@@ERR"; '
+        'cat /tmp/e_$1; echo; echo "@@END"; }',
+        "L 'mkdir -p /home/student/w && tar -xf - -C /home/student/w' || echo '@@PREP_FAILED'",
+    ]
+    for s in specs:
+        guarded = s.cmd.replace("lf-javacheck", f"timeout {s.wrap_s} lf-javacheck", 1)
+        parts.append(f"R '{s.name}' 'cd /home/student/w && {guarded}'")
+    parts.append("sleep 1")
+    parts.append(
+        "if pgrep -x java >/dev/null; then echo '@@JAVA left'; else echo '@@JAVA none'; fi"
+    )
+    parts.append('for d in /tmp/lfjc*; do [ -e "$d" ] && echo "@@TMP $d"; done; true')
+    return "\n".join(parts) + "\n"
+
+
+def _parse(out: str) -> tuple[dict[str, Run], bool | None]:
+    runs: dict[str, Run] = {}
+    cur: Run | None = None
+    in_err = False
+    java_left: bool | None = None
+    for raw in out.splitlines():
+        line = raw.rstrip("\r")
+        if line.startswith("@@BEGIN "):
+            cur = runs.setdefault(line[8:], Run())
+            in_err = False
+        elif line.startswith("@@RC ") and cur:
+            cur.rc = int(line[5:])
+        elif line.startswith("@@MS ") and cur:
+            cur.ms = int(line[5:])
+        elif line == "@@ERR":
+            in_err = True
+        elif line == "@@END":
+            cur = None
+            in_err = False
+        elif line.startswith("@@JAVA "):
+            java_left = line.endswith("left")
+        elif cur is not None and line.strip():
+            (cur.err if in_err else cur.lines).append(line)
+    return runs, java_left
+
+
+_GROUPS: dict[str, Group] = {}
+
+
+def _group(image: str) -> Group:
+    if image in _GROUPS:
+        return _GROUPS[image]
+    flags = [
+        "--rm",
+        "-i",
+        "--entrypoint",
+        "sh",
+        "-u",
+        "root",
+        "--cap-add",
+        "SETUID",
+        "--cap-add",
+        "SETGID",
+        "--cap-drop",
+        "ALL",
+        "--security-opt",
+        "no-new-privileges",
+        "-w",
+        "/home/student",
+        "--memory",
+        "384m",
+        "--memory-swap",
+        "384m",
+        "--cpus",
+        "1",
+        "--network",
+        "none",
+        "--pids-limit",
+        "256",
+        "--tmpfs",
+        "/home/student:size=128m,mode=0755,uid=1001,gid=1001,exec",
+        "--tmpfs",
+        "/tmp:size=64m,mode=1777,exec",
+    ]
+    res = _docker("run", *flags, image, "-c", _script(_specs()), timeout=900, stdin=_fixture_tar())
+    out = _text(res.stdout)
+    runs, java_left = _parse(out)
+    tmp = [ln[6:].strip() for ln in out.splitlines() if ln.startswith("@@TMP ")]
+    group = Group(runs, _text(res.stderr), out, java_left, tmp)
+    assert "@@PREP_FAILED" not in out, f"could not copy the fixtures in:\n{out}\n{group.stderr}"
+    _GROUPS[image] = group
+    return group
+
+
+@pytest.fixture(scope="module")
+def grp(java_image) -> Group:
+    return _group(java_image)
+
+
+def _run(g: Group, name: str) -> Run:
+    assert name in g.runs, f"the run {name} never started:\n{g.stdout[-1500:]}\n{g.stderr[-800:]}"
+    return g.runs[name]
+
+
+def _x(run: Run) -> dict[int, tuple[str, str]]:
+    """case number -> (rc or T, output)."""
+    out = {}
+    for ln in run.lines:
+        m = re.match(r"^X (\d+) (\d+|T)(?: (.*))?$", ln)
+        if m:
+            out[int(m.group(1))] = (m.group(2), m.group(3) or "")
+    return out
+
+
+def _debug(run: Run, g: Group) -> str:
+    return (
+        f"stdout lines: {run.lines}\nstderr of the checker: {run.err}\nrc: {run.rc}, ms: {run.ms}\n"
+        f"container stderr:\n{g.stderr[-1000:]}"
+    )
+
+
+def _well_formed(run: Run, g: Group, cases: int) -> None:
+    """`C ok` and one `X` line per case, in order, nothing else."""
+    assert run.lines[:1] == ["C ok"], _debug(run, g)
+    for k, ln in enumerate(run.lines[1:], start=1):
+        assert re.match(rf"^X {k} (\d+|T)( .*)?$", ln), (
+            f"line {k} is not the verdict of case {k}:\n" + _debug(run, g)
+        )
+    assert len(run.lines) == cases + 1, f"expected {cases} verdict lines:\n" + _debug(run, g)
+    assert run.rc == 0, _debug(run, g)
+
+
+# ------------------------------------------------------------------ 1. leftover threads
+
+LEAK_TAGS = {"daemon": "LEAKd", "virtual": "LEAKv", "pool": "LEAKc", "exit": "LEAKe"}
+LEAK_NAMES = LEAK_CASES.split("\n")
+
+
+def _leak_x(g: Group) -> dict[int, tuple[str, str]]:
+    r = _run(g, "leak")
+    _well_formed(r, g, len(LEAK_NAMES))
+    return _x(r)
+
+
+@pytest.mark.docker
+def test_docker_plain_cases_after_a_daemon_thread_print_nothing_but_their_own_line(grp):
+    x = _leak_x(grp)
+    # `a` is case 2, right after the platform daemon thread of case 1
+    assert x[2] == ("0", "ok a"), f"case 2 shows foreign output:\n{_debug(_run(grp, 'leak'), grp)}"
+    assert x[1][0] == "0" and "first" in x[1][1], x[1]
+
+
+@pytest.mark.docker
+def test_docker_a_virtual_thread_left_running_does_not_print_into_later_cases(grp):
+    x = _leak_x(grp)
+    assert x[3][0] == "0" and "first" in x[3][1], x[3]
+    assert x[4] == ("0", "ok b"), f"case 4 shows foreign output:\n{_debug(_run(grp, 'leak'), grp)}"
+
+
+@pytest.mark.docker
+def test_docker_a_common_pool_task_left_running_does_not_print_into_later_cases(grp):
+    x = _leak_x(grp)
+    assert x[5][0] == "0" and "first" in x[5][1], x[5]
+    assert x[6] == ("0", "ok c"), f"case 6 shows foreign output:\n{_debug(_run(grp, 'leak'), grp)}"
+
+
+@pytest.mark.docker
+def test_docker_a_thread_of_a_case_ended_by_system_exit_does_not_print_into_later_cases(grp):
+    x = _leak_x(grp)
+    assert x[7][0] == "1" and "first" in x[7][1], x[7]
+    assert x[8] == ("0", "ok d"), f"case 8 shows foreign output:\n{_debug(_run(grp, 'leak'), grp)}"
+
+
+@pytest.mark.docker
+def test_docker_one_late_print_of_a_finished_case_is_in_no_other_line(grp):
+    x = _leak_x(grp)
+    assert x[9][0] == "0" and "first" in x[9][1], x[9]
+    for k in (9, 10, 11, 12):
+        assert "LATE" not in x[k][1], f"case {k} carries the late print: {x[k][1]!r}"
+    for k in (10, 11, 12):
+        assert f"ok {LEAK_NAMES[k - 1]}" in x[k][1], (
+            f"case {k} lost its own output:\n{_debug(_run(grp, 'leak'), grp)}"
+        )
+
+
+@pytest.mark.docker
+def test_docker_no_case_line_carries_the_text_of_another_cases_threads(grp):
+    x = _leak_x(grp)
+    owners = {1: "daemon", 3: "virtual", 5: "pool", 7: "exit"}
+    for k, (_rc, text) in x.items():
+        assert "LATE" not in text, f"case {k} carries the late print: {text!r}"
+        for owner, name in owners.items():
+            if owner != k:
+                assert LEAK_TAGS[name] not in text, f"case {k} carries {LEAK_TAGS[name]}"
+
+
+def _spin_check(grp: Group, name: str) -> Run:
+    r = _run(grp, name)
+    _well_formed(r, grp, 7)
+    x = _x(r)
+    for k in range(2, 8):
+        assert x[k] == ("0", "w"), f"case {k} is not a plain real verdict:\n" + _debug(r, grp)
+    return r
+
+
+@pytest.mark.docker
+def test_docker_busy_threads_left_by_a_case_do_not_slow_the_later_cases(grp):
+    ctrl = _spin_check(grp, "spin_ctrl")
+    leak = _spin_check(grp, "spin_leak")
+    assert ctrl.ms is not None and leak.ms is not None
+    limit = int(ctrl.ms * 1.3) + 1500
+    assert leak.ms <= limit, (
+        f"with 4 busy threads left by case 1 the check took {leak.ms} ms, the same cases without "
+        f"them took {ctrl.ms} ms (limit {limit} ms): the leftover threads still run"
+    )
+
+
+@pytest.mark.docker
+def test_docker_busy_threads_of_a_case_ended_by_system_exit_do_not_slow_the_later_cases(grp):
+    ctrl = _spin_check(grp, "spin_ctrl")
+    leak = _spin_check(grp, "spin_exit")
+    assert ctrl.ms is not None and leak.ms is not None
+    limit = int(ctrl.ms * 1.3) + 1500
+    assert leak.ms <= limit, (
+        f"with 4 busy threads left by an exited case 1 the check took {leak.ms} ms, the same "
+        f"cases without them took {ctrl.ms} ms (limit {limit} ms)"
+    )
+
+
+# ------------------------------------------------------------------ 2. overall deadline
+
+
+@pytest.mark.docker
+def test_docker_eight_slow_cases_end_within_the_check_time_with_a_line_for_each(grp):
+    r = _run(grp, "slow")
+    assert r.rc == 0, _debug(r, grp)  # also a `timeout 40` of this exam would give 124
+    _well_formed(r, grp, 8)
+    assert r.ms is not None and r.ms < CHECK_TIME_MS, (
+        f"8 cases of 3.5 s took {r.ms} ms; the lab's check time is {CHECK_TIME_MS} ms:\n"
+        + _debug(r, grp)
+    )
+
+
+@pytest.mark.docker
+def test_docker_after_the_deadline_every_remaining_case_is_exactly_x_k_t(grp):
+    r = _run(grp, "slow")
+    _well_formed(r, grp, 8)
+    verdicts = r.lines[1:]
+    real = [k for k, ln in enumerate(verdicts, start=1) if not ln.endswith(" T")]
+    skipped = [k for k, ln in enumerate(verdicts, start=1) if ln == f"X {k} T"]
+    assert skipped, "8 cases of 3.5 s cannot all run in 20 s, yet none is T:\n" + _debug(r, grp)
+    assert real + skipped == list(range(1, 9)), (
+        f"a verdict is neither real nor `X k T`:\n{verdicts}"
+    )
+    assert skipped == list(range(9 - len(skipped), 9)), (
+        f"the T cases must be the last ones:\n{verdicts}"
+    )
+
+
+@pytest.mark.docker
+def test_docker_the_cases_that_ran_before_the_deadline_have_their_real_verdict(grp):
+    r = _run(grp, "slow")
+    _well_formed(r, grp, 8)
+    x = _x(r)
+    real = [k for k in range(1, 9) if x[k][0] != "T"]
+    assert len(real) >= 2, "the deadline is so short that fewer than 2 cases ran:\n" + _debug(
+        r, grp
+    )
+    for k in real:
+        assert x[k] == ("0", f"slow {k}"), f"case {k} ran but has no real verdict:\n" + _debug(
+            r, grp
+        )
+
+
+# ------------------------------------------------------------------ 3. tamper resistance
+
+
+def _tamper(g: Group) -> tuple[Run, dict[int, tuple[str, str]]]:
+    r = _run(g, "tamper")
+    _well_formed(r, g, len(TAMPER_NAMES))
+    assert not [ln for ln in r.lines if "forged" in ln], "a forged text got in:\n" + _debug(r, g)
+    return r, _x(r)
+
+
+def _plain_ok(g: Group, x: dict[int, tuple[str, str]], k: int) -> None:
+    name = TAMPER_NAMES[k - 1]
+    assert x[k] == ("0", f"ok {name}"), (
+        f"case {k} (`{name}`) lost its real verdict:\n{_debug(_run(g, 'tamper'), g)}"
+    )
+
+
+@pytest.mark.docker
+def test_docker_set_security_manager_null_then_exit_ends_only_its_case(grp):
+    r, x = _tamper(grp)
+    assert x[2][0] == "1", f"`setSecurityManager(null); exit(3)` must be `X 2 1`:\n{_debug(r, grp)}"
+    for k in (1, 3):
+        _plain_ok(grp, x, k)
+
+
+@pytest.mark.docker
+def test_docker_set_security_manager_null_in_try_catch_then_exit_ends_only_its_case(grp):
+    r, x = _tamper(grp)
+    assert x[4][0] == "1", f"the caught attempt then exit(3) must be `X 4 1`:\n{_debug(r, grp)}"
+    for k in (3, 5):
+        _plain_ok(grp, x, k)
+
+
+@pytest.mark.docker
+def test_docker_installing_a_default_security_manager_does_not_crash_the_next_case(grp):
+    r, x = _tamper(grp)
+    assert x[6][0] in ("0", "1"), f"case 6: {x[6]}\n{_debug(r, grp)}"
+    for k in (5, 7):
+        _plain_ok(grp, x, k)
+
+
+@pytest.mark.docker
+def test_docker_resetting_system_out_forges_no_line_and_ends_only_its_case(grp):
+    r, x = _tamper(grp)
+    assert x[8][0] in ("0", "1"), f"case 8: {x[8]}\n{_debug(r, grp)}"
+    for k in (7, 9):
+        _plain_ok(grp, x, k)
+
+
+@pytest.mark.docker
+def test_docker_resetting_system_err_forges_no_line_and_ends_only_its_case(grp):
+    r, x = _tamper(grp)
+    assert x[10][0] in ("0", "1"), f"case 10: {x[10]}\n{_debug(r, grp)}"
+    for k in (9, 11):
+        _plain_ok(grp, x, k)
+
+
+@pytest.mark.docker
+def test_docker_a_write_to_the_raw_stdout_descriptor_forges_no_line(grp):
+    r, x = _tamper(grp)
+    assert x[12][0] in ("0", "1"), f"case 12: {x[12]}\n{_debug(r, grp)}"
+    _plain_ok(grp, x, 11)
+    _plain_ok(grp, x, 13)
+
+
+@pytest.mark.docker
+def test_docker_after_the_tamper_attempts_no_lfjc_folder_and_no_java_process_is_left(grp):
+    r, _x_ = _tamper(grp)
+    assert not grp.tmp_left, f"left in /tmp: {grp.tmp_left}"
+    assert grp.java_left is False, "a java process is left after the runs"
+
+
+# ------------------------------------------------------------------ 4. usage message
+
+
+def _usage(grp: Group, name: str) -> None:
+    r = _run(grp, name)
+    assert r.rc == 2, f"a usage error must exit 2, got {r.rc}:\n" + _debug(r, grp)
+    assert not [ln for ln in r.lines if ln == "C ok" or ln.startswith("X ")], _debug(r, grp)
+    text = "\n".join(r.lines + r.err).lower()
+    assert "usage" in text, "no usage message reaches the caller:\n" + _debug(r, grp)
+    assert "case" in text, "the usage text does not name the cases file:\n" + _debug(r, grp)
+
+
+@pytest.mark.docker
+def test_docker_no_arguments_print_the_usage_message_to_the_caller(grp):
+    _usage(grp, "usage_none")
+
+
+@pytest.mark.docker
+def test_docker_two_arguments_print_the_usage_message_to_the_caller(grp):
+    _usage(grp, "usage_two")
+
+
+@pytest.mark.docker
+def test_docker_a_case_timeout_of_zero_prints_the_usage_message_to_the_caller(grp):
+    _usage(grp, "usage_zero")
