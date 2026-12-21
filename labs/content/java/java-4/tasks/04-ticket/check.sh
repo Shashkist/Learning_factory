@@ -4,6 +4,19 @@
 # 8 private fields. Item 8 runs a small Probe program that reads the fields with reflection, so the names of the
 # fields do not matter.
 # The program runs once for all cases (lf-javacheck, as the student). Root cannot read the student's files (D45).
+# The given Main.java (the same text as setup.sh writes). Every behaviour item is judged with it, never with the
+# student's own copy; a student Main.java that differs (ignoring spaces and blank lines) is refused at item 3.
+GIVEN='public class Main {
+    public static void main(String[] args) {
+        Ticket[] tickets = new Ticket[args.length];
+        for (int i = 0; i < args.length; i++) {
+            tickets[i] = new Ticket(args[i]);
+        }
+        for (int i = 0; i < args.length; i++) {
+            System.out.println(tickets[i]);
+        }
+    }
+}'
 fail() {
   echo "FAIL $1 $2"
   exit 1
@@ -12,7 +25,7 @@ if ! su student -s /bin/sh -c 'test -f /home/student/ticket/Ticket.java' </dev/n
   fail 1 "The file ticket/Ticket.java is missing in your home folder"
 fi
 echo "PASS 1"
-out=$(su student -s /bin/sh -c 'f=$(mktemp) && printf "%s\n" "Dana Omer Noa" "Eli Ron" "Ron Gal Tal Eli Mia" "Mia Eli Tal Gal Ron" > "$f" && lf-javacheck /home/student/ticket Main "$f"; rm -f "$f"' </dev/null)
+out=$(printf '%s\n' "$GIVEN" | su student -s /bin/sh -c 'd=$(mktemp -d) && f=$(mktemp) && cp /home/student/ticket/*.java "$d" && cat > "$d/Main.java" && printf "%s\n" "Dana Omer Noa" "Eli Ron" "Ron Gal Tal Eli Mia" "Mia Eli Tal Gal Ron" > "$f" && lf-javacheck "$d" Main "$f"; rm -rf "$d" "$f"')
 case "$out" in
   "C fail "*)
     rest=${out#C fail }
@@ -26,6 +39,9 @@ if printf '%s\n' "$out" | grep -Eq '^X 1 1( |$)'; then
   fail 2 "Your program stopped with an error on java Main Dana Omer Noa. Run it yourself and read the first line of the error message"
 fi
 echo "PASS 2"
+mine=$(su student -s /bin/sh -c 'tr -d " \t\r\n" < /home/student/ticket/Main.java' </dev/null 2>/dev/null)
+given=$(printf '%s' "$GIVEN" | tr -d ' \t\r\n')
+[ "$mine" = "$given" ] || fail 3 "Main.java was changed: it differs from the given one, and the checks always run the given Main.java with your Ticket.java. Put Main.java back as it was and edit only Ticket.java. To get the original back, copy your Ticket.java somewhere safe, press Reset (it restores the given Main.java and a starter Ticket.java), then paste your class back"
 res() { printf '%s\n' "$out" | sed -n "s/^X $1 0 *//p" | head -1; }
 line() { res "$1" | cut -d'|' -f"$2"; }
 shown() {
@@ -49,17 +65,25 @@ expect() {
 num() { printf '%s' "$1" | sed -n 's/^[^#]*#\([0-9][0-9]*\).*$/\1/p'; }
 r=$(res 1)
 if [ -z "$r" ]; then
-  fail 3 "Main Dana Omer Noa printed nothing. The given Main.java prints one line for each ticket. Did you change Main.java? Put it back as it was, and edit only Ticket.java"
+  fail 3 "Main Dana Omer Noa printed nothing. The given Main.java prints one line for each ticket."
 fi
 count=$(( $(printf '%s' "$r" | tr -cd '|' | wc -c) + 1 ))
-[ "$count" = 3 ] || fail 3 "Main Dana Omer Noa should print three lines, but it printed $count: $(shown 1). Main.java prints one line for each ticket, so Ticket.java itself must never print, it only builds its text. Did you change Main.java? Put it back as it was"
+[ "$count" = 3 ] || fail 3 "Main Dana Omer Noa should print three lines, but it printed $count: $(shown 1). Main.java prints one line for each ticket, so Ticket.java itself must never print, it only builds its text."
 echo "PASS 3"
 i=1
 for name in Dana Omer Noa; do
   l=$(line 1 $i)
   case "$l" in
     *"$name") ;;
-    *) fail 4 "Main Dana Omer Noa should print a line that ends with $name as line $i, but $(shown 1). The ticket has to keep its owner and show it. In the constructor a bare owner is the parameter, so copy it into the field with this. in front of the field, and use the field in toString" ;;
+    *)
+      case "$(res 1)" in
+        *"Ticket@"*) fail 4 "Main Dana Omer Noa should print a line that ends with $name as line $i, but $(shown 1). When a class has no toString, Java prints the name of the class and a code. Write a toString in Ticket that returns Ticket #<number> for <owner>" ;;
+      esac
+      if [ "$(line 1 1 | awk '{print $NF}')" = "$(line 1 2 | awk '{print $NF}')" ] && [ "$(line 1 2 | awk '{print $NF}')" = "$(line 1 3 | awk '{print $NF}')" ]; then
+        fail 4 "Main Dana Omer Noa should print a line that ends with $name as line $i, but $(shown 1): every line shows the same owner. The owner belongs to one ticket, so its field must not be static: a static field is one box shared by all the tickets, and the last owner fills it"
+      fi
+      fail 4 "Main Dana Omer Noa should print a line that ends with $name as line $i, but $(shown 1). The ticket has to keep its owner and show it. In the constructor a bare owner is the parameter, so copy it into the field with this. in front of the field, and use the field in toString"
+      ;;
   esac
   i=$((i + 1))
 done
@@ -70,7 +94,7 @@ c=$(num "$(line 1 3)")
 if [ "$a" != 1 ] || [ "$b" != 2 ] || [ "$c" != 3 ]; then
   if [ -n "$a" ] && [ "$a" = "$b" ] && [ "$b" = "$c" ]; then
     if [ "$a" = 1 ]; then
-      fail 5 "Main Dana Omer Noa should print the numbers 1, 2 and 3, but $(shown 1): every ticket is number 1. Each ticket starts its own counter. The counter has to belong to the whole class and be shared by all the tickets: that is the word static"
+      fail 5 "Main Dana Omer Noa should print the numbers 1, 2 and 3, but $(shown 1): every ticket is number 1. Either the counter is not static, so each ticket has its own, or the constructor sets the counter back to 1 (a reset) every time a ticket is made: set it to 1 only once, where it is declared. Each ticket starts its own counter. The counter has to belong to the whole class and be shared by all the tickets: that is the word static"
     fi
     fail 5 "Main Dana Omer Noa should print the numbers 1, 2 and 3, but $(shown 1): every ticket shows the same number. toString shows the shared counter as it is now. Each ticket must keep its own number in its own field, copied from the counter when the ticket is made"
   fi
@@ -100,7 +124,8 @@ public class Probe {
     public static void main(String[] args) {
         StringBuilder open = new StringBuilder();
         for (Field f : Ticket.class.getDeclaredFields()) {
-            if (!Modifier.isPrivate(f.getModifiers())) {
+            int m = f.getModifiers();
+            if (!Modifier.isPrivate(m) && !(Modifier.isStatic(m) && Modifier.isFinal(m))) {
                 open.append(f.getName()).append(" ");
             }
         }
