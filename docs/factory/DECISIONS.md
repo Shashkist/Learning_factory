@@ -2783,3 +2783,12 @@ Decides: #843
 **Revert.** Drop the overlay arg from the manager docker job's runsc step; the exams go back to gVisor's default overlay.
 
 Decides: #886
+
+## D273 · #886: PR #954 (exam half) goes past its review limit: #955 merges first, then #954 is rebased with an exam-only fix and gets a fresh round
+
+**Decision (2026-12-21, pass lf-z2p7).** Review rounds 1 and 2 of #954 (both at 7212c6e6) found the exam change correct (criterion 3 met, no weaker assertion, every shard green). Both blocking items were the body's issue line, not the code. Round 1: `Closes #886` before the `ci.yml` half existed. Round 2: the manager's edit named #955 as the closer, which contradicts D272. The body now reads `Closes #886 (merges after #955 ...)`, and #955 says `Part of #886`. Order, per D272 and D241: #955 merges first, with green main CI. Then `f/886-exam-50-runsc` is rebased onto the new main with one exam-only commit for round 1-2 non-blocking items 2 and 3 (drop the unused realpath field; register `_undo` before the move loop). CI then runs the #50 file under the overlay arg, and a fresh reviewer gives a past-limit round 3. The gate runs with `--decisions` (L11). Non-blocking 5 (no CI run on a fresh runner) is recorded on #886 and gets no new exam.
+**Why.** The exam code passed review twice. Both blockers were PR text that the manager can fix exactly. The rebase is needed anyway so that the docker shards run this file under #955's runner config.
+**Alternatives.** Merge #954 now as `Part of #886`, then rebase #955 (the same CI cost, and #954's green run would still predate the overlay arg). Park #954 to a follow-up issue (leaves criterion 3 unshipped for no code reason).
+**Revert.** Merge #954 as it is at 7212c6e6 with `Part of #886` and close #886 from #955.
+
+Decides: #886
