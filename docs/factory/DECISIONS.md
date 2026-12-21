@@ -2720,3 +2720,12 @@ Decides: #942 round 4
 **Revert.** Close #263, or delete `.github/workflows/factory-exam.yml` and `web/vitest.acceptance.config.ts` after it merges.
 
 Decides: e-sign #262
+
+## D266 · e-sign #254: review round 2 of #264 (the last) is fixed with one more code commit, checked by a fresh reviewer as round 3
+
+**Decision (2026-12-21, pass lf-r4t9).** `Review round 2: CHANGES at ede7e92` has one blocking finding: two overlapping draft sign requests both pass the `signed_at` check (check-then-write; a probe answered 200 and 200 with two `signature_drawn` events). It is the same family as round 1's finding 1 (one party signs once), so it is fixed on the same branch in one code commit, not split: the draft sign route takes the claim with the atomic conditional update the guest sign route already uses (`signing_started_at`, where `signed_at` is null and the claim is null or stale) before storing anything, answers 409 when no row comes back, writes `signed_at` only where it is still null, and releases the claim on every failure branch, with unit tests for two concurrent requests. Round 2's non-blocking 3 (clean up what a failed `signed_at` write left), 5 (`inFlight` until refresh; a 409 says "already signed") and 6 (`docs/ISSUES.md` not done before deploy) go in the same commit; 2 (half-signed drag, fails safe), 4 (event insert after `signed_at`) and 7 (a slow case under load) go to a follow-up issue. A fresh reviewer checks the commit as **review round 3** (D36, D264: every check is its own round) and re-runs rounds 1-2's mutations plus the concurrent probe. The merge still waits on O43 (D265).
+**Why.** A last-round finding in the same family is cheaper to close with one commit and a check than with a follow-up that leaves the race live; the merge waits on O43 anyway, so the round costs no merge time.
+**Alternatives.** Merge with the race as a follow-up (the gate needs an APPROVE at the head, L11/D263). Split the route into a new issue (the double signing would ship).
+**Revert.** Drop the fix commit and merge at ede7e92 after a new APPROVE, with the race as a follow-up issue.
+
+Decides: e-sign #254
