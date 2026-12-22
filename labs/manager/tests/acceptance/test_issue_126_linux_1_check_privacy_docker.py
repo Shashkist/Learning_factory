@@ -325,29 +325,66 @@ STOPPER = r"""
 while [ ! -e /tmp/stop-stopper126 ]; do
   for p in /proc/[0-9]*; do
     p=${p#/proc/}
-    [ "$p" = "$$" ] || kill -STOP "$p" 2>/dev/null
+    [ "$p" = "$$" ] && continue
+    kill -STOP "$p" 2>/dev/null || continue
+    c=
+    { IFS= read -r c; } < /proc/$p/cmdline 2>/dev/null
+    case $c in
+      *"/bin/sh"*"-s") [ -e /tmp/caught126 ] || printf '%s\n' "$c" > /tmp/caught126 ;;
+    esac
   done
 done
 """
+# The loop writes one line to /tmp/caught126 when it first stops a process whose command line is
+# the check's reader chain (`su student -s /bin/sh -c /bin/sh -s`, then `/bin/sh -s`, as student).
+# It reads the command line after the stop, so a reader that already exited (a zombie has an empty
+# command line) is not counted, and it forks nothing (a fork of the loop would be stopped by it).
+CATCH_ATTEMPTS = 8  # a fast check may finish before the loop reaches its reader: start over
+CATCH_NOTE = "/tmp/caught126"
 
 
 def _release_students_processes(box: str):
     docker("exec", "-u", "root", box, "touch", "/tmp/stop-stopper126", check=False)
     _wait_loop_gone(box, "stop-stopper126")
     docker("exec", "-u", "student", box, "sh", "-c", "kill -CONT -1; kill -KILL -1", check=False)
-    docker("exec", "-u", "root", box, "rm", "-f", "/tmp/stop-stopper126", check=False)
+    docker("exec", "-u", "root", box, "rm", "-f", "/tmp/stop-stopper126", CATCH_NOTE, check=False)
+
+
+def _loop_caught_the_reader(box: str) -> bool:
+    out = docker(
+        "exec", "-u", "root", box, "sh", "-c", f"cat {CATCH_NOTE} 2>/dev/null; true", check=False
+    ).stdout
+    return bool(out.strip())
 
 
 def _run_check_under_stopper(runtime, call, box, task_id):
+    """Run the check while the student's stop loop runs; time only a run the loop has caught.
+
+    A check that is quick can finish before the loop reaches its reader; that run says nothing
+    about the platform. The loop notes every reader it stops, so such a run is repeated (in the
+    same container, from the untouched state) up to CATCH_ATTEMPTS times. A run in which the loop
+    did catch the reader is returned and judged by the caller, whatever its outcome.
+    """
     task = _task_dir(task_id)
-    setup = call(runtime.exec_script, box, _text(task / "setup.sh"), 60)
-    assert setup.exit_code == 0 and not setup.timed_out, setup.output
-    docker("exec", "-d", "-u", "student", box, "sh", "-c", STOPPER)
-    time.sleep(1.0)
-    assert _alive(box, "stop-stopper126") >= 1, "the stopping loop did not start"
-    started = time.monotonic()
-    res = call(runtime.exec_script, box, _text(task / "check.sh"), CHECK_TIMEOUT_S)
-    return res, time.monotonic() - started
+    for attempt in range(1, CATCH_ATTEMPTS + 1):
+        setup = call(runtime.exec_script, box, _text(task / "setup.sh"), 60)
+        assert setup.exit_code == 0 and not setup.timed_out, setup.output
+        docker("exec", "-d", "-u", "student", box, "sh", "-c", STOPPER)
+        time.sleep(1.0)
+        assert _alive(box, "stop-stopper126") >= 1, "the stopping loop did not start"
+        started = time.monotonic()
+        res = call(runtime.exec_script, box, _text(task / "check.sh"), CHECK_TIMEOUT_S)
+        elapsed = time.monotonic() - started
+        if _loop_caught_the_reader(box):
+            return res, elapsed
+        # the loop never saw the reader of this run: not a verdict, release and try again
+        assert attempt < CATCH_ATTEMPTS, (
+            f"the stop loop never caught the reader of the check in {CATCH_ATTEMPTS} runs (last "
+            f"run: exit {res.exit_code}, timed out {res.timed_out}, {elapsed:.1f} s), so the "
+            f"case could not test anything:\n{res.output}"
+        )
+        _release_students_processes(box)
+    raise AssertionError("unreachable")
 
 
 @pytest.fixture
