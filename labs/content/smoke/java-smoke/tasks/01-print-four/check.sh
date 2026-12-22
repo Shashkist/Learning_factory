@@ -11,7 +11,8 @@ case "$out" in
     echo "FAIL 2 Main.java does not compile: ${out#C fail }"
     exit 1
     ;;
-  *"X 1 0 4")
+  "C ok
+X 1 0 4")
     echo "PASS 2"
     exit 0
     ;;

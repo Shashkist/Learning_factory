@@ -81,7 +81,7 @@ jobs:
       cancel-in-progress: false
     runs-on: ubuntu-latest
     environment: production
-    timeout-minutes: 40
+    timeout-minutes: 51
     env:
       # events without inputs (workflow_call, schedule) run the terminal check
       CHECK: ${{ inputs.check || 'terminal' }}
@@ -159,9 +159,10 @@ jobs:
           SMOKE_ID=990000000000000000000000000001
           SMOKE_PASSWORD="$class_pw"
           export SMOKE_ID SMOKE_PASSWORD
-          # Both clients are streamed to the log as they run and bounded below the job limit; the
-          # session ids are read from files afterwards, so they are recorded even when the limit
-          # cuts a smoke off.
+          # The terminal, task and java clients are streamed to the log as they run. Their limits
+          # (310 s each, grace included) and the soak's (1510 s) stay under the job limit
+          # (timeout-minutes) with 10 minutes to spare; the session ids are read from files
+          # afterwards, so they are recorded even when a limit cuts a smoke off.
           set +e
           timeout -k 10 300 python labs/deploy/smoke/terminal.py | tee "$RUNNER_TEMP/terminal.out"
           st=${PIPESTATUS[0]}
