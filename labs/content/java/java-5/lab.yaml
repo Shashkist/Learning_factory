@@ -1,0 +1,106 @@
+id: java-5
+title:
+  en: 'Java 5: inheritance, interfaces, polymorphism'
+  he: 'Java 5: ירושה, ממשקים ופולימורפיזם'
+description:
+  en: Let one class build on another. You write a subclass with extends, hand the name up to the parent with super(...), override a method so that the right version runs for every object, and see why an overload is not an override. Then you meet an interface with a default method and a static method, implement it with implements, and reach the default version through Priced.super. The classic trap is an overload that looks like an override, so the parent's method still runs.
+  he: נותנים למחלקה אחת להיבנות על מחלקה אחרת. כותבים תת-מחלקה עם extends, מעבירים את השם להורה עם super(...), דורסים מתודה כך שהגרסה הנכונה רצה לכל אובייקט, ורואים למה העמסה אינה דריסה. אחר כך פוגשים ממשק עם מתודת default ומתודה static, ממשים אותו עם implements, ומגיעים לגרסת ה-default דרך Priced.super. המלכודת הקלאסית היא העמסה שנראית כמו דריסה, ולכן המתודה של ההורה ממשיכה לרוץ.
+course: java
+image: java
+time_limit_min: 45
+internet: false
+allow_domains: []
+sudo: false
+status: published
+module: 2
+lesson: 5
+tasks:
+- id: 01-extends-quiz
+  kind: quiz
+  question:
+    en: 'A class Dog extends Animal, and Animal has a public method eat() and a private field age. Java runs Dog d = new Dog(); d.eat();  What happens, and what does the Dog get from extends?'
+    he: 'המחלקה ‎Dog extends Animal‎, ולמחלקה ‎Animal‎ יש מתודה ציבורית ‎eat()‎ ושדה ‎private age‎. Java מריצה ‎Dog d = new Dog(); d.eat();‎. מה קורה, ומה ה-Dog מקבל מ-extends?'
+  options:
+  - en: 'It runs Animal''s eat(): a subclass inherits the public methods of its parent, but not the private field by name'
+    he: 'היא מריצה את ‎eat()‎ של ‎Animal‎: תת-מחלקה יורשת את המתודות הציבוריות של ההורה, אבל לא את השדה ה-private בשמו'
+  - en: 'It does not compile, because Dog has no eat() of its own'
+    he: 'זה לא מתקמפל, כי ל-‎Dog‎ אין ‎eat()‎ משלו'
+  - en: 'It runs, and Dog can also read d.age directly, because extends copies every field'
+    he: 'זה רץ, וגם ‎Dog‎ יכול לקרוא ‎d.age‎ ישירות, כי extends מעתיק כל שדה'
+  - en: 'It prints nothing, because only an interface can give a class its methods'
+    he: 'זה לא מדפיס כלום, כי רק ממשק יכול לתת למחלקה מתודות'
+  correct: 0
+- id: 02-shapes
+  kind: hands-on
+  checklist:
+  - en: The file shapes/Rectangle.java exists
+    he: הקובץ ‎shapes/Rectangle.java‎ קיים
+  - en: Rectangle.java and the given Shape.java and Main.java compile and finish for every list of rectangles
+    he: ‎Rectangle.java‎ ו-‎Shape.java‎ ו-‎Main.java‎ שניתנו מתקמפלים ומסתיימים לכל רשימת מלבנים
+  - en: Main 3 4 prints two lines, the rectangle and the total
+    he: ‎Main 3 4‎ מדפיסה שתי שורות, את המלבן ואת הסך הכול
+  - en: area() is the width times the height (Main 3 4 prints Total area 12 on line 2)
+    he: ‎area()‎ היא הרוחב כפול הגובה (‎Main 3 4‎ מדפיסה ‎Total area 12‎ בשורה 2)
+  - en: describe() adds the sizes to the text of Shape (Main 3 4 prints Rectangle with area 12, 3 by 4 on line 1)
+    he: ‎describe()‎ מוסיפה את הגדלים לטקסט של ‎Shape‎ (‎Main 3 4‎ מדפיסה ‎Rectangle with area 12, 3 by 4‎ בשורה 1)
+  - en: Other rectangles work too, not only the example
+    he: גם מלבנים אחרים עובדים, לא רק הדוגמה
+  - en: Every rectangle keeps its own width and height (no static fields)
+    he: כל מלבן שומר רוחב וגובה משלו (בלי שדות ‎static‎)
+  - en: Longer lists work too, however many rectangles there are
+    he: גם רשימות ארוכות יותר עובדות, בכל כמות של מלבנים
+  - en: The fields are private
+    he: השדות הם ‎private‎
+- id: 03-override-quiz
+  kind: quiz
+  question:
+    en: 'Shape s = new Rectangle(3, 4); System.out.println(s.describe());  The variable s has the type Shape, the object is a Rectangle, and both classes have describe(). Which describe() runs, and why (polymorphism)?'
+    he: '‎Shape s = new Rectangle(3, 4); System.out.println(s.describe());‎. למשתנה ‎s‎ יש הסוג ‎Shape‎, האובייקט הוא ‎Rectangle‎, ובשתי המחלקות יש ‎describe()‎. איזו ‎describe()‎ רצה, ולמה (פולימורפיזם)?'
+  options:
+  - en: 'The one of Rectangle: Java picks the version by the real object when the program runs, if Rectangle overrides it'
+    he: 'זו של ‎Rectangle‎: Java בוחרת את הגרסה לפי האובייקט האמיתי בזמן הריצה, אם ‎Rectangle‎ דורסת אותה'
+  - en: 'The one of Shape: the type of the variable decides, and the object does not matter'
+    he: 'זו של ‎Shape‎: סוג המשתנה מחליט, והאובייקט לא משנה'
+  - en: 'Both run, one after the other, Shape first'
+    he: 'שתיהן רצות, זו אחר זו, קודם ‎Shape‎'
+  - en: 'None of them: it does not compile, because a Shape variable cannot hold a Rectangle'
+    he: 'אף אחת: זה לא מתקמפל, כי משתנה ‎Shape‎ לא יכול להחזיק ‎Rectangle‎'
+  correct: 0
+- id: 04-coffee
+  kind: hands-on
+  checklist:
+  - en: The file coffee/Coffee.java exists
+    he: הקובץ ‎coffee/Coffee.java‎ קיים
+  - en: Coffee.java and the given Priced.java and Main.java compile and finish for every list of coffees
+    he: ‎Coffee.java‎ ו-‎Priced.java‎ ו-‎Main.java‎ שניתנו מתקמפלים ומסתיימים לכל רשימת קפה
+  - en: Main 2 prints three lines, the coffee, the total and the free one
+    he: ‎Main 2‎ מדפיסה שלוש שורות, את הקפה, את הסך הכול ואת החינמי
+  - en: priceInCents() is 300 plus 50 for each shot (Main 2 prints Total 400 cents on line 2)
+    he: ‎priceInCents()‎ היא 300 ועוד 50 לכל שוט (‎Main 2‎ מדפיסה ‎Total 400 cents‎ בשורה 2)
+  - en: 'label() starts with Coffee with <shots> shots, and then comes the text of the interface (Main 2 prints Coffee with 2 shots, Price: 400 cents on line 1)'
+    he: '‎label()‎ מתחילה ב-‎Coffee with <shots> shots, ‎ ואחריה בא הטקסט של הממשק (‎Main 2‎ מדפיסה ‎Coffee with 2 shots, Price: 400 cents‎ בשורה 1)'
+  - en: Other numbers of shots work too, not only the example
+    he: גם כמויות אחרות של שוטים עובדות, לא רק הדוגמה
+  - en: A coffee with many shots is paid in full, every shot costs the same
+    he: קפה עם הרבה שוטים משולם במלואו, כל שוט עולה אותו דבר
+  - en: Every coffee keeps its own shots (no static field)
+    he: כל קפה שומר שוטים משלו (בלי שדה ‎static‎)
+  - en: Longer lists work too, however many coffees there are
+    he: גם רשימות ארוכות יותר עובדות, בכל כמות של קפה
+  - en: The field is private
+    he: השדה הוא ‎private‎
+- id: 05-default-quiz
+  kind: quiz
+  question:
+    en: 'An interface Priced has an abstract method priceInCents() and a default method label() that calls priceInCents(). A class Tea implements Priced and writes only priceInCents(), which returns 200. What does new Tea().label() do?'
+    he: 'לממשק ‎Priced‎ יש מתודה אבסטרקטית ‎priceInCents()‎ ומתודת ‎default‎ בשם ‎label()‎ שקוראת ל-‎priceInCents()‎. המחלקה ‎Tea implements Priced‎ וכותבת רק את ‎priceInCents()‎, שמחזירה 200. מה עושה ‎new Tea().label()‎?'
+  options:
+  - en: 'It runs the default label() of the interface, which calls the price of the Tea, so the text shows 200'
+    he: 'היא מריצה את ‎label()‎ ה-default של הממשק, שקוראת למחיר של ה-‎Tea‎, ולכן הטקסט מראה 200'
+  - en: 'It does not compile, because Tea must write label() too'
+    he: 'זה לא מתקמפל, כי ‎Tea‎ חייבת לכתוב גם את ‎label()‎'
+  - en: 'It runs, but the text shows 0, because an interface has no data of its own'
+    he: 'זה רץ, אבל הטקסט מראה 0, כי לממשק אין נתונים משלו'
+  - en: 'It crashes at run time, because a default method needs a static method beside it'
+    he: 'זה קורס בזמן ריצה, כי מתודת ‎default‎ צריכה מתודה ‎static‎ לידה'
+  correct: 0
