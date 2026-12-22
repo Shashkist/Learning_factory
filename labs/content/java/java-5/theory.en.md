@@ -89,6 +89,8 @@ public interface Priced {
 }
 ```
 
+Here `() -> 0` is a short way to make a small `Priced` whose price is 0; you will meet the arrow again in lab 9.
+
 A method with no body is the promise. A **`default`** method has a body, so every class gets it for free and may override it. A **`static`** method belongs to the interface itself: you call it as `Priced.free()`, with no object. A class that says `class Coffee implements Priced` must write `priceInCents()`, and it may keep the default `label()` or replace it. To use the interface's version from inside the replacement, write `Priced.super.label()`.
 
 ## Why it exists

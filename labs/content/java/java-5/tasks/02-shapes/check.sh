@@ -70,8 +70,10 @@ esac
 if printf '%s\n' "$out" | grep -Eq '^X [0-9]+ (124|137|T)( |$)'; then
   fail 2 "Your program never finished. Look for a loop that does not end, and run it with a rectangle, for example java Main 3 4"
 fi
-if printf '%s\n' "$out" | grep -Eq '^X [0-9]+ 1( |$)'; then
-  fail 2 "Your program stopped with an error on java Main 3 4. Run it yourself and read the first line of the error message"
+crashed=$(printf '%s\n' "$out" | sed -nE 's/^X ([0-9]+) 1( .*)?$/\1/p' | head -1)
+if [ -n "$crashed" ]; then
+  case "$crashed" in 1) c="3 4" ;; 2) c="5 2" ;; 3) c="2 8 6 1" ;; *) c="6 1 2 8 5 7 9 2 1 5" ;; esac
+  fail 2 "Your program stopped with an error on java Main $c. Run it yourself and read the first line of the error message"
 fi
 echo "PASS 2"
 res() { printf '%s\n' "$out" | sed -n "s/^X $1 0 *//p" | head -1; }
@@ -104,28 +106,14 @@ fi
 count=$(( $(printf '%s' "$r" | tr -cd '|' | wc -c) + 1 ))
 [ "$count" = 2 ] || fail 3 "Main 3 4 should print two lines, the rectangle and the total, but it printed $count: $(shown 1). Main.java does the printing, so Rectangle.java itself must never print, it only returns values."
 echo "PASS 3"
+if [ "$(line 1 2)" != "Total area 12" ]; then
+  case "$(line 1 1)" in
+    *" 0 by 0")
+      fail 4 "Main 3 4 should print Rectangle with area 12, 3 by 4 on line 1, but $(shown 1). The rectangle did not keep its sizes. In the constructor a bare width or height is the parameter, so copy each parameter into its field with this. in front of the field" ;;
+  esac
+fi
 [ "$(line 1 2)" = "Total area 12" ] || fail 4 "Main 3 4 should print Total area 12 on line 2, but $(shown 1). area() has to return the width times the height: multiply the two sides, each one from its own rectangle. A rectangle 3 wide and 4 high has the area 12"
 echo "PASS 4"
-l1=$(line 1 1)
-if [ "$l1" != "Rectangle with area 12, 3 by 4" ]; then
-  case "$l1" in
-    "Rectangle with area 12")
-      fail 5 "Main 3 4 should print Rectangle with area 12, 3 by 4 on line 1, but $(shown 1): the end of the line is missing, so the describe() of Shape still runs for a Rectangle. To replace a method of the parent you must override it: the same name and exactly the same parameters, with @Override above it, so the compiler checks it for you" ;;
-    "Shape with"*)
-      fail 5 "Main 3 4 should print Rectangle with area 12, 3 by 4 on line 1, but $(shown 1): the shape calls itself Shape. The name comes from the constructor: its first line hands the name to the parent with super(...), and that name has to be Rectangle" ;;
-  esac
-  fail 5 "Main 3 4 should print Rectangle with area 12, 3 by 4 on line 1, but $(shown 1). Compare letter by letter: the comma and the space after it, the word by in small letters, and the width before the height"
-fi
-echo "PASS 5"
-want=$(expect "5 2")
-[ "$(res 2)" = "$want" ] || fail 6 "Main 5 2 should print $(say "$want"), but $(shown 2). It has to work for any rectangle, not only the example: use the width and the height of the object in area() and in describe(), with no fixed numbers in the code"
-echo "PASS 6"
-want=$(expect "2 8 6 1")
-[ "$(res 3)" = "$want" ] || fail 7 "Main 2 8 6 1 should print $(say "$want"), but $(shown 3). Rectangles made one after the other must each keep their own width and height. A static field is one box shared by every rectangle, so the second one overwrites the first: the fields must not be static"
-echo "PASS 7"
-want=$(expect "6 1 2 8 5 7 9 2 1 5")
-[ "$(res 4)" = "$want" ] || fail 8 "Main 6 1 2 8 5 7 9 2 1 5 should print $(say "$want"), but $(shown 4). It has to work for any amount of rectangles, four, five or more, so the class must not stop or limit anything after the first few"
-echo "PASS 8"
 probe='import java.lang.reflect.Field;
 import java.lang.reflect.Modifier;
 
@@ -139,11 +127,35 @@ public class Probe {
             }
         }
         java.lang.System.out.println("open:" + open);
+        java.lang.System.out.println(new Rectangle(2, 3).getName());
     }
 }'
 pfiles=$(printf '@@@ Shape.java\n%s\n@@@ Probe.java\n%s\n' "$SHAPE" "$probe")
 pout=$(printf '%s\n' "$pfiles" | su student -s /bin/sh -c 'd=$(mktemp -d) && f=$(mktemp) && cp /home/student/shapes/Rectangle.java "$d" && while IFS= read -r l; do case "$l" in "@@@ "*) o="$d/${l#@@@ }"; : > "$o" ;; *) printf "%s\012" "$l" >> "$o" ;; esac; done && echo x > "$f" && lf-javacheck "$d" Probe "$f"; rm -rf "$d" "$f"')
-opened=$(printf '%s\n' "$pout" | sed -n 's/^X 1 0 *//p' | head -1)
+pres=$(printf '%s\n' "$pout" | sed -n 's/^X 1 0 *//p' | head -1)
+l1=$(line 1 1)
+if [ "$l1" != "Rectangle with area 12, 3 by 4" ]; then
+  case "$l1" in
+    "Rectangle with area 12")
+      fail 5 "Main 3 4 should print Rectangle with area 12, 3 by 4 on line 1, but $(shown 1): the end of the line is missing, so the describe() of Shape still runs for a Rectangle. To replace a method of the parent you must override it: the same name and exactly the same parameters, with @Override above it, so the compiler checks it for you" ;;
+    "Shape with"*)
+      fail 5 "Main 3 4 should print Rectangle with area 12, 3 by 4 on line 1, but $(shown 1): the shape calls itself Shape. The name comes from the constructor: its first line hands the name to the parent with super(...), and that name has to be Rectangle" ;;
+  esac
+  fail 5 "Main 3 4 should print Rectangle with area 12, 3 by 4 on line 1, but $(shown 1). Compare letter by letter: the comma and the space after it, the word by in small letters, and the width before the height"
+fi
+name=$(printf '%s' "$pres" | cut -d'|' -f2)
+[ "$name" = Rectangle ] || fail 5 "new Rectangle(2, 3).getName() should give Rectangle, but it gives $(say "$name"): the shape does not call itself Rectangle. The name comes from the constructor: its first line hands the name to the parent with super(...), and that name has to be Rectangle"
+echo "PASS 5"
+want=$(expect "5 2")
+[ "$(res 2)" = "$want" ] || fail 6 "Main 5 2 should print $(say "$want"), but $(shown 2). It has to work for any rectangle, not only the example: use the width and the height of the object in area() and in describe(), with no fixed numbers in the code"
+echo "PASS 6"
+want=$(expect "2 8 6 1")
+[ "$(res 3)" = "$want" ] || fail 7 "Main 2 8 6 1 should print $(say "$want"), but $(shown 3). Rectangles made one after the other must each keep their own width and height. A static field is one box shared by every rectangle, so the second one overwrites the first: the fields must not be static"
+echo "PASS 7"
+want=$(expect "6 1 2 8 5 7 9 2 1 5")
+[ "$(res 4)" = "$want" ] || fail 8 "Main 6 1 2 8 5 7 9 2 1 5 should print $(say "$want"), but $(shown 4). It has to work for any amount of rectangles, four, five or more, so the class must not stop or limit anything after the first few"
+echo "PASS 8"
+opened=$(printf '%s' "$pres" | cut -d'|' -f1)
 if [ "$opened" != "open:" ]; then
   names=$(printf '%s' "$opened" | sed 's/^open: *//; s/ *$//; s/ /, /g')
   [ -n "$names" ] || names="a field"

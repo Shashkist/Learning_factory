@@ -63,8 +63,10 @@ esac
 if printf '%s\n' "$out" | grep -Eq '^X [0-9]+ (124|137|T)( |$)'; then
   fail 2 "Your program never finished. Look for a loop that does not end, and run it with a coffee, for example java Main 2"
 fi
-if printf '%s\n' "$out" | grep -Eq '^X [0-9]+ 1( |$)'; then
-  fail 2 "Your program stopped with an error on java Main 2. Run it yourself and read the first line of the error message"
+crashed=$(printf '%s\n' "$out" | sed -nE 's/^X ([0-9]+) 1( .*)?$/\1/p' | head -1)
+if [ -n "$crashed" ]; then
+  case "$crashed" in 1) c="2" ;; 2) c="1" ;; 3) c="4" ;; 4) c="6 3" ;; *) c="5 0 2 7 1" ;; esac
+  fail 2 "Your program stopped with an error on java Main $c. Run it yourself and read the first line of the error message"
 fi
 echo "PASS 2"
 res() { printf '%s\n' "$out" | sed -n "s/^X $1 0 *//p" | head -1; }
@@ -96,6 +98,12 @@ fi
 count=$(( $(printf '%s' "$r" | tr -cd '|' | wc -c) + 1 ))
 [ "$count" = 3 ] || fail 3 "Main 2 should print three lines, the coffee, the total and the free one, but it printed $count: $(shown 1). Main.java does the printing, so Coffee.java itself must never print, it only returns values."
 echo "PASS 3"
+if [ "$(line 1 2)" != "Total 400 cents" ]; then
+  case "$(line 1 1)" in
+    "Coffee with 0 shots"*)
+      fail 4 "Main 2 should print Coffee with 2 shots, Price: 400 cents on line 1, but $(shown 1). The coffee did not keep its shots. In the constructor a bare shots is the parameter, so copy the parameter into its field with this. in front of the field" ;;
+  esac
+fi
 [ "$(line 1 2)" = "Total 400 cents" ] || fail 4 "Main 2 should print Total 400 cents on line 2, but $(shown 1). priceInCents() has to return 300 plus 50 for each shot of this coffee: a coffee with 2 shots costs 400"
 echo "PASS 4"
 l1=$(line 1 1)
