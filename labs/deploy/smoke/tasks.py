@@ -18,6 +18,7 @@ import asyncio
 import json
 import os
 import sys
+from collections.abc import Callable, Coroutine
 from typing import Any
 
 from lab_api import (
@@ -60,7 +61,7 @@ def _json(raw: bytes, step: str) -> dict[str, Any]:
     return data
 
 
-async def _post(step: str, base: str, path: str, cookie: str, body: dict | None = None):
+async def post(step: str, base: str, path: str, cookie: str, body: dict | None = None):
     try:
         status, _, raw = await asyncio.to_thread(_request, base, "POST", path, cookie, body)
     except Fail as exc:
@@ -70,7 +71,7 @@ async def _post(step: str, base: str, path: str, cookie: str, body: dict | None 
     return _json(raw, step)
 
 
-async def _wait(ws: Any, until: Any, timeout: float, step: str, what: str) -> None:
+async def wait(ws: Any, until: Any, timeout: float, step: str, what: str) -> None:
     buf = ""
     try:
         async with asyncio.timeout(timeout):
@@ -82,26 +83,29 @@ async def _wait(ws: Any, until: Any, timeout: float, step: str, what: str) -> No
         raise StepFail(step, f"terminal websocket failed ({type(exc).__name__})") from None
 
 
-def _prompt(buf: str) -> bool:
+_wait = wait  # the name the unit tests use
+
+
+def prompt(buf: str) -> bool:
     return buf.endswith("$ ")
 
 
 def _hi_then_prompt(buf: str) -> bool:
     """`hi` seen and the prompt that follows it consumed, so no stale prompt stays queued."""
-    return HI_LINE.search(buf) is not None and _prompt(buf)
+    return HI_LINE.search(buf) is not None and prompt(buf)
 
 
 def _fix_done(buf: str) -> bool:
     """The typed command was echoed (`smoke-ok`) and a prompt came after that echo."""
     i = buf.find("smoke-ok")
-    return i >= 0 and _prompt(buf[i:])
+    return i >= 0 and prompt(buf[i:])
 
 
-async def _type(ws: Any, cmd: str) -> None:
+async def type_line(ws: Any, cmd: str) -> None:
     await ws.send(b"0" + cmd.encode() + b"\r")
 
 
-def _ok(step: str) -> None:
+def ok(step: str) -> None:
     print(f"ok {step}", flush=True)
 
 
@@ -114,18 +118,18 @@ async def _steps(base: str, sid: str, cookie: str, timeout: float) -> None:
         raise StepFail("terminal", f"terminal websocket failed ({type(exc).__name__})") from None
     async with ws:
         await ws.send(json.dumps({"AuthToken": "", "columns": 80, "rows": 24}).encode())
-        await _wait(ws, _prompt, timeout, "terminal", "no shell prompt in the terminal")
-        await _type(ws, "echo hi")
-        await _wait(
+        await wait(ws, prompt, timeout, "terminal", "no shell prompt in the terminal")
+        await type_line(ws, "echo hi")
+        await wait(
             ws, _hi_then_prompt, timeout, "terminal", "the terminal never answered hi to echo hi"
         )
-        _ok("terminal")
+        ok("terminal")
 
-        await _post("show", base, f"{task}/{HANDS_ON}/show", cookie)
-        _ok("show")
+        await post("show", base, f"{task}/{HANDS_ON}/show", cookie)
+        ok("show")
 
-        res = await _post("check-fail", base, f"{task}/{HANDS_ON}/check", cookie)
-        _contract("check-fail", res, CHECK_KEYS)
+        res = await post("check-fail", base, f"{task}/{HANDS_ON}/check", cookie)
+        contract("check-fail", res, CHECK_KEYS)
         items = res.get("checklist")
         if res.get("passed") is not False:
             raise StepFail("check-fail", "the check passed before the change")
@@ -135,28 +139,28 @@ async def _steps(base: str, sid: str, cookie: str, timeout: float) -> None:
             or "smoke-ok" not in str(items[0].get("hint"))
         ):
             raise StepFail("check-fail", "expected one failed item with a hint naming smoke-ok")
-        _ok("check-fail")
+        ok("check-fail")
 
-        await _type(ws, "touch ~/smoke-ok")
-        await _wait(ws, _fix_done, timeout, "fix", "no shell prompt after the change")
-        _ok("fix")
+        await type_line(ws, "touch ~/smoke-ok")
+        await wait(ws, _fix_done, timeout, "fix", "no shell prompt after the change")
+        ok("fix")
 
-        res = await _post("check-pass", base, f"{task}/{HANDS_ON}/check", cookie)
-        _contract("check-pass", res, CHECK_KEYS)
+        res = await post("check-pass", base, f"{task}/{HANDS_ON}/check", cookie)
+        contract("check-pass", res, CHECK_KEYS)
         if res.get("passed") is not True:
             raise StepFail("check-pass", "the check still fails after the change")
-        _ok("check-pass")
+        ok("check-pass")
 
-    quiz = await _post("quiz-show", base, f"{task}/{QUIZ}/show", cookie)
+    quiz = await post("quiz-show", base, f"{task}/{QUIZ}/show", cookie)
     _quiz_shape(quiz)
-    _ok("quiz-show")
+    ok("quiz-show")
 
     for step, option, expected in (("answer-wrong", 0, False), ("answer-right", 1, True)):
-        res = await _post(step, base, f"{task}/{QUIZ}/answer", cookie, {"option": option})
-        _contract(step, res, ANSWER_KEYS)
+        res = await post(step, base, f"{task}/{QUIZ}/answer", cookie, {"option": option})
+        contract(step, res, ANSWER_KEYS)
         if res.get("correct") is not expected:
             raise StepFail(step, "the answer was graded the wrong way round")
-        _ok(step)
+        ok(step)
 
 
 def _quiz_shape(quiz: dict[str, Any]) -> None:
@@ -177,27 +181,38 @@ def _quiz_shape(quiz: dict[str, Any]) -> None:
         raise StepFail("quiz-show", "the quiz lacks solution_available: false")
 
 
-def _contract(step: str, res: dict[str, Any], allowed: set[str]) -> None:
+def contract(step: str, res: dict[str, Any], allowed: set[str]) -> None:
     extra = set(res) - allowed
     if extra:
         raise StepFail(step, f"unexpected keys in the answer: {', '.join(sorted(extra))}")
 
 
-def run(base: str, student: str, password: str, timeout: float) -> tuple[str, str] | None:
-    """Run the smoke; return (step, reason) of the failure, or None."""
+_contract = contract  # the name the #454 exam uses
+
+
+# drives one started session: (base, session id, cookie, step timeout)
+Steps = Callable[[str, str, str, float], Coroutine[Any, Any, None]]
+
+
+def run(
+    base: str, student: str, password: str, timeout: float, lab_id: str, steps: Steps
+) -> tuple[str, str] | None:
+    """Run the smoke of `lab_id`; return (step, reason) of the failure, or None."""
     try:
-        return _run(base, student, password, timeout)
+        return _run(base, student, password, timeout, lab_id, steps)
     except StepFail as exc:
         return exc.step, str(exc)
 
 
-def _run(base: str, student: str, password: str, timeout: float) -> tuple[str, str] | None:
+def _run(
+    base: str, student: str, password: str, timeout: float, lab_id: str, steps: Steps
+) -> tuple[str, str] | None:
     try:
         cookie = login(base, student, password)
     except Fail as exc:
         raise StepFail("login", str(exc)) from None
     try:
-        sid = start(base, cookie, LAB_ID)
+        sid = start(base, cookie, lab_id)
     except Fail as exc:
         raise StepFail("start", str(exc)) from None
     # a session id (UUID): lets the workflow check the container
@@ -209,9 +224,9 @@ def _run(base: str, student: str, password: str, timeout: float) -> tuple[str, s
         failure = failure or (step, reason)
 
     try:
-        run_then_end(base, sid, cookie, _steps(base, sid, cookie, timeout), on_failure)
+        run_then_end(base, sid, cookie, steps(base, sid, cookie, timeout), on_failure)
         if failure is None:
-            _ok("end")
+            ok("end")
     except StepFail as exc:
         failure = (exc.step, str(exc))
     except Exception as exc:  # noqa: BLE001
@@ -219,9 +234,11 @@ def _run(base: str, student: str, password: str, timeout: float) -> tuple[str, s
     return failure
 
 
-def main(argv: list[str]) -> int:
+def main(argv: list[str], lab_id: str = LAB_ID, steps: Steps = _steps) -> int:
+    """The command line of a task-API smoke client; `argv[0]` names it in the usage line."""
     if len(argv) > 2:
-        print("usage: tasks.py [BASE_URL] (credentials: environment only)", file=sys.stderr)
+        script = os.path.basename(argv[0])
+        print(f"usage: {script} [BASE_URL] (credentials: environment only)", file=sys.stderr)
         return 2
     base = (argv[1] if len(argv) == 2 else DEFAULT_BASE).rstrip("/")
     student = os.environ.get("SMOKE_ID", "")
@@ -238,7 +255,7 @@ def main(argv: list[str]) -> int:
     if not base.startswith(("http://", "https://")):
         print("BASE_URL must start with http:// or https://", file=sys.stderr)
         return 2
-    failure = run(base, student, password, timeout)
+    failure = run(base, student, password, timeout, lab_id, steps)
     if failure:
         print(f"smoke failed: {failure[0]}: {failure[1]}", file=sys.stderr)
         if failure[0] == STOP_STEP:
