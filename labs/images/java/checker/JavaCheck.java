@@ -78,12 +78,44 @@ public class JavaCheck {
             // Only what ordinary programs need: read system properties and the environment, shut down their own executors
             // (checkAccess(Thread) still guards the checker thread), and the files `java Main` has as the
             // student; writes into the checker's own folder are refused in checkWrite and checkDelete.
-            Permissions perms = new Permissions();
-            perms.add(new java.util.PropertyPermission("*", "read"));
-            perms.add(new RuntimePermission("modifyThread"));
-            perms.add(new RuntimePermission("getenv.*"));
-            perms.add(new java.io.FilePermission("<<ALL FILES>>", "read,write,delete,readlink"));
-            return perms;
+            return casePermissions();
+        }
+    }
+
+    static Permissions casePermissions() {
+        Permissions perms = new Permissions();
+        perms.add(new java.util.PropertyPermission("*", "read"));
+        perms.add(new RuntimePermission("modifyThread"));
+        perms.add(new RuntimePermission("getenv.*"));
+        perms.add(new java.io.FilePermission("<<ALL FILES>>", "read,write,delete,readlink"));
+        return perms;
+    }
+
+    /** What case code may do; checkPermission falls back to it for threads the JDK runs with a restricted inherited context. */
+    static final Permissions CASE_PERMS = casePermissions();
+
+    /** Interrupts case threads away from the checker thread: Thread.interrupt() may be overridden by case code. */
+    static class Reaper extends Thread {
+        final Thread[] victims;
+
+        Reaper(Thread[] victims) {
+            super("lf-reaper");
+            this.victims = victims;
+            setDaemon(true);
+        }
+
+        @Override
+        public void run() {
+            for (Thread t : victims) {
+                if (t == null) {
+                    break;
+                }
+                try {
+                    t.interrupt();
+                } catch (Throwable e) {
+                    // the case's override failed: contained here
+                }
+            }
         }
     }
 
@@ -297,6 +329,23 @@ public class JavaCheck {
         Runtime.getRuntime().halt(code);
     }
 
+    /** Interrupts the case's threads from a thread of their own, so an override cannot run on the checker thread. */
+    static void reap(CaseGroup group) {
+        try {
+            Thread[] all;
+            int c;
+            do {
+                all = new Thread[group.activeCount() + 16];
+                c = group.enumerate(all, true);
+            } while (c >= all.length);
+            Reaper r = new Reaper(all);
+            r.start();
+            r.join(1000);
+        } catch (Throwable e) {
+            // best effort
+        }
+    }
+
     /** Runs one case like a separate `java Main args`; returns 0, 1, 124 or 137. */
     static int runCase(CaseGroup group, Path classes, String mainName, String[] args, long deadline) throws Exception {
         int[] rc = {0};
@@ -341,7 +390,8 @@ public class JavaCheck {
                     return 124;
                 }
                 try {
-                    live.join(Math.min(left, 20));
+                    // not live.join(): a case's Thread subclass may override it
+                    Thread.sleep(Math.min(left, 2));
                 } catch (InterruptedException e) {
                     // a case tried to interrupt the checker: the flag is cleared, go on waiting
                 }
@@ -357,7 +407,7 @@ public class JavaCheck {
             return rc[0];
         } finally {
             group.cap.freeze();
-            group.interrupt();
+            reap(group);
             dropDelayed();
         }
     }
@@ -475,7 +525,15 @@ public class JavaCheck {
                     if (p instanceof RuntimePermission && p.getName().equals("manageProcess") && asksOwnPid()) {
                         return;
                     }
-                    AccessController.checkPermission(p);
+                    try {
+                        AccessController.checkPermission(p);
+                    } catch (java.security.AccessControlException e) {
+                        // A pool worker or virtual thread runs with a restricted inherited context; what its
+                        // case frames may do is the case's own permissions.
+                        if (caseOf() == null || !CASE_PERMS.implies(p)) {
+                            throw e;
+                        }
+                    }
                 }
 
                 @Override
@@ -492,6 +550,9 @@ public class JavaCheck {
                     }
                     CaseGroup mine = caseOf();
                     CaseGroup theirs = groupOf(t);
+                    if (me instanceof Reaper && mine == null) {
+                        return;
+                    }
                     // Only a case's own threads, and its virtual ones (they sit in no group). The threads of
                     // another case are out of reach; the JDK's own threads are reached by the JDK acting for
                     // itself (doPrivileged), never by case code.
@@ -568,7 +629,6 @@ public class JavaCheck {
             // The JDK's shared delay scheduler (orTimeout, completeOnTimeout, delayedExecutor) takes the group of the thread
             // that first uses it; start it here so it is not born inside a case group and kept by that case.
             CompletableFuture.delayedExecutor(0, TimeUnit.MILLISECONDS).execute(() -> { });
-            System.setOut(new PrintStream(new Router(), true, "UTF-8"));
             PrintStream sink = new PrintStream(java.io.OutputStream.nullOutputStream());
             int n = 0;
             boolean stop = false;
@@ -580,6 +640,7 @@ public class JavaCheck {
                     continue;
                 }
                 CaseGroup group = new CaseGroup("case" + n);
+                System.setOut(new PrintStream(new Router(), true, "UTF-8"));
                 System.setErr(sink);
                 System.setIn(new ByteArrayInputStream(new byte[0]));
                 long own = System.nanoTime() + timeoutS * 1000000000L;
