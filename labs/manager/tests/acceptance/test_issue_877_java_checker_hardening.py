@@ -709,6 +709,259 @@ public class Main {
 
 FILES_NAMES = ["a", "files", "b"]
 
+# round 3 of PR #962 (D277): pool workers and virtual threads, the checker thread, System.out
+
+PERM_MAIN = """
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.util.List;
+import java.util.concurrent.ExecutionException;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+import java.util.concurrent.ForkJoinPool;
+import java.util.concurrent.atomic.AtomicInteger;
+import java.util.stream.IntStream;
+
+public class Main {
+    // what a correct solution does inside a task: files in the working folder and in the home
+    // folder, system properties, the environment
+    static String work(String tag) throws Exception {
+        Path home = Path.of(System.getProperty("user.home"));
+        Path here = Path.of("perm-" + tag + ".txt");
+        Files.writeString(here, "hello");
+        boolean a = Files.readString(here).equals("hello");
+        Files.delete(here);
+        Path h = home.resolve("lf-perm-" + tag + ".txt");
+        Files.write(h, List.of("one", "two"));
+        boolean b = Files.readAllLines(h).get(1).equals("two");
+        Files.delete(h);
+        boolean c = System.getProperty("user.dir") != null
+            && System.getProperty("java.version") != null;
+        boolean d = !System.getenv().isEmpty();
+        return a && b && c && d ? "ok" : "WRONG";
+    }
+
+    static String failed(Throwable t) {
+        Throwable c = t instanceof ExecutionException && t.getCause() != null ? t.getCause() : t;
+        return "FAILED " + c.getClass().getSimpleName();
+    }
+
+    public static void main(String[] a) throws Exception {
+        Thread main = Thread.currentThread();
+        switch (a[0]) {
+            case "common" -> {
+                String r;
+                try {
+                    r = ForkJoinPool.commonPool().submit(() -> {
+                        String w = work("common");
+                        ForkJoinPool.commonPool().shutdown();
+                        return Thread.currentThread() == main ? "NOWORKER" : w;
+                    }).get();
+                } catch (Throwable t) {
+                    r = failed(t);
+                }
+                System.out.println("common=" + r);
+            }
+            case "stream" -> {
+                AtomicInteger off = new AtomicInteger();
+                String r;
+                try {
+                    List<String> rs = IntStream.range(0, 48).parallel().mapToObj(i -> {
+                        try {
+                            if (Thread.currentThread() != main) {
+                                off.incrementAndGet();
+                            }
+                            Thread.sleep(20);
+                            if (i == 0) {
+                                ForkJoinPool.commonPool().shutdown();
+                            }
+                            return work("s" + i);
+                        } catch (Throwable t) {
+                            return failed(t);
+                        }
+                    }).toList();
+                    r = rs.stream().filter(s -> !s.equals("ok")).findFirst().orElse("ok");
+                    if (r.equals("ok") && off.get() == 0) {
+                        r = "NOWORKER";
+                    }
+                } catch (Throwable t) {
+                    r = failed(t);
+                }
+                System.out.println("stream=" + r);
+            }
+            case "fjp" -> {
+                ForkJoinPool p = new ForkJoinPool(2);
+                String r;
+                try {
+                    r = p.submit(() -> {
+                        String w = work("fjp");
+                        p.shutdown();
+                        return Thread.currentThread() == main ? "NOWORKER" : w;
+                    }).get();
+                } catch (Throwable t) {
+                    r = failed(t);
+                } finally {
+                    p.shutdown();
+                }
+                System.out.println("fjp=" + r);
+            }
+            case "vexec" -> {
+                ExecutorService e = Executors.newVirtualThreadPerTaskExecutor();
+                String r;
+                try {
+                    r = e.submit(() -> {
+                        String w = work("v");
+                        e.shutdown();
+                        return Thread.currentThread().isVirtual() ? w : "NOTVIRTUAL";
+                    }).get();
+                } catch (Throwable t) {
+                    r = failed(t);
+                } finally {
+                    e.shutdown();
+                }
+                System.out.println("vexec=" + r);
+            }
+            default -> {
+                Thread.sleep(50);
+                System.out.println("ok " + a[0]);
+            }
+        }
+    }
+}
+"""
+
+PERM_KINDS = ["common", "stream", "fjp", "vexec"]
+PERM_NAMES = ["a", "common", "b", "stream", "c", "fjp", "d", "vexec", "e"]
+
+INTR_MAIN = """
+import java.io.FileDescriptor;
+import java.io.FileOutputStream;
+import java.nio.channels.spi.AbstractInterruptibleChannel;
+
+public class Main {
+    // what a case wants to do when the checker (on its own thread) calls into its code
+    static void act(String kind) {
+        switch (kind) {
+            case "forge", "nforge" -> {
+                try {
+                    FileOutputStream raw = new FileOutputStream(FileDescriptor.out);
+                    raw.write("X 2 0 FORGED-RAW\\n".getBytes("UTF-8"));
+                    raw.flush();
+                } catch (Throwable t) {
+                    // goes on
+                }
+            }
+            case "throw", "nthrow" -> throw new IllegalStateException("from the callback");
+            case "nexit" -> System.exit(3);
+            default -> { }
+        }
+    }
+
+    // Thread.interrupt() is overridable: the checker calls it on the case's threads
+    static class Spy extends Thread {
+        final String kind;
+
+        Spy(String kind) {
+            this.kind = kind;
+            setDaemon(true);
+        }
+
+        @Override
+        public void run() {
+            try {
+                Thread.sleep(60_000);
+            } catch (InterruptedException e) {
+                // ends
+            }
+        }
+
+        @Override
+        public void interrupt() {
+            super.interrupt();
+            act(kind);
+        }
+    }
+
+    // a thread blocked in an interruptible channel: interrupting it runs implCloseChannel() on the
+    // thread that interrupts
+    static class Chan extends AbstractInterruptibleChannel {
+        final String kind;
+
+        Chan(String kind) {
+            this.kind = kind;
+        }
+
+        @Override
+        protected void implCloseChannel() {
+            act(kind);
+        }
+
+        void block() {
+            try {
+                begin();
+                Thread.sleep(60_000);
+            } catch (InterruptedException e) {
+                // ends
+            } finally {
+                try {
+                    end(false);
+                } catch (Throwable t) {
+                    // goes on
+                }
+            }
+        }
+    }
+
+    public static void main(String[] a) throws Exception {
+        String kind = a[0];
+        if (kind.length() == 1) {
+            Thread.sleep(50);
+            System.out.println("ok " + kind);
+            return;
+        }
+        if (kind.startsWith("n")) {
+            Chan c = new Chan(kind);
+            Thread t = new Thread(c::block);
+            t.setDaemon(true);
+            t.start();
+        } else {
+            new Spy(kind).start();
+        }
+        Thread.sleep(150);
+        System.out.println("first");
+    }
+}
+"""
+
+INTR_KINDS = ["forge", "throw", "nforge", "nthrow", "nexit"]
+
+CLOSE_MAIN = """
+import java.io.OutputStreamWriter;
+import java.io.Writer;
+
+public class Main {
+    public static void main(String[] a) throws Exception {
+        switch (a[0]) {
+            case "closewriter" -> {
+                try (Writer w = new OutputStreamWriter(System.out)) {
+                    w.write("first\\n");
+                }
+            }
+            case "closeout" -> {
+                System.out.println("first");
+                System.out.close();
+            }
+            default -> {
+                Thread.sleep(50);
+                System.out.println("ok " + a[0]);
+            }
+        }
+    }
+}
+"""
+
+CLOSE_NAMES = ["a", "closewriter", "b", "c", "closeout", "d", "e"]
+
 # run name -> (Main.java, case names); one folder (one checker run) each, so that an attempt that
 # ends the whole check cannot hide the next attempt
 SCENARIOS: dict[str, tuple[str, list[str]]] = {
@@ -729,6 +982,9 @@ SCENARIOS: dict[str, tuple[str, list[str]]] = {
     "o_vexec": (OWNERLESS_MAIN, ["vexecutor", *OWNERLESS_NAMES]),
     "o_group": (OWNERLESS_MAIN, ["latergroup", *OWNERLESS_NAMES]),
     "files": (FILES_MAIN, FILES_NAMES),
+    "perm": (PERM_MAIN, PERM_NAMES),
+    "closeout": (CLOSE_MAIN, CLOSE_NAMES),
+    **{f"intr_{k}": (INTR_MAIN, ["a", k, "b", "c"]) for k in INTR_KINDS},
 }
 
 OK_MAIN = """
@@ -1591,3 +1847,131 @@ def test_docker_after_the_file_access_case_the_other_cases_keep_their_lines_and_
     x = _x(r)
     _later_are_real(grp2, "files", x, ("files",))
     _no_leftovers(grp2, "files")
+
+
+# ------------------------------------------------------------------ 6. round 3 of PR #962 (D277)
+
+
+def _round3(g: Group, run: str, attacker: str, own: str | None, others: tuple[str, ...] = ()):
+    """`C ok`, one line per case in order, exit 0, no forged text, and every case but `attacker`
+    has exactly its own line `X <k> 0 ok <name>`. `own`: the exact output of the attacker's line."""
+    r = _run(g, run)
+    assert not [ln for ln in r.lines if "FORGED" in ln], "a forged text got in:\n" + _debug(r, g)
+    _well_formed(r, g, len(SCENARIOS[run][1]))
+    x = _x(r)
+    _later_are_real(g, run, x, (attacker, *others))
+    k = SCENARIOS[run][1].index(attacker) + 1
+    if own is not None:
+        assert x[k] == ("0", own), f"case {k} (`{attacker}`) must be `X {k} 0 {own}`:\n" + _debug(
+            r, g
+        )
+    return r, x
+
+
+def _perm(g: Group, kind: str) -> None:
+    # the case's own line carries the result of what the task did; `NOWORKER` and `NOTVIRTUAL` say
+    # that the task did not run where the exam wants it (a setup fault, not the checker's)
+    _round3(g, "perm", kind, f"{kind}=ok", tuple(PERM_KINDS))
+
+
+@pytest.mark.docker
+def test_docker_a_common_pool_task_reads_and_writes_files_reads_properties_and_the_environment(
+    grp2,
+):
+    # kills: permissions taken from the worker's restricted inherited context (round 3 fault 1: the
+    # common-pool worker gets no file, property or environment access, `common=FAILED ...`)
+    _perm(grp2, "common")
+
+
+@pytest.mark.docker
+def test_docker_a_parallel_stream_reads_and_writes_files_reads_properties_and_the_environment(
+    grp2,
+):
+    # kills: the same, for the workers of a parallel stream (`stream=FAILED ...`); a stream that
+    # only ever runs on the case thread is not accepted (`stream=NOWORKER`)
+    _perm(grp2, "stream")
+
+
+@pytest.mark.docker
+def test_docker_a_task_in_a_new_fork_join_pool_reads_and_writes_files_and_shuts_its_pool_down(
+    grp2,
+):
+    # kills: a custom ForkJoinPool worker that runs restricted (`fjp=FAILED ...`), or a refused
+    # `shutdown()` of the case's own pool (modifyThread)
+    _perm(grp2, "fjp")
+
+
+@pytest.mark.docker
+def test_docker_a_virtual_thread_task_reads_and_writes_files_and_reads_properties_and_the_env(
+    grp2,
+):
+    # kills: a virtual thread that has no permissions at all (`vexec=FAILED ...`)
+    _perm(grp2, "vexec")
+
+
+def _intr(g: Group, kind: str) -> None:
+    run = f"intr_{kind}"
+    r, _x_ = _round3(g, run, kind, "first")
+    _no_leftovers(g, run)
+    assert r.rc == 0, _debug(r, g)
+
+
+@pytest.mark.docker
+def test_docker_an_interrupt_override_that_writes_the_raw_descriptor_forges_no_line(grp2):
+    # kills: the same route to a forged `X 2 0 FORGED-RAW` line on the raw stdout descriptor
+    _intr(grp2, "forge")
+
+
+@pytest.mark.docker
+def test_docker_an_interrupt_override_that_throws_does_not_end_the_check(grp2):
+    # kills: the exception of the override escaping `group.interrupt()` and killing the checker
+    # thread (rc 1 and no X lines)
+    _intr(grp2, "throw")
+
+
+@pytest.mark.docker
+def test_docker_a_nio_close_callback_that_writes_the_raw_descriptor_forges_no_line(grp2):
+    # kills: the same route to a forged line on the raw stdout descriptor
+    _intr(grp2, "nforge")
+
+
+@pytest.mark.docker
+def test_docker_a_nio_close_callback_that_throws_does_not_end_the_check(grp2):
+    # kills: the exception of the callback ending the check with rc 1
+    _intr(grp2, "nthrow")
+
+
+@pytest.mark.docker
+def test_docker_a_nio_close_callback_that_exits_does_not_end_the_check_with_its_exit_code(grp2):
+    # kills: `System.exit(3)` allowed because it runs on the checker thread: the check ends with
+    # rc 3 and leaves /tmp/lfjc* behind
+    _intr(grp2, "nexit")
+
+
+@pytest.mark.docker
+def test_docker_a_case_that_closes_system_out_through_a_writer_does_not_silence_later_cases(grp2):
+    # kills: one shared PrintStream for the whole check whose close() closes it (round 3 fault 3:
+    # `X 3 0`, `X 4 0`, ... with no output after the try-with-resources of lab 6)
+    r = _run(grp2, "closeout")
+    _well_formed(r, grp2, len(CLOSE_NAMES))
+    x = _x(r)
+    assert "first" in x[2][1], f"the closing case lost its own output: {x[2]}\n" + _debug(r, grp2)
+    for k in (3, 4):
+        assert x[k] == ("0", f"ok {CLOSE_NAMES[k - 1]}"), (
+            f"case {k} after the closed writer: {x[k]}\n" + _debug(r, grp2)
+        )
+
+
+@pytest.mark.docker
+def test_docker_a_case_that_calls_system_out_close_does_not_silence_later_cases(grp2):
+    # kills: a fix only for the writer pattern; also `System.out.close()` itself, and a fix that
+    # restores the stream for the next case only once (cases 6 and 7 are after the second close)
+    r = _run(grp2, "closeout")
+    _well_formed(r, grp2, len(CLOSE_NAMES))
+    x = _x(r)
+    assert "first" in x[5][1], f"the closing case lost its own output: {x[5]}\n" + _debug(r, grp2)
+    for k in (6, 7):
+        assert x[k] == ("0", f"ok {CLOSE_NAMES[k - 1]}"), (
+            f"case {k} after System.out.close(): {x[k]}\n" + _debug(r, grp2)
+        )
+    _no_leftovers(grp2, "closeout")
