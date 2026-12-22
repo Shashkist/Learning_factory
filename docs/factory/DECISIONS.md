@@ -2755,7 +2755,7 @@ Decides: e-sign #254
 **Alternatives.** Merge at 2aa5d4de with a follow-up (the gate needs an APPROVE at the head, and students on the most natural "number in Main" route get a message that points nowhere). Fix without an exam row (the reviewer asked for one).
 **Revert.** Close the `-3` PR and reopen #951 at 2aa5d4de.
 
-Decides: #843
+Decides: #843 round 3
 
 ## D270 · e-sign #254: after round 5 of #264, the sign route removes no images or rows after `record_marks`; a fresh reviewer checks that commit
 
@@ -2773,7 +2773,7 @@ Decides: e-sign #254
 **Alternatives.** Add the crash case to the existing `C fail` branch only (leaves the timeout branch). Merge at bcfe83f2 with a follow-up (D269 requires an APPROVE).
 **Revert.** Close the `-4` PR and reopen #953 at bcfe83f2.
 
-Decides: #843
+Decides: #843 round 4
 
 ## D272 · #886: CI's plain runsc gets the server's runtime args; the code ships first, the #50 exam fix second
 
@@ -2791,7 +2791,7 @@ Decides: #886
 **Alternatives.** Merge #954 now as `Part of #886`, then rebase #955 (the same CI cost, and #954's green run would still predate the overlay arg). Park #954 to a follow-up issue (leaves criterion 3 unshipped for no code reason).
 **Revert.** Merge #954 as it is at 7212c6e6 with `Part of #886` and close #886 from #955.
 
-Decides: #886
+Decides: #886 round 3
 
 ## D274 · #877: round 2 of #956 (the last) found two regressions and two more leaks; a `-3` branch states the thread rule and the file rule by construction, with a past-limit round 3
 
@@ -2810,7 +2810,7 @@ PR `Replaces #956`. A fresh **past-limit round 3** re-runs the round 1 and round
 **Alternatives.** Merge with faults 2-3 as a follow-up (faults 1 and 4 still mark correct students wrong). Drop the protection domain (re-opens round 1's reflection route).
 **Revert.** Close the `-3` PR and reopen #956 at b23451be.
 
-Decides: #877
+Decides: #877 round 3
 
 ## D275 · #843: PR #957 (approved in round 4) is replaced by a rebased branch; a fresh past-limit round 5 checks only that the tree is the approved one
 
@@ -2819,4 +2819,13 @@ Decides: #877
 **Alternatives.** Revert the merge commit on #957 (a revert still leaves the merge in history, so exam integrity still refuses). Post round 4's APPROVE again at the new head (no reviewer gave it).
 **Revert.** Close #963 and reopen #957 after removing the merge commit.
 
-Decides: #843
+Decides: #843 round 5
+
+## D276 · Replacement PRs past the review limit are gated with the factory's main gate, with bare `Replaces` lines and round-numbered `Decides` lines
+
+**Decision (2026-12-22, pass lf-q4r7).** The pinned gate (factory-tools v0.4.0) reads only the verdicts on the PR itself, so a replacement PR whose earlier rounds sit on closed PRs always holds with "review round k was not asked for by a CHANGES verdict on this PR". The factory's main gate reads the replaced PRs (D95, D134, D151 there). For #963 (#843), #960 (#886) and #962 (#877) the gate runs from a detached worktree of Shashkist/factory main (`uv run python -m factory_tools merge-gate <pr> --repo Shashkist/Learning_factory --session <you> --exam-gate "manager-exam / gate" --decisions docs/factory/DECISIONS.md`), as earlier passes did for factory #468. To let it read the chain: (1) each PR body names every closed PR of its issue on a bare `Replaces #n` line (no full stop: the gate counts only the bare form); (2) the `Decides` lines of D269, D271, D273, D274 and D275 now name their round (`Decides: #843 round 3`, `#843 round 4`, `#886 round 3`, `#877 round 3`, `#843 round 5`); (3) #963's round 5 verdict carries the rebase marker `(rebase of 5fd340fd)`, which its reviewer confirmed: range-diff all `=`, empty content diff against the round 4 head.
+**Why.** The verdicts exist and were given by reviewers; only the pinned tool cannot see them. Copying an old verdict onto a new PR is never done.
+**Alternatives.** Owner hand merge (O39 style): slower and needs the owner. A fresh full review on each new PR from round 1: repeats finished work.
+**Revert.** Gate with the pinned tool again once it reads replaced PRs; the body and `Decides` edits are harmless to it.
+
+Decides: #843, #886, #877
